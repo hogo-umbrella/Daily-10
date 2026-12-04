@@ -79,3 +79,19 @@ export function formatTimeInput(raw: string, previous = ''): string {
   if (digits.length === 2) return `${digits}:`;
   return `${digits.slice(0, 2)}:${digits.slice(2)}`;
 }
+
+const WEEKDAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/** The habit's rhythm in words, for "Rhythm… · <current rhythm>" on the habit sheet. */
+export function habitRhythmText(h: Pick<Habit, 'rhythm_type' | 'times_per_week' | 'weekdays'>): string {
+  if (h.rhythm_type === 'times_per_week') {
+    const n = h.times_per_week ?? 1;
+    return n === 1 ? 'Once a week' : `${n} times a week`;
+  }
+  if (h.rhythm_type === 'set_days') {
+    const days = [...h.weekdays].sort((a, b) => a - b);
+    if (days.join(',') === '1,2,3,4,5') return 'Weekdays';
+    return days.map((d) => WEEKDAY_NAMES[d - 1]).join(', ');
+  }
+  return 'Every day';
+}

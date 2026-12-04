@@ -18,3 +18,8 @@
 - Repeat copies (Send invoice on the 1st) are not generated yet: that is Phase 5 (repeat rules).
 - Placeholder sheet text when tapping a task: "The task sheet comes in the next build."
 - Android and VoiceOver not tested yet.
+- Task sheet "Move to → Tomorrow" on a day other than today: chose the day after the day the task is on (from Next/Someday: the day after today).
+- Moving a task by hand to Next gives it no "from …" label (only midnight arrivals are labelled). A highlight never moves with its task.
+- The highlight refusal text is shown in muted grey under the switch (red is reserved for Progress and Delete).
+- Habit sheet "Rhythm…" shows the habit's rhythm in words ("Every day", "3 times a week"); the design shows "Every morning". There is no time of day stored for a habit, so "Every day" is used.
+- "Mark as done" in the sheet closes the sheet; the highlight switch keeps it open.

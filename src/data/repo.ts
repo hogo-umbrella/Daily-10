@@ -1,8 +1,9 @@
 // Small repository layer: every read and write the screens need, on top of SQLite.
 // The rules themselves live in src/lib (pure, tested); this file only applies them.
 import { addDays, dayAndMonth, daysFromUntil, weekStart } from '@/lib/dates';
-import { habitsForDay } from '@/lib/habits';
+import { habitRhythmText, habitsForDay } from '@/lib/habits';
 import { checkHighlight, defaultDayOrder, planMidnight, type HighlightCheck } from '@/lib/rules';
+import { planMove, type MoveTarget } from '@/lib/tasks';
 import type { Habit, HabitChoice, RepeatRuleShape, Task } from '@/lib/types';
 import { getDb, newId, nowIso } from './db';
 
@@ -280,13 +281,19 @@ export function addTask(date: string, text: string): string {
 
 export function setDone(id: string, done: boolean) {
   const now = nowIso();
-  getDb().runSync(
+  const d = getDb();
+  d.runSync(
     'UPDATE task SET done = ?, done_at = ?, updated_at = ? WHERE id = ?',
     done ? 1 : 0,
     done ? now : null,
     now,
     id,
   );
+  // A project step put on a day is done when its task is done (and the other way round).
+  const t = d.getFirstSync<{ project_step_id: string | null }>('SELECT project_step_id FROM task WHERE id = ?', id);
+  if (t?.project_step_id) {
+    d.runSync('UPDATE project_step SET done = ?, updated_at = ? WHERE id = ?', done ? 1 : 0, now, t.project_step_id);
+  }
 }
 
 /** Soft delete (kept for Undo). */
@@ -333,4 +340,91 @@ export function birthdaysOn(date: string): string[] {
   return getDb()
     .getAllSync<{ name: string }>('SELECT name FROM birthday WHERE day = ? AND month = ? ORDER BY name', day, month)
     .map((r) => r.name);
+}
+
+// ---------- task sheet ----------
+
+const TASK_COLUMNS = [
+  'text', 'list', 'date', 'position', 'is_highlight', 'done', 'done_at', 'came_from_date', 'habit_id',
+  'choice_text', 'skipped', 'repeat_rule_id', 'occurrence_date', 'project_step_id', 'deleted_at',
+] as const;
+
+export function getTask(id: string): Task | null {
+  const r = getDb().getFirstSync<TaskRow>('SELECT * FROM task WHERE id = ?', id);
+  return r ? toTask(r) : null;
+}
+
+/**
+ * Write a task back exactly as it was (Undo). Every column is restored, so whatever the
+ * action changed (list, day, position, highlight, done, deleted) is undone.
+ */
+export function restoreTaskSnapshot(t: Task) {
+  const d = getDb();
+  const values = TASK_COLUMNS.map((c) => {
+    const v = t[c];
+    return typeof v === 'boolean' ? (v ? 1 : 0) : (v ?? null);
+  });
+  d.runSync(
+    `UPDATE task SET ${TASK_COLUMNS.map((c) => `${c} = ?`).join(', ')}, updated_at = ? WHERE id = ?`,
+    ...values,
+    nowIso(),
+    t.id,
+  );
+  if (t.project_step_id) {
+    d.runSync('UPDATE project_step SET done = ?, updated_at = ? WHERE id = ?', t.done ? 1 : 0, nowIso(), t.project_step_id);
+  }
+}
+
+export function renameTask(id: string, text: string) {
+  const v = text.trim();
+  if (!v) return;
+  // A habit line with a choice keeps its habit; for ordinary tasks the text is the name.
+  getDb().runSync('UPDATE task SET text = ?, choice_text = NULL, updated_at = ? WHERE id = ? AND habit_id IS NULL', v, nowIso(), id);
+  const t = getTask(id);
+  if (t?.project_step_id) {
+    getDb().runSync('UPDATE project_step SET text = ?, updated_at = ? WHERE id = ?', v, nowIso(), t.project_step_id);
+  }
+}
+
+function endPosition(list: 'day' | 'next' | 'someday', date: string | null): number {
+  const m = getDb().getFirstSync<{ m: number | null }>(
+    list === 'day'
+      ? `SELECT MAX(position) AS m FROM task WHERE list = 'day' AND date = ? AND deleted_at IS NULL`
+      : `SELECT MAX(position) AS m FROM task WHERE list = ? AND deleted_at IS NULL`,
+    list === 'day' ? date : list,
+  )?.m;
+  return (m ?? -1) + 1;
+}
+
+/**
+ * Move a task (task sheet "Move to", Later swipes). Returns the task as it was, for Undo,
+ * and the day it landed on (for the message).
+ */
+export function moveTask(id: string, target: MoveTarget, today: string): { before: Task; landedOn: string | null } | null {
+  const before = getTask(id);
+  if (!before) return null;
+  const probe = planMove(before, target, { today, endPosition: 0 });
+  const patch = planMove(before, target, { today, endPosition: endPosition(probe.list ?? 'day', probe.date ?? null) });
+  if (patch.list === 'day' && patch.date) ensureDay(patch.date, today);
+  getDb().runSync(
+    'UPDATE task SET list = ?, date = ?, position = ?, is_highlight = 0, came_from_date = ?, updated_at = ? WHERE id = ?',
+    patch.list ?? before.list,
+    patch.date ?? null,
+    patch.position ?? 0,
+    patch.came_from_date ?? null,
+    nowIso(),
+    id,
+  );
+  return { before, landedOn: patch.date ?? null };
+}
+
+/** For the habit sheet: "A habit, from your resolution <name>" and the rhythm. */
+export function habitInfo(habitId: string): { resolutionName: string; rhythm: string } | null {
+  const r = getDb().getFirstSync<HabitRow & { r_name: string }>(
+    'SELECT h.*, r.name AS r_name FROM habit h JOIN resolution r ON r.id = h.resolution_id WHERE h.id = ?',
+    habitId,
+  );
+  if (!r) return null;
+  const h = toHabit(r);
+  return { resolutionName: r.r_name, rhythm: habitRhythmText(h) };
 }

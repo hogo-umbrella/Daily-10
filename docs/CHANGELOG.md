@@ -1,5 +1,12 @@
 # Changelog
 
+## Phase 3 — 5 Dec 2026 (overnight)
+- The task sheet (App-Task-Sheet) replaces the placeholder: name with "Rename…" (keyboard opens with the name selected; done saves), "Mark as done" / "Mark as not done", "Today's highlight" switch (a second highlight on the same day is refused: the switch stays off and the sheet says "<Day> already has a highlight: <name>. One highlight a day."), "Repeat…" showing "Never" (does nothing until Phase 5), "Move to" Tomorrow / Next / Someday (acts at once, closes the sheet, 5-second Undo), "Delete" with Undo.
+- The shorter habit sheet: name, "A habit, from your resolution <name>", Mark as done, "Not today · Skip" (with Undo), "Rhythm… · <rhythm>" (no action until Phase 6).
+- Undo now puts back the whole task exactly as it was (day, list, position, highlight, done, deleted).
+- A sheet that closes no longer stays mounted invisibly (it could swallow the next tap).
+- Pure move/Undo rules in `src/lib/tasks.ts` with tests.
+
 
 ## Phase 2 — 5 Dec 2026 (overnight)
 - Packages (with `npx expo install`): expo-sqlite, expo-haptics, react-native-gesture-handler, react-native-reanimated (+ react-native-worklets).

@@ -35,21 +35,26 @@ import {
   type ScrollInfo,
 } from "@/components/DayList";
 import { Screen } from "@/components/Screen";
-import { TaskSheetPlaceholder } from "@/components/TaskSheetPlaceholder";
+import { TaskSheet } from "@/components/TaskSheet";
 import { TopBar } from "@/components/TopBar";
 import { UndoBar } from "@/components/UndoBar";
 import { useReducedMotion } from "@/components/useReducedMotion";
 import { notifyChanged, repo, useDataVersion, useTodayKey } from "@/data";
 import { addDays, formatDayTitle, fromDateKey } from "@/lib/dates";
 import { displayText, moveItem } from "@/lib/rules";
+import { moveMessage, type MoveTarget } from "@/lib/tasks";
 import { colors, fonts, layout } from "@/theme";
 
 type Undo = {
   key: number;
-  id: string;
-  kind: "delete" | "skip";
   message: string;
+  /** Puts back exactly what was there before. */
+  restore: () => void;
 };
+
+/** Each Undo bar gets a new key so its 5-second timer starts again. */
+let undoSeq = 0;
+const nextUndoKey = () => ++undoSeq;
 
 const BAR_H = 61; // bar above the keyboard: 8 + 44 + 8 + 1 border
 
@@ -105,24 +110,31 @@ export default function Today() {
     notifyChanged();
   };
 
+  /** Run an action that can be undone for 5 seconds (the task as it was is kept). */
+  const withUndo = (id: string, message: string, action: () => void) => {
+    const before = repo.getTask(id);
+    if (!before) return;
+    action();
+    notifyChanged();
+    setUndo({
+      key: nextUndoKey(),
+      message,
+      restore: () => repo.restoreTaskSnapshot(before),
+    });
+  };
+
   const remove = (id: string) => {
     const l = lines.find((x) => x.id === id);
     if (!l) return;
-    if (l.habit_id) repo.skipHabitLine(id, true);
-    else repo.deleteTask(id);
-    notifyChanged();
-    setUndo({
-      key: Date.now(),
-      id,
-      kind: l.habit_id ? "skip" : "delete",
-      message: `${displayText(l)} is off the card`,
+    withUndo(id, `${displayText(l)} is off the card`, () => {
+      if (l.habit_id) repo.skipHabitLine(id, true);
+      else repo.deleteTask(id);
     });
   };
 
   const onUndo = () => {
     if (!undo) return;
-    if (undo.kind === "skip") repo.skipHabitLine(undo.id, false);
-    else repo.restoreTask(undo.id);
+    undo.restore();
     notifyChanged();
     setUndo(null);
   };
@@ -318,6 +330,26 @@ export default function Today() {
     ? lines.find((l) => l.id === chooseFor)
     : undefined;
   const sheetLine = sheetFor ? lines.find((l) => l.id === sheetFor) : undefined;
+  const [highlightError, setHighlightError] = useState<string | null>(null);
+  const habit = sheetLine?.habit_id ? repo.habitInfo(sheetLine.habit_id) : null;
+  const closeSheet = () => {
+    setSheetFor(null);
+    setHighlightError(null);
+  };
+  const sheetMove = (target: MoveTarget) => {
+    if (!sheetLine) return;
+    const name = displayText(sheetLine);
+    closeSheet();
+    const before = repo.getTask(sheetLine.id);
+    const r = repo.moveTask(sheetLine.id, target, today);
+    if (!r || !before) return;
+    notifyChanged();
+    setUndo({
+      key: nextUndoKey(),
+      message: moveMessage(name, target, r.landedOn),
+      restore: () => repo.restoreTaskSnapshot(before),
+    });
+  };
 
   return (
     <Screen>
@@ -469,9 +501,55 @@ export default function Today() {
           setChooseFor(null);
         }}
       />
-      <TaskSheetPlaceholder
-        name={sheetLine ? displayText(sheetLine) : null}
-        onClose={() => setSheetFor(null)}
+      <TaskSheet
+        visible={!!sheetLine}
+        kind={sheetLine?.habit_id ? "habit" : "day"}
+        name={sheetLine ? displayText(sheetLine) : ""}
+        subtitle={
+          sheetLine?.habit_id && habit
+            ? `A habit, from your resolution ${habit.resolutionName}`
+            : null
+        }
+        primaryLabel={sheetLine?.done ? "Mark as not done" : "Mark as done"}
+        onPrimary={() => {
+          if (sheetLine) toggle(sheetLine.id);
+          closeSheet();
+        }}
+        onClose={closeSheet}
+        onRename={(text) => {
+          if (sheetLine) repo.renameTask(sheetLine.id, text);
+          notifyChanged();
+        }}
+        highlight={sheetLine?.is_highlight}
+        highlightError={highlightError}
+        onHighlight={(on) => {
+          if (!sheetLine) return;
+          const r = repo.setHighlight(sheetLine.id, on);
+          setHighlightError(r.ok ? null : r.message);
+          notifyChanged();
+        }}
+        repeatText="Never"
+        moveTargets={[
+          { key: "tomorrow", label: "Tomorrow" },
+          { key: "next", label: "Next" },
+          { key: "someday", label: "Someday" },
+        ]}
+        onMove={sheetMove}
+        onDelete={() => {
+          if (!sheetLine) return;
+          const l = sheetLine;
+          closeSheet();
+          withUndo(l.id, `${displayText(l)} deleted`, () => repo.deleteTask(l.id));
+        }}
+        onSkip={() => {
+          if (!sheetLine) return;
+          const l = sheetLine;
+          closeSheet();
+          withUndo(l.id, `${displayText(l)} is off the card`, () =>
+            repo.skipHabitLine(l.id, true),
+          );
+        }}
+        rhythmText={habit?.rhythm}
       />
     </Screen>
   );
