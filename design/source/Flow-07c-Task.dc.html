@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Coach app: a habit becomes today's task</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&amp;family=Instrument+Sans:wght@400;500;600&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #3F5B45;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+button{font:inherit;cursor:pointer}
+a{color:#FFFDF8}a:hover{color:#FFFFFF}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #6E675C; font-family: 'Instrument Sans', system-ui, sans-serif; color: #25221D; display: flex; flex-direction: column; justify-content: flex-end">
+  <div style="padding: 0 20px 14px; color: #F6F2EA; font-family: Newsreader, Georgia, serif; font-size: 24px; font-weight: 500">Tue 16 March</div>
+  <div style="background: #F6F2EA; border-radius: 16px 16px 0 0; padding: 22px 20px 22px; display: flex; flex-direction: column; gap: 14px">
+    <div>
+      <div style="font-family: Newsreader, Georgia, serif; font-size: 24px; font-weight: 500; line-height: 1.2">What will it be today?</div>
+    </div>
+    <div style="display: flex; flex-direction: column">
+      <sc-for list="{{opts}}" as="o" hint-placeholder-count="4">
+        <button aria-pressed="{{o.on}}" style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 12px; border: 0; border-top: 1px solid #DAD3C5; background: {{o.bg}}; color: #25221D; text-align: left">
+          <span style="width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; border: {{o.ring}}; flex: none"></span>
+          <span style="flex: 1">
+            <span style="display: block; font-size: 16px; font-weight: 600">{{o.t}}</span>
+          </span>
+        </button>
+      </sc-for>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <a href="App-Home.dc.html" style="height: 52px; border-radius: 8px; background: #25221D; font-size: 15px; font-weight: 600; text-decoration: none; display: flex; align-items: center; justify-content: center">Add</a>
+      <button style="height: 44px; border: 0; background: none; color: #25221D; font-size: 14px">Just write "Sport"</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const O = [['Padel, 18:00','',1],['Bike ride, 45 minutes','',0],['Walk','',0],['Not today','',0]];
+return { opts: O.map((x) => ({ t: x[0], why: x[1], on: !!x[2], bg: x[2] ? '#E6ECDF' : 'transparent', ring: x[2] ? '6px solid #3F5B45' : '1.5px solid #655E53' })) };
+}
+}
+</script>
+</body>
+</html>

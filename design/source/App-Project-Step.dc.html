@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Coach app: change one step of a project</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&amp;family=Instrument+Sans:wght@400;500;600&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #3F5B45;outline-offset:2px}
+button,input{font:inherit}
+button{cursor:pointer}
+a{color:#25221D}a:hover{color:#000000}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #6E675C; font-family: 'Instrument Sans', system-ui, sans-serif; color: #25221D; display: flex; flex-direction: column; gap: 0; padding: 0; justify-content: flex-end">
+  <div style="padding: 0 20px 14px; color: #F6F2EA; font-size: 14px">Renovation: bathroom and bedrooms</div>
+  <div style="background: #F6F2EA; border-radius: 16px 16px 0 0; padding: 22px 20px; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline"><div style="font-family: Newsreader, Georgia, serif; font-size: 24px; font-weight: 500">Step 4 of 6</div><a href="App-Project-Card.dc.html" style="height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 500; color: #25221D; text-decoration: none">Close</a></div>
+    <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: #4B453C">Step
+    <input type="text" value="Ask three contractors for a quote" placeholder="" style="height: 48px; box-sizing: border-box; border: 1px solid #A39B8C; border-radius: 8px; background: #FFFDF8; color: #25221D; font-size: 16px; padding: 0 14px">
+    </label>
+    <div style="display: flex; gap: 6px"><button style="flex: 1; height: 44px; box-sizing: border-box; border: 1px solid #25221D; border-radius: 8px; background: transparent; color: #25221D; font-size: 14px; font-weight: 500">To tomorrow's card</button><a href="App-Later-Next.dc.html" style="flex: 1; height: 44px; box-sizing: border-box; border: 1px solid #25221D; border-radius: 8px; background: transparent; color: #25221D; font-size: 14px; font-weight: 500; text-decoration: none; display: flex; align-items: center; justify-content: center">Pick a day</a></div>
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <a href="App-Project-Card.dc.html" style="flex: none; height: 52px; box-sizing: border-box; border: 1px solid #25221D; border-radius: 8px; background: #25221D; color: #FFFDF8; font-size: 14px; font-weight: 600; text-decoration: none; display: flex; align-items: center; justify-content: center">Save step</a>
+      <button style="height: 44px; border: 0; background: none; color: #25221D; font-size: 14px">Delete this step</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

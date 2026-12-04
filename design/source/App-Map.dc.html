@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Coach app: how the app is organised</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1250px; height: 844px; box-sizing: border-box; background: #F6F2EA; font-family: 'Instrument Sans', system-ui, sans-serif; color: #25221D; padding: 48px 56px; display: flex; flex-direction: column; gap: 28px">
+  <div>
+    <div style="font-family: Newsreader, Georgia, serif; font-size: 34px; font-weight: 500; line-height: 1.15">Three places and a menu</div>
+    <div style="font-family: Newsreader, Georgia, serif; font-size: 18px; line-height: 1.4; color: #3A352E; padding-top: 6px; max-width: 820px">Today is where you are most days. Plan is where you look ahead. Progress is where you look back. Everything you set once sits behind Menu.</div>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0">
+    <sc-for list="{{cols}}" as="c" hint-placeholder-count="4">
+      <div style="padding: 0 24px; border-left: 1px solid #C9C2B4; display: flex; flex-direction: column; gap: 10px">
+        <div style="font-size: 13px; color: #655E53">{{c.kind}}</div>
+        <div style="font-family: Newsreader, Georgia, serif; font-size: 26px; font-weight: 500; line-height: 1">{{c.n}}</div>
+        <div style="font-size: 15px; line-height: 1.4; font-weight: 600; min-height: 42px">{{c.job}}</div>
+        <sc-for list="{{c.items}}" as="i" hint-placeholder-count="5">
+          <div style="font-size: 14px; line-height: 1.4; padding-top: 8px; border-top: 1px solid #DAD3C5">{{i}}</div>
+        </sc-for>
+      </div>
+    </sc-for>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; border-top: 2px solid #25221D; padding-top: 20px">
+    <sc-for list="{{notes}}" as="n" hint-placeholder-count="3">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="font-size: 15px; font-weight: 600">{{n.t}}</div>
+        <div style="font-family: Newsreader, Georgia, serif; font-size: 16px; line-height: 1.4; color: #3A352E">{{n.b}}</div>
+      </div>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1250,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return { cols: [
+{ kind: 'Tab 1, the home screen', n: 'Today', job: 'The one next thing to do, and today’s card.', items: ['Morning: your card, pre-filled from your habits','During the day: the card, in your order','Evening: mark what is done','Sunday: start the weekly review','Menu: top right here and on every screen'] },
+{ kind: 'Tab 2', n: 'Later', job: 'Everything that is not on a day yet.', items: ['Next: tasks you did not finish, or put there yourself','Someday: things without a date','Projects: multi-step things, like the renovation','Swipe right moves a task forward, swipe left removes it'] },
+{ kind: 'Tab 3', n: 'Progress', job: 'How it is going: this week, this month, this year.', items: ['Week: habit lines and tasks','Month and Year: week rings and tasks','Each habit: strength and level','Tap a habit: level, weeks, runs'] },
+{ kind: 'Behind the Menu button', n: 'Menu', job: 'Things you set once and rarely touch.', items: ['Resolutions and habits: add, change, pause','Repeating tasks','Birthdays','Reminders','Weekly review: reminder, day, time, past weeks','Account and data'] }],
+notes: [
+{ t: 'Where highlights come from', b: 'Any task you add on Today can be the day’s highlight: one switch in the task sheet. It shows in bold and can sit on any line.' },
+{ t: 'Flows open full-screen', b: 'The weekly review hides the tabs so the one task stays in view. Menu and a way out stay in the top bar.' },
+{ t: 'What has no place in the app', b: 'Long planning sessions belong on the website.' }] };
+}
+}
+</script>
+</body>
+</html>

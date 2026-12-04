@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Daily 10: first screen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&amp;family=Instrument+Sans:wght@400;500;600&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button:focus-visible,a:focus-visible{outline:2px solid #3F5B45;outline-offset:2px}
+button{font:inherit;cursor:pointer}
+a{color:#FFFDF8}a:hover{color:#FFFFFF}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #F6F2EA; font-family: 'Instrument Sans', system-ui, sans-serif; color: #25221D; display: flex; flex-direction: column; padding: 56px 28px 22px">
+  <h1 style="margin: 64px 0 0; text-align: center; word-spacing: 0.08em; font-family: 'Instrument Sans', system-ui, sans-serif; font-size: 54px; font-weight: 600; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: lining-nums">Daily 10</h1>
+
+  <div style="position: relative; height: 420px; margin: 60px -28px 0">
+    <div aria-hidden="true" style="position: absolute; left: 72px; top: 6px; width: 268px; height: 380px; background: #C9A77E; border-radius: 5px; transform: rotate(5deg); box-shadow: 0 10px 22px rgba(60,40,20,0.18)"></div>
+    <div aria-hidden="true" style="position: absolute; left: 56px; top: 8px; width: 268px; height: 380px; background: #EFE6D2; border-radius: 5px; transform: rotate(-4deg); box-shadow: 0 10px 22px rgba(60,40,20,0.16)"></div>
+    <div style="position: absolute; left: 61px; top: 10px; width: 268px; box-sizing: border-box; background: #FFFDF8; border-radius: 5px; padding: 18px 8px 6px 22px; transform: rotate(-1deg); box-shadow: 0 1px 0 #DAD3C5, 0 16px 34px rgba(60,40,20,0.22)">
+      <div style="display: flex; justify-content: space-between; align-items: flex-end; padding: 0 14px 10px 0">
+        <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase">Today</div>
+        <div style="font-family: Caveat, cursive; font-size: 20px; line-height: 1; color: #1F2F55">Mon 4 Jan</div>
+      </div>
+      <sc-for list="{{lines}}" as="l" hint-placeholder-count="10">
+        <div style="display: flex; align-items: center; gap: 11px; height: 34px; margin: 0 -8px 0 -22px; padding: 0 8px 0 22px; border-top: 1px solid #E5DFD3; background: {{l.bg}}; box-shadow: {{l.sh}}">
+          <span style="width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #655E53; background: {{l.fill}}; flex: none"></span>
+          <span style="font-family: Caveat, cursive; font-size: 21px; color: {{l.ink}}; text-decoration: {{l.deco}}; font-weight: {{l.w}}; white-space: nowrap">{{l.t}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px">
+    <a href="Flow-03-Rhythm.dc.html" style="height: 54px; border-radius: 8px; background: #25221D; font-size: 16px; font-weight: 600; text-decoration: none; display: flex; align-items: center; justify-content: center">Start</a>
+    <button style="height: 44px; border: 0; background: none; color: #25221D; font-size: 14px">I already have an account</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const L = [['Highlight: Kitchen quote','o'],['7-minute workout','d'],['Padel 18:00','d'],['Eat healthy','o'],['Slides for Friday','o'],['Read 20 min','o'],['In bed at 22:00','o'],['',''],['',''],['','']];
+return { lines: L.map((x, i) => ({ t: x[0], w: i === 0 ? 600 : 400, bg: 'transparent', sh: 'none', fill: x[1] === 'd' ? '#1F2F55' : '#FFFDF8', ink: x[1] === 'd' ? '#6B7388' : '#1F2F55', deco: x[1] === 'd' ? 'line-through' : 'none' })) };
+}
+}
+</script>
+</body>
+</html>

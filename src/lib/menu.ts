@@ -1,0 +1,42 @@
+// The six Menu rows (docs/01-product-spec.md → Menu, App-Menu.png).
+
+export type MenuSection = {
+  slug: string;
+  title: string;
+  /** Short explanation under the title on the section screen (from App-Menu.png). */
+  description?: string;
+};
+
+export const MENU_SECTIONS: MenuSection[] = [
+  {
+    slug: 'resolutions',
+    title: 'Resolutions and habits',
+    description: 'A resolution is what you want. Its habits are what you do for it.',
+  },
+  {
+    slug: 'repeating',
+    title: 'Repeating tasks',
+    description:
+      'Ordinary tasks that come back by themselves. To make one, tap a task on Today and choose Repeat…',
+  },
+  {
+    slug: 'birthdays',
+    title: 'Birthdays',
+    description: 'On the day, a birthday shows in a box above your card. It never takes a line.',
+  },
+  {
+    slug: 'reminders',
+    title: 'Reminders',
+    description: 'One message per moment. If it is already done, nothing is sent.',
+  },
+  {
+    slug: 'weekly-review',
+    title: 'Weekly review',
+    description: 'Once a week: your habits, and the tasks you did not do.',
+  },
+  { slug: 'account', title: 'Account and data' },
+];
+
+export function findMenuSection(slug: string): MenuSection | undefined {
+  return MENU_SECTIONS.find((s) => s.slug === slug);
+}

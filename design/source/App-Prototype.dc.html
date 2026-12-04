@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Coach app: working prototype</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button:focus-visible,input:focus-visible{outline:2px solid #3F5B45;outline-offset:2px}
+button,input{font:inherit}
+button{cursor:pointer}
+.sw{scrollbar-width:none}.sw::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #F6F2EA; font-family: 'Instrument Sans', system-ui, sans-serif; color: #25221D; display: flex; flex-direction: column">
+
+  <sc-if value="{{showMain}}" hint-placeholder-val="{{true}}">
+    <div style="flex: 1; min-height: 0; overflow-y: auto; padding: 56px 20px 8px; display: flex; flex-direction: column; gap: 10px">
+
+      <sc-if value="{{isToday}}" hint-placeholder-val="{{true}}">
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <div style="font-family: Newsreader, Georgia, serif; font-size: 24px; font-weight: 500">Tue 16 March</div>
+          <button onClick="{{openMenu}}" style="height: 44px; padding: 0 4px; border: 0; background: none; color: #25221D; font-size: 14px; font-weight: 600">Menu</button>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 40px; padding: 0 14px; border-radius: 8px; background: #F3E7C9; font-size: 14px"><span style="font-weight: 600">Lotte’s birthday today</span></div>
+        <div style="background: #FFFDF8; border-radius: 4px; padding: 0 6px 0 20px; overflow: hidden; box-shadow: 0 1px 0 #DAD3C5, 0 12px 28px rgba(60,40,20,0.14)">
+          <div style="margin-top: -1px"></div>
+          <sc-for list="{{lines}}" as="l" hint-placeholder-count="6">
+            <div class="sw" style="direction: rtl; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -6px 0 -20px; border-top: 1px solid #E5DFD3">
+              <div class="sw" style="direction: ltr; flex: none; width: 100%; scroll-snap-align: start; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none">
+                <div style="flex: none; width: 100%; box-sizing: border-box; scroll-snap-align: start; display: flex; align-items: center; min-height: 52px; padding: 0 12px 0 4px; background: {{l.bg}}; box-shadow: {{l.sh}}; font-size: 15px">
+                  <button aria-label="{{l.doneAria}}" aria-pressed="{{l.done}}" onClick="{{l.toggle}}" style="width: 44px; height: 44px; padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; flex: none"><span style="width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid {{l.ring}}; background: {{l.fill}}"></span></button>
+                  <button aria-label="{{l.moveAria}}" onClick="{{l.open}}" style="flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; background: none; text-align: left; font-size: 15px; color: {{l.ink}}; text-decoration: {{l.deco}}; font-weight: {{l.w}}">{{l.t}}</button>
+                  <span style="font-size: 12px; color: #655E53; white-space: nowrap">{{l.rep}}</span>
+                  <sc-if value="{{l.choose}}" hint-placeholder-val="{{false}}">
+                    <button onClick="{{l.pick}}" style="height: 44px; padding: 0 6px; border: 0; background: none; color: #34503A; font-size: 13px; font-weight: 600; text-decoration: underline">Choose</button>
+                  </sc-if>
+                </div>
+                <button aria-label="{{l.aria}}" onClick="{{l.remove}}" style="flex: none; width: 104px; scroll-snap-align: end; border: 0; border-left: 4px solid #FFFDF8; background: #9B4B3B; color: #FFFFFF; font-size: 14px; font-weight: 600">Delete</button>
+              </div>
+              <button onClick="{{l.toggle}}" style="direction: ltr; flex: none; width: 104px; scroll-snap-align: end; border: 0; border-right: 4px solid #FFFDF8; background: #3F5B45; color: #FFFFFF; font-size: 14px; font-weight: 600">{{l.doneLabel}}</button>
+            </div>
+          </sc-for>
+          <sc-if value="{{typingTask}}" hint-placeholder-val="{{false}}">
+            <div style="display: flex; align-items: center; gap: 12px; min-height: 52px; margin: 0 -6px 0 -20px; padding-left: 20px; border-top: 1px solid #E5DFD3; font-size: 15px"><span style="width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #655E53; flex: none"></span><span>{{draft}}<span style="display: inline-block; width: 2px; height: 20px; background: #3F5B45; vertical-align: -4px; margin-left: 1px"></span></span></div>
+          </sc-if>
+          
+          <sc-for list="{{empties}}" as="e" hint-placeholder-count="3">
+            <button aria-label="Add a task on this line" onClick="{{openEmpty}}" style="display: flex; align-items: center; width: calc(100% + 26px); height: 52px; margin: 0 -6px 0 -20px; padding: 0 0 0 20px; border: 0; border-top: 1px solid #E5DFD3; background: none"><span style="width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #B9B1A2; flex: none"></span><span style="margin-left: 12px; font-size: 15px; color: #787063">{{e.t}}</span></button>
+          </sc-for>
+        </div>
+        
+        <sc-if value="{{canAdd}}" hint-placeholder-val="{{true}}">
+          <button onClick="{{openTask}}" style="height: 44px; margin: -6px 0 -8px; padding: 0 12px 0 0; border: 0; background: none; color: #4B453C; font-size: 15px; font-weight: 400; display: flex; align-items: center; gap: 10px; align-self: flex-start; flex: none; text-decoration: none"><span style="width: 11px; display: flex; justify-content: center; font-size: 18px; line-height: 1; margin-left: 20px">+</span>Add a task</button>
+        </sc-if>
+        <div style="font-family: Newsreader, Georgia, serif; font-size: 15px; line-height: 1.35; color: #3A352E">{{coach}}</div>
+      </sc-if>
+
+      <sc-if value="{{isPlan}}" hint-placeholder-val="{{false}}">
+        <sc-if value="{{laterSegs}}" hint-placeholder-val="{{true}}">
+          <div style="display: flex; justify-content: space-between; align-items: center"><div style="font-family: Newsreader, Georgia, serif; font-size: 24px; font-weight: 500">Later</div><button onClick="{{openMenu}}" style="height: 44px; padding: 0 4px; border: 0; background: none; color: #25221D; font-size: 14px; font-weight: 600">Menu</button></div>
+          <div style="display: flex; gap: 6px">
+            <sc-for list="{{segs}}" as="g" hint-placeholder-count="3">
+              <button aria-pressed="{{g.on}}" onClick="{{g.go}}" style="flex: 1; height: 44px; border: 1px solid #25221D; border-radius: 8px; background: {{g.bg}}; color: {{g.fg}}; font-size: 13px; font-weight: {{g.w}}">{{g.n}}</button>
+            </sc-for>
+          </div>
+        </sc-if>
+        <sc-if value="{{reviewOpen}}" hint-placeholder-val="{{false}}">
+          <div style="display: flex; justify-content: space-between; align-items: center"><button onClick="{{reviewBack}}" style="height: 44px; padding: 0 4px; border: 0; background: none; color: #25221D; font-size: 14px; font-weight: 600">‹ Back</button><button onClick="{{openMenu}}" style="height: 44px; padding: 0 4px; border: 0; background: none; color: #25221D; font-size: 14px; font-weight: 600">Menu</button></div>
+          <div style="font-family: Newsreader, Georgia, serif; font-size: 24px; font-weight: 500">Waiting over a week</div>
+        </sc-if>
+        <sc-if value="{{showBundle}}" hint-placeholder-val="{{true}}">
+          <button onClick="{{openReview}}" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 14px; border: 1px solid #25221D; border-radius: 8px; background: none; color: #25221D; font-size: 14px; text-align: left; flex: none"><span>{{bundleText}}</span><span style="font-weight: 600">Review ›</span></button>
+        </sc-if>
+        <div style="background: {{laterBg}}; border-radius: 4px; padding: 0 16px; overflow: hidden; box-shadow: 0 1px 0 rgba(60,40,20,0.10), 0 10px 24px rgba(60,40,20,0.12); flex: none">
+          <div style="margin-top: -1px"></div>
+          <sc-for list="{{laterRows}}" as="l" hint-placeholder-count="5">
+            <div class="sw" style="direction: rtl; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -16px; border-top: 1px solid rgba(60,40,20,0.14)">
+              <div class="sw" style="direction: ltr; flex: none; width: 100%; scroll-snap-align: start; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none">
+                <div style="flex: none; width: 100%; box-sizing: border-box; scroll-snap-align: start; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; font-size: 15px">
+                  <sc-if value="{{l.circle}}" hint-placeholder-val="{{true}}"><span style="width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #655E53; background: #FFFDF8; flex: none"></span></sc-if>
+                  <span style="flex: 1; min-width: 0; font-weight: {{l.w}}">{{l.t}}</span>
+                  <span style="font-size: 12px; color: #6B6253; white-space: nowrap">{{l.tag}}</span>
+                  <span style="font-size: 18px">{{l.chev}}</span>
+                </div>
+                <sc-if value="{{l.hasMid}}" hint-placeholder-val="{{true}}">
+                  <button onClick="{{l.mid}}" style="flex: none; width: 96px; border: 0; border-left: 4px solid {{laterBg}}; background: {{l.midBg}}; color: #25221D; font-size: 14px; font-weight: 600">{{l.midLabel}}</button>
+                </sc-if>
+                <button aria-label="{{l.delAria}}" onClick="{{l.del}}" style="flex: none; width: 92px; scroll-snap-align: end; border: 0; border-left: {{l.delEdge}}; background: #9B4B3B; color: #FFFFFF; font-size: 14px; font-weight: 600">Delete</button>
+              </div>
+              <sc-if value="{{l.hasFwd}}" hint-placeholder-val="{{true}}">
+                <button onClick="{{l.fwd}}" style="direction: ltr; flex: none; width: 104px; scroll-snap-align: end; border: 0; border-right: 4px solid {{laterBg}}; background: {{l.fwdBg}}; color: {{l.fwdFg}}; font-size: 14px; font-weight: 600">{{l.fwdLabel}}</button>
+              </sc-if>
+            </div>
+          </sc-for>
+          <sc-if value="{{laterCanAdd}}" hint-placeholder-val="{{true}}">
+            <button onClick="{{openLater}}" style="display: flex; align-items: center; gap: 12px; width: calc(100% + 32px); height: 52px; margin: 0 -16px; padding: 0 16px; border: 0; border-top: 1px solid rgba(60,40,20,0.14); background: none; color: {{laterAddFg}}; font-size: 15px; text-align: left"><span style="width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #B9B1A2; flex: none"></span>{{laterAdd}}</button>
+          </sc-if>
+        </div>
+        <sc-if value="{{laterEmpty}}" hint-placeholder-val="{{false}}">
+          <div style="padding-top: 8px; display: flex; flex-direction: column; gap: 6px"><span style="font-family: Newsreader, Georgia, serif; font-size: 20px">{{emptyTitle}}</span><span style="font-size: 14px; line-height: 1.45; color: #4B453C">{{emptyText}}</span></div>
+        </sc-if>
+      </sc-if>
+
+      <sc-if value="{{isProgress}}" hint-placeholder-val="{{false}}">
+        <div style="display: flex; justify-content: space-between; align-items: center"><div style="font-family: Newsreader, Georgia, serif; font-size: 24px; font-weight: 500">Progress</div><button onClick="{{openMenu}}" style="height: 44px; padding: 0 4px; border: 0; background: none; color: #25221D; font-size: 14px; font-weight: 600">Menu</button></div>
+        <div style="display: flex; gap: 4px">
+          <sc-for list="{{progSegs}}" as="g" hint-placeholder-count="2">
+            <button aria-pressed="{{g.on}}" onClick="{{g.go}}" style="flex: 1; height: 44px; border: 1px solid #25221D; border-radius: 8px; background: {{g.bg}}; color: {{g.fg}}; font-size: 13px; font-weight: {{g.w}}">{{g.n}}</button>
+          </sc-for>
+        </div>
+        <sc-if value="{{progW}}" hint-placeholder-val="{{false}}"><div style="display: flex; justify-content: center; padding: 12px 0 0"><div style="display: flex; gap: 22px"><svg width="160" height="160" viewBox="0 0 160 160" role="img" aria-label="This week so far, 12 of 29 habit lines"><circle cx="80.0" cy="80.0" r="66.0" fill="none" stroke="#D6DECF" stroke-width="18"/><circle cx="80.0" cy="80.0" r="66.0" fill="none" stroke="#3F5B45" stroke-width="18" stroke-linecap="round" stroke-dasharray="414.7" stroke-dashoffset="243.1" transform="rotate(-90 80.0 80.0)"/><text x="80.0" y="86.0" text-anchor="middle" font-family="Instrument Sans" font-size="16" font-weight="600" fill="#25221D">12 of 29</text><text x="80.0" y="103.0" text-anchor="middle" font-family="Instrument Sans" font-size="11" fill="#4B453C">habit lines</text></svg><svg width="160" height="160" viewBox="0 0 160 160" role="img" aria-label="This week so far, 18 of 46 habit lines"><circle cx="80.0" cy="80.0" r="66.0" fill="none" stroke="#D6DECF" stroke-width="18"/><circle cx="80.0" cy="80.0" r="66.0" fill="none" stroke="#3F5B45" stroke-width="18" stroke-linecap="round" stroke-dasharray="414.7" stroke-dashoffset="252.4" transform="rotate(-90 80.0 80.0)"/><text x="80.0" y="86.0" text-anchor="middle" font-family="Instrument Sans" font-size="16" font-weight="600" fill="#25221D">18 of 46</text><text x="80.0" y="103.0" text-anchor="middle" font-family="Instrument Sans" font-size="11" fill="#4B453C">tasks</text></svg></div></div><div style="font-size: 13px; font-weight: 600; color: #4B453C; padding: 22px 0 6px">Resolutions</div><div style="display: flex; flex-direction: column"><div style="display: flex; align-items: center; gap: 14px; min-height: 64px; border-top: 1px solid #E5DFD3"><span style="position: relative; width: 40px; height: 40px; flex: none"><svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="#D6DECF" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="#3F5B45" stroke-width="5" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="30.2" transform="rotate(-90 20 20)"/></svg></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-family: Newsreader, Georgia, serif; font-size: 18px; font-weight: 500">Move</span><span style="font-size: 13px; color: #4B453C">Steady · 70 <span style="color: #3F5B45">↑</span></span></span><span style="text-align: right"><b style="font-size: 17px; font-variant-numeric: tabular-nums">4</b><div style="font-size: 11px; color: #4B453C">times this week</div></span></div><div style="display: flex; align-items: center; gap: 14px; min-height: 64px; border-top: 1px solid #E5DFD3"><span style="position: relative; width: 40px; height: 40px; flex: none"><svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="#D6DECF" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="#3F5B45" stroke-width="5" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="16.1" transform="rotate(-90 20 20)"/></svg></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-family: Newsreader, Georgia, serif; font-size: 18px; font-weight: 500">Eat healthy</span><span style="font-size: 13px; color: #4B453C">Second nature · 84 <span style="color: #3F5B45">↑</span></span></span><span style="text-align: right"><b style="font-size: 17px; font-variant-numeric: tabular-nums">3</b><div style="font-size: 11px; color: #4B453C">times this week</div></span></div><div style="display: flex; align-items: center; gap: 14px; min-height: 64px; border-top: 1px solid #E5DFD3"><span style="position: relative; width: 40px; height: 40px; flex: none"><svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="#F1DFC9" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="#C27A2C" stroke-width="5" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="52.3" transform="rotate(-90 20 20)"/></svg></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-family: Newsreader, Georgia, serif; font-size: 18px; font-weight: 500">Sleep</span><span style="font-size: 13px; color: #4B453C">Building · 48 <span style="color: #C27A2C">↘</span></span></span><span style="text-align: right"><b style="font-size: 17px; font-variant-numeric: tabular-nums">3</b><div style="font-size: 11px; color: #4B453C">times this week</div></span></div><div style="display: flex; align-items: center; gap: 14px; min-height: 64px; border-top: 1px solid #E5DFD3"><span style="position: relative; width: 40px; height: 40px; flex: none"><svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="#EDD3CF" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="#A63D32" stroke-width="5" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="59.3" transform="rotate(-90 20 20)"/></svg></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-family: Newsreader, Georgia, serif; font-size: 18px; font-weight: 500">Reading</span><span style="font-size: 13px; color: #4B453C">Building · 41 <span style="color: #A63D32">↘</span></span></span><span style="text-align: right"><b style="font-size: 17px; font-variant-numeric: tabular-nums">2</b><div style="font-size: 11px; color: #4B453C">times this week</div></span></div></div></sc-if><sc-if value="{{progM}}" hint-placeholder-val="{{false}}"><div style="display: flex; justify-content: center; padding: 12px 0 0"><div style="display: flex; gap: 22px"><div style="display: flex; flex-direction: column; align-items: center; gap: 8px"><div style="width: 160px; height: 160px; display: flex; align-items: center; justify-content: center"><svg width="160" height="160" viewBox="0 0 160 160" role="img" aria-label="Habit lines, one ring per week of this month"><circle cx="80.0" cy="80.0" r="58.2" fill="none" stroke="#DAD3C5" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="80.0" cy="80.0" r="73.0" fill="none" stroke="#DAD3C5" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="80.0" cy="80.0" r="14.05" fill="#3F5B45"/><circle cx="80.0" cy="80.0" r="22.20" fill="none" stroke="#C27A2C" stroke-width="13.30"/><circle cx="80.0" cy="80.0" r="37.00" fill="none" stroke="#C27A2C" stroke-width="13.30"/></svg></div><span style="font-size: 12px; color: #4B453C">habit lines, week by week</span></div><div style="display: flex; flex-direction: column; align-items: center; gap: 8px"><div style="width: 160px; height: 160px; display: flex; align-items: center; justify-content: center"><svg width="160" height="160" viewBox="0 0 160 160" role="img" aria-label="This week so far, 128 of 310 habit lines"><circle cx="80.0" cy="80.0" r="66.0" fill="none" stroke="#D6DECF" stroke-width="18"/><circle cx="80.0" cy="80.0" r="66.0" fill="none" stroke="#3F5B45" stroke-width="18" stroke-linecap="round" stroke-dasharray="414.7" stroke-dashoffset="243.5" transform="rotate(-90 80.0 80.0)"/><text x="80.0" y="86.0" text-anchor="middle" font-family="Instrument Sans" font-size="16" font-weight="600" fill="#25221D">128 of 310</text><text x="80.0" y="103.0" text-anchor="middle" font-family="Instrument Sans" font-size="11" fill="#4B453C"></text></svg></div><span style="font-size: 12px; color: #4B453C">tasks</span></div></div></div><div style="font-size: 13px; font-weight: 600; color: #4B453C; padding: 22px 0 6px">Resolutions</div><div style="display: flex; flex-direction: column"><div style="display: flex; align-items: center; gap: 14px; min-height: 64px; border-top: 1px solid #E5DFD3"><span style="position: relative; width: 40px; height: 40px; flex: none"><svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="#D6DECF" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="#3F5B45" stroke-width="5" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="30.2" transform="rotate(-90 20 20)"/></svg></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-family: Newsreader, Georgia, serif; font-size: 18px; font-weight: 500">Move</span><span style="font-size: 13px; color: #4B453C">Steady · 70 <span style="color: #3F5B45">↑</span></span></span><span style="text-align: right"><b style="font-size: 17px; font-variant-numeric: tabular-nums">33</b><div style="font-size: 11px; color: #4B453C">times this month</div></span></div><div style="display: flex; align-items: center; gap: 14px; min-height: 64px; border-top: 1px solid #E5DFD3"><span style="position: relative; width: 40px; height: 40px; flex: none"><svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="#D6DECF" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="#3F5B45" stroke-width="5" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="16.1" transform="rotate(-90 20 20)"/></svg></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-family: Newsreader, Georgia, serif; font-size: 18px; font-weight: 500">Eat healthy</span><span style="font-size: 13px; color: #4B453C">Second nature · 84 <span style="color: #3F5B45">↑</span></span></span><span style="text-align: right"><b style="font-size: 17px; font-variant-numeric: tabular-nums">15</b><div style="font-size: 11px; color: #4B453C">times this month</div></span></div><div style="display: flex; align-items: center; gap: 14px; min-height: 64px; border-top: 1px solid #E5DFD3"><span style="position: relative; width: 40px; height: 40px; flex: none"><svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="#F1DFC9" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="#C27A2C" stroke-width="5" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="52.3" transform="rotate(-90 20 20)"/></svg></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-family: Newsreader, Georgia, serif; font-size: 18px; font-weight: 500">Sleep</span><span style="font-size: 13px; color: #4B453C">Building · 48 <span style="color: #C27A2C">↘</span></span></span><span style="text-align: right"><b style="font-size: 17px; font-variant-numeric: tabular-nums">18</b><div style="font-size: 11px; color: #4B453C">times this month</div></span></div><div style="display: flex; align-items: center; gap: 14px; min-height: 64px; border-top: 1px solid #E5DFD3"><span style="position: relative; width: 40px; height: 40px; flex: none"><svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="#EDD3CF" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="#A63D32" stroke-width="5" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="59.3" transform="rotate(-90 20 20)"/></svg></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-family: Newsreader, Georgia, serif; font-size: 18px; font-weight: 500">Reading</span><span style="font-size: 13px; color: #4B453C">Building · 41 <span style="color: #A63D32">↘</span></span></span><span style="text-align: right"><b style="font-size: 17px; font-variant-numeric: tabular-nums">15</b><div style="font-size: 11px; color: #4B453C">times this month</div></span></div></div></sc-if><sc-if value="{{progY}}" hint-placeholder-val="{{false}}"><div style="display: flex; justify-content: center; padding: 12px 0 0"><div style="display: flex; gap: 22px"><div style="display: flex; flex-direction: column; align-items: center; gap: 8px"><div style="width: 160px; height: 160px; display: flex; align-items: center; justify-content: center"><svg width="160" height="160" viewBox="0 0 160 160" role="img" aria-label="Habit lines, one ring per week; green on track, orange a bit behind, red behind"><circle cx="80.0" cy="80.0" r="1.08" fill="#3F5B45"/><circle cx="80.0" cy="80.0" r="1.87" fill="none" stroke="#C27A2C" stroke-width="0.96"/><circle cx="80.0" cy="80.0" r="3.24" fill="none" stroke="#3F5B45" stroke-width="1.08"/><circle cx="80.0" cy="80.0" r="4.81" fill="none" stroke="#A63D32" stroke-width="1.28"/><circle cx="80.0" cy="80.0" r="6.71" fill="none" stroke="#3F5B45" stroke-width="1.56"/><circle cx="80.0" cy="80.0" r="9.03" fill="none" stroke="#3F5B45" stroke-width="1.92"/><circle cx="80.0" cy="80.0" r="11.89" fill="none" stroke="#3F5B45" stroke-width="2.36"/><circle cx="80.0" cy="80.0" r="15.38" fill="none" stroke="#3F5B45" stroke-width="2.88"/><circle cx="80.0" cy="80.0" r="19.62" fill="none" stroke="#3F5B45" stroke-width="3.48"/><circle cx="80.0" cy="80.0" r="24.72" fill="none" stroke="#C27A2C" stroke-width="4.16"/><circle cx="80.0" cy="80.0" r="30.77" fill="none" stroke="#C27A2C" stroke-width="5.06"/></svg></div><span style="font-size: 12px; color: #4B453C">habit lines, week by week</span></div><div style="display: flex; flex-direction: column; align-items: center; gap: 8px"><div style="width: 160px; height: 160px; display: flex; align-items: center; justify-content: center"><svg width="160" height="160" viewBox="0 0 160 160" role="img" aria-label="This week so far, 470 of 2,392 habit lines"><circle cx="80.0" cy="80.0" r="66.0" fill="none" stroke="#D6DECF" stroke-width="18"/><circle cx="80.0" cy="80.0" r="66.0" fill="none" stroke="#3F5B45" stroke-width="18" stroke-linecap="round" stroke-dasharray="414.7" stroke-dashoffset="333.2" transform="rotate(-90 80.0 80.0)"/><text x="80.0" y="86.0" text-anchor="middle" font-family="Instrument Sans" font-size="16" font-weight="600" fill="#25221D">470 of 2,392</text><text x="80.0" y="103.0" text-anchor="middle" font-family="Instrument Sans" font-size="11" fill="#4B453C"></text></svg></div><span style="font-size: 12px; color: #4B453C">tasks</span></div></div></div><div style="font-size: 13px; font-weight: 600; color: #4B453C; padding: 22px 0 6px">Resolutions</div><div style="display: flex; flex-direction: column"><div style="display: flex; align-items: center; gap: 14px; min-height: 64px; border-top: 1px solid #E5DFD3"><span style="position: relative; width: 40px; height: 40px; flex: none"><svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="#D6DECF" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="#3F5B45" stroke-width="5" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="30.2" transform="rotate(-90 20 20)"/></svg></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-family: Newsreader, Georgia, serif; font-size: 18px; font-weight: 500">Move</span><span style="font-size: 13px; color: #4B453C">Steady · 70 <span style="color: #3F5B45">↑</span></span></span><span style="text-align: right"><b style="font-size: 17px; font-variant-numeric: tabular-nums">86</b><div style="font-size: 11px; color: #4B453C">times this year</div></span></div><div style="display: flex; align-items: center; gap: 14px; min-height: 64px; border-top: 1px solid #E5DFD3"><span style="position: relative; width: 40px; height: 40px; flex: none"><svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="#D6DECF" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="#3F5B45" stroke-width="5" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="16.1" transform="rotate(-90 20 20)"/></svg></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-family: Newsreader, Georgia, serif; font-size: 18px; font-weight: 500">Eat healthy</span><span style="font-size: 13px; color: #4B453C">Second nature · 84 <span style="color: #3F5B45">↑</span></span></span><span style="text-align: right"><b style="font-size: 17px; font-variant-numeric: tabular-nums">49</b><div style="font-size: 11px; color: #4B453C">times this year</div></span></div><div style="display: flex; align-items: center; gap: 14px; min-height: 64px; border-top: 1px solid #E5DFD3"><span style="position: relative; width: 40px; height: 40px; flex: none"><svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="#F1DFC9" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="#C27A2C" stroke-width="5" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="52.3" transform="rotate(-90 20 20)"/></svg></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-family: Newsreader, Georgia, serif; font-size: 18px; font-weight: 500">Sleep</span><span style="font-size: 13px; color: #4B453C">Building · 48 <span style="color: #C27A2C">↘</span></span></span><span style="text-align: right"><b style="font-size: 17px; font-variant-numeric: tabular-nums">41</b><div style="font-size: 11px; color: #4B453C">times this year</div></span></div><div style="display: flex; align-items: center; gap: 14px; min-height: 64px; border-top: 1px solid #E5DFD3"><span style="position: relative; width: 40px; height: 40px; flex: none"><svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="#EDD3CF" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="#A63D32" stroke-width="5" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="59.3" transform="rotate(-90 20 20)"/></svg></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-family: Newsreader, Georgia, serif; font-size: 18px; font-weight: 500">Reading</span><span style="font-size: 13px; color: #4B453C">Building · 41 <span style="color: #A63D32">↘</span></span></span><span style="text-align: right"><b style="font-size: 17px; font-variant-numeric: tabular-nums">38</b><div style="font-size: 11px; color: #4B453C">times this year</div></span></div></div></sc-if>
+      </sc-if>
+    </div>
+
+    <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}">
+      <div style="flex: none; padding: 0 20px 10px"><div style="display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 6px 0 14px; border-radius: 8px; background: #25221D; color: #FFFDF8; font-size: 14px"><span>{{toastText}}</span><button onClick="{{undo}}" style="height: 44px; padding: 0 10px; border: 0; background: none; color: #FFFDF8; font-size: 14px; font-weight: 600">Undo</button></div></div>
+    </sc-if>
+    <sc-if value="{{kbOff}}" hint-placeholder-val="{{true}}">
+    <div style="display: flex; height: 56px; border-top: 1px solid #DAD3C5; flex: none">
+      <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
+        <button aria-pressed="{{t.on}}" onClick="{{t.go}}" style="flex: 1; border: 0; background: none; color: {{t.fg}}; font-size: 14px; font-weight: {{t.w}}; box-shadow: {{t.bar}}">{{t.n}}</button>
+      </sc-for>
+    </div>
+    </sc-if>
+  </sc-if>
+
+  <sc-if value="{{menuOpen}}" hint-placeholder-val="{{false}}">
+    <div style="flex: 1; min-height: 0; overflow-y: auto; padding: 56px 20px 22px; display: flex; flex-direction: column">
+      <sc-if value="{{menuHome}}" hint-placeholder-val="{{true}}">
+        <div style="display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding-bottom: 10px">
+          <div style="font-family: Newsreader, Georgia, serif; font-size: 24px; font-weight: 500">Menu</div>
+          <button onClick="{{menuBack}}" style="height: 44px; padding: 0 4px; border: 0; background: none; color: #25221D; font-size: 14px; font-weight: 600">Close</button>
+        </div>
+        <sc-for list="{{menuRows}}" as="r" hint-placeholder-count="6">
+          <button onClick="{{r.go}}" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-top: 1px solid #DAD3C5; padding: 0; border-left: 0; border-right: 0; border-bottom: 0; background: none; color: #25221D; text-align: left">
+            <span style="font-size: 16px; font-weight: 600">{{r.t}}</span>
+            <span style="font-size: 14px; color: #4B453C; text-align: right; white-space: nowrap">{{r.v}} ›</span>
+          </button>
+        </sc-for>
+        <div style="border-top: 1px solid #DAD3C5"></div>
+      </sc-if>
+      <sc-if value="{{menuSub}}" hint-placeholder-val="{{false}}">
+        <div style="display: flex; align-items: center; min-height: 44px"><button onClick="{{menuBack}}" style="height: 44px; padding: 0 8px 0 0; border: 0; background: none; color: #25221D; font-size: 14px; font-weight: 500">‹ Menu</button></div>
+        <div style="font-family: Newsreader, Georgia, serif; font-size: 24px; font-weight: 500; padding-bottom: 4px">{{menuTitle}}</div>
+        <div style="font-size: 14px; line-height: 1.45; color: #4B453C; padding-bottom: 6px">{{menuIntro}}</div>
+      </sc-if>
+      <sc-if value="{{menuRes}}" hint-placeholder-val="{{false}}">
+        <sc-for list="{{res}}" as="r" hint-placeholder-count="4">
+          <div style="display: flex; flex-direction: column; padding-bottom: 2px">
+            <div style="display: flex; align-items: center; min-height: 44px; font-family: Newsreader, Georgia, serif; font-size: 19px; font-weight: 500">{{r.n}}</div>
+            <sc-for list="{{r.habits}}" as="h" hint-placeholder-count="1">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding-left: 16px; border-top: 1px solid #E5DFD3"><span style="font-size: 15px; font-weight: 600">{{h.t}}</span><span style="font-size: 14px; color: #4B453C; text-align: right; white-space: nowrap">{{h.f}}</span></div>
+            </sc-for>
+          </div>
+        </sc-for>
+        <button onClick="{{openRes}}" style="min-height: 48px; flex: none; padding: 0; border: 0; background: none; color: #787063; font-size: 15px; text-align: left">Add a resolution</button>
+      </sc-if>
+      <sc-if value="{{menuList}}" hint-placeholder-val="{{false}}">
+        <sc-for list="{{menuItems}}" as="r" hint-placeholder-count="3">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-top: 1px solid #DAD3C5"><span style="font-size: 16px; font-weight: 600; color: {{r.ink}}">{{r.t}}</span><span style="font-size: 14px; color: #4B453C; text-align: right; white-space: nowrap">{{r.v}}</span></div>
+        </sc-for>
+        <div style="border-top: 1px solid #DAD3C5"></div>
+      </sc-if>
+      <sc-if value="{{menuRem}}" hint-placeholder-val="{{false}}">
+        <sc-for list="{{rems}}" as="r" hint-placeholder-count="3">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-top: 1px solid #DAD3C5; min-height: 68px">
+            <span style="font-size: 16px; font-weight: 600">{{r.n}}</span>
+            <span style="display: flex; align-items: center; gap: 12px"><span style="height: 44px; padding: 0 12px; display: flex; align-items: center; border: 1px solid #A39B8C; border-radius: 8px; background: #FFFDF8; font-size: 15px">{{r.when}}</span>
+            <button role="switch" aria-checked="{{r.on}}" aria-label="{{r.n}}" onClick="{{r.toggle}}" style="position: relative; flex: none; width: 52px; height: 32px; padding: 0; border: 0; border-radius: 16px; background: {{r.bg}}"><span style="position: absolute; top: 3px; left: {{r.left}}px; width: 26px; height: 26px; border-radius: 50%; background: #FFFDF8; box-shadow: 0 1px 3px rgba(37,34,29,0.35)"></span></button></span>
+          </div>
+        </sc-for>
+        <div style="border-top: 1px solid #DAD3C5"></div>
+      </sc-if>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{kbOn}}" hint-placeholder-val="{{false}}">
+    <div style="flex: none; display: flex; flex-direction: column">
+      <div style="display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; background: #EAE4D8; border-top: 1px solid #C9C2B4">
+        <input type="text" aria-label="{{kbPh}}" value="{{draft}}" onChange="{{onDraft}}" placeholder="{{kbPh}}" style="flex: 1; min-width: 0; height: 44px; box-sizing: border-box; border: 2px solid #3F5B45; border-radius: 8px; background: #FFFDF8; color: #25221D; font-size: 16px; padding: 0 12px">
+      </div>
+      <div style="flex: none; background: #DDD6C9; padding: 8px 4px 26px; display: flex; flex-direction: column; gap: 10px">
+        <sc-for list="{{keyRows}}" as="r" hint-placeholder-count="4">
+          <div style="display: flex; gap: 6px; padding: 0 {{r.pad}}px">
+            <sc-for list="{{r.keys}}" as="k" hint-placeholder-count="9">
+              <button aria-label="{{k.aria}}" onClick="{{k.tap}}" style="flex: {{k.flex}}; min-width: 0; height: 42px; padding: 0; border: 0; border-radius: 6px; background: {{k.bg}}; color: {{k.fg}}; box-shadow: 0 1px 0 #B3AB9C; font-size: {{k.fs}}px">{{k.c}}</button>
+            </sc-for>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{tsOn}}" hint-placeholder-val="{{false}}">
+    <div style="position: absolute; inset: 0; background: rgba(37,34,29,0.5); display: flex; flex-direction: column; justify-content: flex-end">
+      <div style="background: #F6F2EA; border-radius: 16px 16px 0 0; padding: 16px 20px 24px; display: flex; flex-direction: column; gap: 12px">
+        <sc-if value="{{tsMain}}" hint-placeholder-val="{{true}}">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px"><span style="font-family: Newsreader, Georgia, serif; font-size: 22px; font-weight: 500">{{tsName}}</span><button onClick="{{tsClose}}" style="height: 44px; padding: 0 4px; border: 0; background: none; color: #25221D; font-size: 14px; font-weight: 600">Close</button></div>
+          <sc-if value="{{tsHabit}}" hint-placeholder-val="{{false}}"><div style="font-size: 13px; color: #4B453C; margin-top: -8px">A habit, from your resolutions</div></sc-if>
+          <button onClick="{{tsDone}}" style="height: 52px; border-radius: 8px; font-size: 15px; font-weight: 600; border: 0; background: #25221D; color: #FFFDF8">{{tsPrimary}}</button>
+          <sc-if value="{{tsTask}}" hint-placeholder-val="{{true}}">
+            <div style="display: flex; flex-direction: column">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; width: 100%; padding: 0; border: 0; background: none; color: #25221D; font-size: 16px; text-align: left"><span style="font-weight: 600">Today’s highlight</span><button role="switch" aria-checked="{{tsHl}}" aria-label="Today’s highlight" onClick="{{tsHlToggle}}" style="position: relative; flex: none; width: 52px; height: 32px; padding: 0; border: 0; border-radius: 16px; background: {{tsHlBg}}"><span style="position: absolute; top: 3px; left: {{tsHlLeft}}px; width: 26px; height: 26px; border-radius: 50%; background: #FFFDF8; box-shadow: 0 1px 3px rgba(37,34,29,0.35)"></span></button></div>
+              <sc-if value="{{hlErr}}" hint-placeholder-val="{{false}}"><div role="alert" style="font-size: 13px; line-height: 1.4; color: #9B4B3B; font-weight: 500; padding-bottom: 6px">{{hlErrText}}</div></sc-if>
+              <button onClick="{{tsOpenRepeat}}" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; width: 100%; padding: 0; border: 0; background: none; color: #25221D; font-size: 16px; text-align: left"><span style="font-weight: 600">Repeat…</span><span style="font-size: 14px">{{tsRepLabel}} ›</span></button>
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; width: 100%; padding: 0; border: 0; background: none; color: #25221D; font-size: 16px; text-align: left"><span style="font-weight: 600; white-space: nowrap">Move to</span><span style="display: flex; gap: 8px"><button onClick="{{tsTomorrow}}" style="height: 44px; padding: 0 14px; border: 1px solid #25221D; border-radius: 22px; background: none; color: #25221D; font-size: 14px">Tomorrow</button><button onClick="{{tsNext}}" style="height: 44px; padding: 0 14px; border: 1px solid #25221D; border-radius: 22px; background: none; color: #25221D; font-size: 14px">Next</button><button onClick="{{tsSomeday}}" style="height: 44px; padding: 0 14px; border: 1px solid #25221D; border-radius: 22px; background: none; color: #25221D; font-size: 14px">Someday</button></span></div>
+            <button onClick="{{tsDelete}}" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; width: 100%; padding: 0; border: 0; background: none; color: #25221D; font-size: 16px; text-align: left; color: #9B4B3B; font-weight: 600">Delete</button>
+          </sc-if>
+          <sc-if value="{{tsHabit}}" hint-placeholder-val="{{false}}">
+            <div style="display: flex; flex-direction: column">
+              <button onClick="{{tsSkip}}" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; width: 100%; padding: 0; border: 0; background: none; color: #25221D; font-size: 16px; text-align: left"><span style="font-weight: 600">Not today</span><span style="font-size: 14px">Skip ›</span></button>
+              <button onClick="{{tsRhythm}}" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; width: 100%; padding: 0; border: 0; background: none; color: #25221D; font-size: 16px; text-align: left"><span style="font-weight: 600">Rhythm…</span><span style="font-size: 14px">In the Menu ›</span></button>
+            </div>
+          </sc-if>
+        </sc-if>
+        <sc-if value="{{tsRepeat}}" hint-placeholder-val="{{false}}">
+          <div style="display: flex; align-items: center; justify-content: space-between; min-height: 44px"><button onClick="{{tsBack}}" style="height: 44px; padding: 0 4px; border: 0; background: none; color: #25221D; font-size: 14px; font-weight: 500">‹ Back</button><span style="font-size: 15px; font-weight: 600">Repeat</span><button onClick="{{tsBack}}" style="height: 44px; padding: 0 4px; border: 0; background: none; color: #25221D; font-size: 15px; font-weight: 600">Done</button></div>
+          <div style="display: flex; flex-direction: column">
+            <sc-for list="{{tsPresets}}" as="p" hint-placeholder-count="7">
+              <button aria-pressed="{{p.on}}" onClick="{{p.pick}}" style="display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 0; border: 0; background: none; color: #25221D; font-size: 16px; text-align: left; font-weight: {{p.w}}"><span style="width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid {{p.ring}}; display: flex; align-items: center; justify-content: center; flex: none"><span style="width: 11px; height: 11px; border-radius: 50%; background: {{p.dot}}"></span></span>{{p.t}}</button>
+            </sc-for>
+            <div style="min-height: 48px; display: flex; align-items: center; padding-left: 36px; font-size: 16px; color: #655E53">Custom… (see the Repeat board)</div>
+          </div>
+        </sc-if>
+        <sc-if value="{{tsAsk}}" hint-placeholder-val="{{false}}">
+          <div style="font-family: Newsreader, Georgia, serif; font-size: 22px; font-weight: 500">{{tsAskTitle}}</div>
+          <div style="font-size: 14px; color: #4B453C; margin-top: -4px">{{tsAskText}}</div>
+          <button onClick="{{tsOnlyToday}}" style="height: 52px; border-radius: 8px; font-size: 15px; font-weight: 600; border: 1px solid #25221D; background: none; color: #25221D">Only today’s</button>
+          <button onClick="{{tsStop}}" style="height: 52px; border-radius: 8px; font-size: 15px; font-weight: 600; border: 0; background: #9B4B3B; color: #FFFDF8">Stop repeating</button>
+          <button onClick="{{tsBack}}" style="height: 44px; border: 0; background: none; color: #25221D; font-size: 14px">Cancel</button>
+        </sc-if>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{confirmOn}}" hint-placeholder-val="{{false}}">
+    <div style="position: absolute; inset: 0; background: rgba(37,34,29,0.5); display: flex; flex-direction: column; justify-content: center; padding: 0 28px">
+      <div role="alertdialog" style="background: #F6F2EA; border-radius: 14px; padding: 22px 20px 16px; display: flex; flex-direction: column; gap: 10px">
+        <div style="font-family: Newsreader, Georgia, serif; font-size: 22px; font-weight: 500">Delete this project?</div>
+        <div style="font-size: 14px; line-height: 1.45; color: #4B453C; padding-bottom: 6px">{{confirmText}}</div>
+        <button onClick="{{confirmYes}}" style="height: 52px; border: 0; border-radius: 8px; background: #9B4B3B; color: #FFFDF8; font-size: 15px; font-weight: 600">Delete project</button>
+        <button onClick="{{confirmNo}}" style="height: 52px; border: 1px solid #25221D; border-radius: 8px; background: none; color: #25221D; font-size: 15px; font-weight: 600">Cancel</button>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{chooseOpen}}" hint-placeholder-val="{{false}}">
+    <div style="position: absolute; inset: 0; background: rgba(37,34,29,0.55); display: flex; flex-direction: column; justify-content: flex-end">
+      <div style="background: #F6F2EA; border-radius: 16px 16px 0 0; padding: 20px 20px 16px; display: flex; flex-direction: column; gap: 8px">
+        <div style="font-family: Newsreader, Georgia, serif; font-size: 24px; font-weight: 500">What will it be today?</div>
+        <div style="font-size: 13px; color: #4B453C; padding-bottom: 4px">Sport, 3 × a week, from your resolution Move.</div>
+        <sc-for list="{{chooseOpts}}" as="o" hint-placeholder-count="3">
+          <button onClick="{{o.go}}" style="height: 52px; padding: 0 14px; border: 1px solid #25221D; border-radius: 8px; background: #FFFDF8; color: #25221D; font-size: 15px; text-align: left">{{o.t}}</button>
+        </sc-for>
+        <button onClick="{{chooseClose}}" style="height: 44px; border: 0; background: none; color: #25221D; font-size: 14px">Not now</button>
+      </div>
+    </div>
+  </sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+init() {
+return { tab: 'today', menu: null, seg: 'next', review: false, confirm: null, toast: null, snap: null,
+old: [['Fix bike light','2 weeks'],['Plan December budget','4 weeks'],['Return library books','5 weeks']], projects: ['Renovation: bathroom and bedrooms','Website: new photos','New York in April'], prog: 'week', phase: 'day', sheet: null, draft: '', kb: null, kbNum: false, done: [], hint: true, hl: 'Highlight: Kitchen quote', sel: null, ts: null, tsView: 'main', rep: {},
+lines: ['Highlight: Kitchen quote','7-minute workout','Sport','Eat healthy','Read 20 min','In bed at 22:00'],
+sug: ['Slides for Friday','Renew parking permit','Call the bank'],
+next: [['Call the bank','from Mon 15'],['Renew parking permit','from Tue 16'],['Pick up parcel','from Tue 16'],['Book New York flights',''],['Order printer ink','from Mon 15']],
+someday: ['Learn woodturning','Photo book 2025','Try the Sunday market','Repaint the hallway'],
+steps: ['Measure the bathroom','Ask three contractors for a quote','Choose tiles and fittings','Pick paint for the bedrooms'],
+week: [['Mon 15','Supplier call prep',['Order printer ink']],['Tue 16','Kitchen quote brief',['Call the bank']],['Wed 17','Slides for Friday',[]],['Thu 18','',['Renovation: measure the bathroom']],['Fri 19','Photo shoot plan',[]],['Sat 20','Sleeve samples',[]],['Sun 21','Weekly review',[]]], asHl: false, pday: 1,
+res: [['Move',[['7-minute workout','every day'],['Sport','3 times a week']]],['Eat healthy',[['Eat healthy','5 days a week']]],['Sleep',[['In bed at 22:00','every day']]],['Reading',[['Read 20 min','every day']]]],
+rems: [true, true] };
+}
+renderVals() {
+if (!this.state || !this.state.lines) { this.state = this.init(); }
+const s = this.state, set = (o) => this.setState(o);
+const on = (v) => ({ on: v, bg: v ? '#25221D' : 'transparent', fg: v ? '#FFFDF8' : '#25221D', w: v ? 600 : 400 });
+const building = s.phase === 'build', closed = s.phase === 'closed';
+const addToday = (t, key) => () => { const o = { lines: s.lines.concat([t]) }; if (key) o[key] = s[key].filter((x) => x !== t); set(o); };
+const back = (e) => { const p = e && e.currentTarget && e.currentTarget.parentElement; if (p && p.classList && p.classList.contains('sw')) p.scrollLeft = 0; };
+const lines = s.lines.map((t, i) => { const done = s.done.indexOf(t) >= 0; return { moveAria: 'Options for ' + t, open: () => set({ ts: i, tsView: 'main', hlErr: false, kb: null }), rep: s.rep[t] || '', choose: t === 'Sport' && !closed && s.sel !== i, pick: () => set({ choosing: i }), done: done, doneLabel: done ? 'Not done' : 'Done', doneAria: (done ? 'Mark not done: ' : 'Mark done: ') + t, toggle: (e) => { back(e); set({ hint: false, done: done ? s.done.filter((x) => x !== t) : s.done.concat([t]) }); }, t: t, deco: done ? 'line-through' : 'none', w: t === s.hl ? 600 : 400, sel: s.sel === i, select: () => set({ sel: s.sel === i ? null : i }), up: () => { if (i > 0) { const L = s.lines.slice(); L[i] = L[i - 1]; L[i - 1] = t; set({ lines: L, sel: i - 1 }); } }, down: () => { if (i < s.lines.length - 1) { const L = s.lines.slice(); L[i] = L[i + 1]; L[i + 1] = t; set({ lines: L, sel: i + 1 }); } }, bg: s.sel === i ? '#EFEAE0' : 'transparent', sh: s.sel === i ? 'inset 0 0 0 2px #3F5B45' : 'none', ring: done ? '#3F5B45' : '#655E53', fill: done ? '#3F5B45' : '#FFFDF8', ink: done ? '#655E53' : '#25221D', aria: 'Delete ' + t, remove: (e) => { back(e); set({ hint: false, lines: s.lines.filter((x, j) => j !== i), done: s.done.filter((x) => x !== t) }); } }; });
+const coach = building ? '' : closed ? '' : '';
+const HAB = ['7-minute workout','Sport','Eat healthy','Read 20 min','In bed at 22:00'];
+const PRE = [['Does not repeat',''],['Every day','every day'],['Every weekday (Monday to Friday)','weekdays'],['Every week on Tuesday','every Tuesday'],['Every month on the 16th','every month, 16th'],['Every month on the third Tuesday','every month, 3rd Tue'],['Every year on 16 March','every year, 16 Mar']];
+const tsT = s.ts != null ? s.lines[s.ts] : '', tsIsHabit = HAB.indexOf(tsT) >= 0, tsIsDone = s.done.indexOf(tsT) >= 0;
+const snapNow = () => ({ next: s.next, old: s.old, someday: s.someday, projects: s.projects, lines: s.lines });
+const dropLine = (o, msg) => set(Object.assign({ snap: snapNow(), toast: msg, lines: s.lines.filter((x, j) => j !== s.ts), done: s.done.filter((x) => x !== tsT), hl: s.hl === tsT ? null : s.hl, ts: null, tsView: 'main' }, o || {}));
+const swap = (d) => { const j = s.ts + d; if (j < 0 || j >= s.lines.length) return; const L = s.lines.slice(); L[s.ts] = L[j]; L[j] = tsT; set({ lines: L, ts: j }); };
+const kbOn = !!s.kb, typingTask = s.kb === 'task';
+const addTask = () => { const t = s.draft.trim(); if (!t) return set({ kb: null, draft: '', kbNum: false, asHl: false, hlErr: false }); const o = { lines: s.lines.concat([t]), draft: '', kbNum: false, asHl: false, hlErr: false }; if (s.asHl && !s.hl) o.hl = t; set(o); };
+const addResK = () => { const t = s.draft.trim(); set(t ? { res: s.res.concat([[t, []]]), draft: '', kb: null, kbNum: false } : { kb: null, kbNum: false }); };
+const saveSheet = () => { const t = s.draft.trim(); if (!t) return set({ sheet: null, kb: null, kbNum: false, hlErr: false }); set({ week: s.week.map((d, i) => i !== s.sheet ? d : s.asHl && !d[1] ? [d[0], t, d[2]] : [d[0], d[1], d[2].concat([t])]), draft: '', asHl: false, kbNum: false, hlErr: false }); };
+const act = (o, msg) => set(Object.assign({ snap: { next: s.next, old: s.old, someday: s.someday, projects: s.projects, lines: s.lines }, toast: msg }, o));
+const cur = s.review ? 'old' : s.seg;
+const without = (key, i) => s[key].filter((x, j) => j !== i);
+const laterBg = cur === 'someday' ? '#C9A77E' : cur === 'projects' ? '#E4E7DA' : '#EFE6D2';
+const laterRows = s[cur].map((it, i) => { const t = Array.isArray(it) ? it[0] : it, tag = Array.isArray(it) ? it[1] : ''; const task = cur === 'next' || cur === 'old';
+return { t: t, tag: tag, circle: cur !== 'projects', w: cur === 'projects' ? 600 : 400, chev: cur === 'projects' ? '\u203A' : '', delAria: 'Delete ' + t,
+hasFwd: cur !== 'projects', fwdLabel: task ? 'To today' : 'To Next', fwdBg: task ? '#3F5B45' : '#EFE6D2', fwdFg: task ? '#FFFFFF' : '#25221D',
+fwd: (e) => { back(e); const o = {}; o[cur] = without(cur, i); if (task) { o.lines = s.lines.concat([t]); act(o, t + ' is on today'); } else { o.next = s.next.concat([[t, '']]); act(o, t + ' moved to Next'); } },
+hasMid: cur !== 'projects', midLabel: task ? 'Someday' : 'Project', midBg: task ? '#C9A77E' : '#E4E7DA', delEdge: cur === 'projects' ? '4px solid #E4E7DA' : '0',
+mid: (e) => { back(e); const o = {}; o[cur] = without(cur, i); if (task) { o.someday = s.someday.concat([t]); act(o, t + ' moved to Someday'); } else { o.projects = s.projects.concat([t]); act(o, t + ' is now a project'); } },
+del: (e) => { back(e); if (cur === 'projects') return set({ confirm: i }); const o = {}; o[cur] = without(cur, i); act(o, t + ' deleted'); } }; });
+const addLater = () => { const t = s.draft.trim(); if (!t) return set({ kb: null, draft: '', kbNum: false }); const o = { draft: '', kbNum: false }; o[s.seg] = s[s.seg].concat([s.seg === 'next' ? [t, ''] : t]); set(o); };
+const enter = s.kb === 'later' ? addLater : s.kb === 'res' ? addResK : addTask;
+const G = '#C7C0B2', up = !s.draft || /[.!?] $/.test(s.draft);
+const K = (c, o) => Object.assign({ c: c, aria: c, flex: '1 1 0', bg: '#FFFDF8', fg: '#25221D', fs: 18, tap: () => set({ draft: s.draft + c }) }, o || {});
+const ch = (str) => str.split('').map((c) => K(up && !s.kbNum ? c.toUpperCase() : c));
+const del = K('\u232B', { aria: 'Delete letter', flex: '0 0 42px', bg: G, fs: 17, tap: () => set({ draft: s.draft.slice(0, -1) }) });
+const keyRows = [{ pad: 0, keys: ch(s.kbNum ? '1234567890' : 'qwertyuiop') }, { pad: s.kbNum ? 0 : 18, keys: ch(s.kbNum ? '-/:;()&@' : 'asdfghjkl') }, { pad: 0, keys: (s.kbNum ? [] : [K('\u21E7', { aria: 'Shift', flex: '0 0 42px', bg: G, fs: 17, tap: () => {} })]).concat(ch(s.kbNum ? '.,?!\u00D7' : 'zxcvbnm')).concat([del]) }, { pad: 0, keys: [K(s.kbNum ? 'ABC' : '123', { aria: 'Switch keys', flex: '0 0 48px', bg: G, fs: 14, tap: () => set({ kbNum: !s.kbNum }) }), K('space', { fs: 14, tap: () => set({ draft: s.draft + ' ' }) }), K('done', { aria: 'Done: add what is typed, or close when empty', flex: '0 0 92px', bg: G, fs: 15, tap: enter })] }];
+const segNames = [['next','Next'],['someday','Someday'],['projects','Projects']];
+const listKey = s.seg === 'projects' ? 'steps' : s.seg;
+const listData = [];
+const pre = s.seg === 'projects' ? [{ t: 'Decide which rooms, in what order', fill: '#4A4338', ink: '#655E53', canMove: false }, { t: 'Collect reference photos', fill: '#4A4338', ink: '#655E53', canMove: false }] : [];
+const list = pre.concat(listData.map((t, i) => ({ t: t, fill: 'transparent', ink: '#25221D', canMove: s.seg !== 'projects' || i === 0, move: addToday(s.seg === 'projects' ? 'Renovation: ' + t.toLowerCase() : t, listKey === 'steps' ? null : listKey) })));
+const remN = [['Morning','07:15'],['Evening check','21:00']];
+const MT = { res: ['Resolutions and habits','A resolution is what you want. Its habits are what you do for it.'], rep: ['Repeating tasks','Ordinary tasks that come back by themselves. To make one, tap a task on Today and choose Repeat\u2026'], bd: ['Birthdays','On the day, a birthday shows in a box above your card. It never takes a line.'], rem: ['Reminders','One message per moment. If it is already done, nothing is sent.'], wr: ['Weekly review','Once a week: your habits, and the tasks you did not do.'], acc: ['Account and data',''] };
+const repAll = [['Send invoice','every month, 1st'],['Water the plants','every Sunday']].concat(Object.keys(s.rep).map((k) => [k, s.rep[k]]));
+const ML = { rep: repAll, bd: [['Lotte','16 March'],['Sam','17 March'],['Dad','2 April'],['Mira','19 April'],['Jonas','7 May']], wr: [['Remind me','On'],['Day','Sunday'],['Time','10:00'],['Past weeks','']], acc: [['Signed in as','[EMAIL]'],['Export my data\u2026',''],['Sign out',''],['Delete everything\u2026','']] };
+const menuTitle = (MT[s.menu] || ['Menu',''])[0];
+return {
+showMain: !s.menu, menuOpen: !!s.menu, menuHome: s.menu === 'home', menuSub: !!s.menu && s.menu !== 'home', menuIntro: (MT[s.menu] || ['',''])[1], menuRes: s.menu === 'res', menuRem: s.menu === 'rem', menuList: !!ML[s.menu], menuItems: (ML[s.menu] || []).map((r) => ({ t: r[0], v: r[1], ink: r[0].indexOf('Delete') === 0 ? '#9B4B3B' : '#25221D' })),
+isToday: s.tab === 'today', isPlan: s.tab === 'plan', isProgress: s.tab === 'progress', building: building,
+coach: coach, lines: lines, count: s.lines.length > 10 ? s.lines.length + ' lines, ' + (s.lines.length - 10) + ' extra' : s.lines.length + ' of 10 lines', free: s.lines.length >= 10 ? 'The card is full. Ten is the limit.' : (10 - s.lines.length) + (s.lines.length === 9 ? ' line free' : ' lines free'),
+empties: Array.from({ length: Math.max(0, 10 - s.lines.length - (typingTask ? 1 : 0)) }, (x, i) => ({ i: i, t: i === 0 && !typingTask && !closed ? 'Add a task' : '' })),
+kbOn: kbOn, kbOff: !kbOn, typingTask: typingTask, canAdd: !closed && !typingTask && s.lines.length >= 10, openEmpty: () => { if (!closed) set({ kb: 'task', draft: '', kbNum: false, asHl: false, hlErr: false }); }, openTask: () => set({ kb: 'task', draft: '', kbNum: false, asHl: false, hlErr: false }), openRes: () => set({ kb: 'res', draft: '', kbNum: false }), closeKb: () => set({ kb: null, sheet: null, draft: '', kbNum: false, hlErr: false }), kbPh: s.kb === 'res' ? 'Say it in a sentence' : s.kb === 'later' ? (s.seg === 'projects' ? 'Name the project' : s.seg === 'someday' ? 'Add to Someday' : 'Add to Next') : 'Add a task', enter: enter, keyRows: keyRows,
+sug: s.sug.map((t) => ({ t: t, aria: 'Add ' + t + ' to the card', add: addToday(t, 'sug') })),
+primary: closed ? 'Start the next day' : '',
+primaryBg: 'transparent', primaryFg: '#25221D',
+primaryGo: () => set(closed ? this.init() : { phase: 'closed', kb: null }),
+tabs: [['today','Today'],['plan','Later'],['progress','Progress']].map((t) => ({  n: t[1], on: s.tab === t[0], fg: s.tab === t[0] ? '#25221D' : '#4B453C', w: s.tab === t[0] ? 600 : 400, bar: s.tab === t[0] ? 'inset 0 2px 0 #25221D' : 'none', go: () => set({ tab: t[0] }) })),
+segs: segNames.map((g) => Object.assign({ n: g[1], go: () => set({ seg: g[0], kb: null, draft: '' }) }, on(s.seg === g[0]))),
+laterSegs: !s.review, reviewOpen: !!s.review, reviewBack: () => set({ review: false }), openReview: () => set({ review: true }),
+showBundle: !s.review && s.seg === 'next' && s.old.length > 0, bundleText: s.old.length + (s.old.length === 1 ? ' task' : ' tasks') + ' waiting over a week',
+laterBg: laterBg, laterRows: laterRows, laterCanAdd: !s.review && s.kb !== 'later', laterAdd: s.seg === 'projects' ? 'New project' : 'Add a task', laterAddFg: s.seg === 'someday' ? '#4A3D27' : s.seg === 'projects' ? '#4E5A4F' : '#6B6253', openLater: () => set({ kb: 'later', draft: '', kbNum: false }),
+laterEmpty: laterRows.length === 0, emptyTitle: cur === 'next' ? 'Nothing is waiting.' : cur === 'old' ? 'Nothing older than a week.' : cur === 'someday' ? 'Nothing here yet.' : 'No projects yet.',
+emptyText: cur === 'next' ? 'Tasks you do not finish land here by themselves. You can also add one yourself.' : cur === 'someday' ? 'Someday is for things without a date. Add one, or send a task here from Next.' : cur === 'projects' ? 'A project holds the steps of something bigger.' : '',
+toastOn: !!s.toast && !kbOn, toastText: s.toast || '', undo: () => { if (s.snap) set(Object.assign({}, s.snap, { toast: null, snap: null })); },
+confirmOn: s.confirm !== null && s.confirm !== undefined, confirmText: s.confirm != null ? '\u201C' + s.projects[s.confirm] + '\u201D and its steps will be removed.' : '', confirmNo: () => set({ confirm: null }), confirmYes: () => act({ projects: s.projects.filter((x, j) => j !== s.confirm), confirm: null }, 'Project deleted'),
+tsOn: s.ts != null, tsMain: s.tsView === 'main', tsRepeat: s.tsView === 'repeat', tsAsk: s.tsView === 'ask', tsName: tsT, tsHabit: tsIsHabit, tsTask: !tsIsHabit,
+tsPrimary: tsIsDone ? 'Mark as not done' : 'Mark as done', tsDone: () => set({ done: tsIsDone ? s.done.filter((x) => x !== tsT) : s.done.concat([tsT]), ts: null }), tsClose: () => set({ ts: null, tsView: 'main', hlErr: false }),
+tsHl: s.hl === tsT, tsHlBg: s.hl === tsT ? '#3F5B45' : '#B9B1A2', tsHlLeft: s.hl === tsT ? 23 : 3, tsHlToggle: () => { if (s.hl === tsT) return set({ hl: null, hlErr: false }); if (s.hl) return set({ hlErr: true }); set({ hl: tsT, hlErr: false }); },
+tsRepLabel: (PRE.find((p) => p[1] === (s.rep[tsT] || '')) || PRE[0])[0].replace('Does not repeat', 'Never'), tsOpenRepeat: () => set({ tsView: 'repeat' }), tsBack: () => set({ tsView: 'main' }),
+tsPresets: PRE.map((p) => { const on = (s.rep[tsT] || '') === p[1]; return { t: p[0], on: on, w: on ? 600 : 400, ring: on ? '#3F5B45' : '#655E53', dot: on ? '#3F5B45' : 'transparent', pick: () => { const r = Object.assign({}, s.rep); if (p[1]) r[tsT] = p[1]; else delete r[tsT]; set({ rep: r }); } }; }),
+tsTomorrow: () => dropLine({}, tsT + ' moved to tomorrow'), tsNext: () => dropLine({ next: s.next.concat([[tsT, '']]) }, tsT + ' moved to Next'), tsSomeday: () => dropLine({ someday: s.someday.concat([tsT]) }, tsT + ' moved to Someday'),
+tsUp: () => swap(-1), tsDown: () => swap(1),
+tsDelete: () => { if (s.rep[tsT]) return set({ tsView: 'ask' }); dropLine({}, tsT + ' deleted'); },
+tsAskTitle: 'Delete \u201C' + tsT + '\u201D?', tsAskText: 'It repeats: ' + (s.rep[tsT] || '') + '.', tsOnlyToday: () => dropLine({}, tsT + ' deleted for today'), tsStop: () => { const r = Object.assign({}, s.rep); delete r[tsT]; dropLine({ rep: r }, tsT + ' no longer repeats'); },
+tsSkip: () => dropLine({}, tsT + ' skipped today'), tsRhythm: () => set({ ts: null, menu: 'res' }),
+planTyping: false, hlAsk: 'Today\u2019s highlight',
+list: list, listTitle: s.seg === 'projects' ? 'Renovation: bathroom and bedrooms' : s.seg === 'next' ? 'Next' : 'Someday',
+listBg: s.seg === 'projects' ? '#E4E7DA' : s.seg === 'next' ? '#EFE6D2' : '#C9A77E',
+listNote: s.seg === 'projects' ? 'A project card holds the steps of something bigger. Only the next open step can go to today.' : '',
+progSegs: [['week','Week'],['month','Month'],['year','Year']].map((g) => Object.assign({ n: g[1], go: () => set({ prog: g[0] }) }, on(s.prog === g[0]))),
+progW: s.prog === 'week', progM: s.prog === 'month', progY: s.prog === 'year',
+openMenu: () => set({ menu: 'home' }), menuTitle: menuTitle, menuBackLabel: s.menu === 'home' ? 'Close' : 'Back',
+menuBack: () => set({ menu: s.menu === 'home' ? null : 'home', draft: '', kb: null }),
+menuRows: [['Resolutions and habits', s.res.length + ' resolutions', 'res'],['Repeating tasks', String(repAll.length), 'rep'],['Birthdays','5 saved','bd'],['Reminders', s.rems.filter((x) => x).length + ' on', 'rem'],['Weekly review','Sunday 10:00','wr'],['Account and data','','acc']].map((r) => ({ t: r[0], v: r[1], go: () => set({ menu: r[2] }) })),
+res: s.res.map((r) => ({ n: r[0], habits: r[1].map((h) => ({ t: h[0], f: h[1] })) })), draft: s.draft, onDraft: (e) => set({ draft: e.target.value }),
+rems: remN.map((r, i) => ({ n: r[0], when: r[1], on: s.rems[i], bg: s.rems[i] ? '#3F5B45' : '#B9B1A2', left: s.rems[i] ? 23 : 3, toggle: () => set({ rems: s.rems.map((x, j) => j === i ? !x : x) }) })),
+chooseOpen: s.choosing != null, chooseClose: () => set({ choosing: null }), chooseOpts: ['Padel 18:00','Bike ride, 45 minutes','Walk after dinner'].map((t) => ({ t: t, go: () => set({ lines: s.lines.map((x, j) => j === s.choosing ? t : x), choosing: null }) })),
+hlLabel: s.asHl ? 'Yes' : 'No', hlBg: s.asHl ? '#3F5B45' : '#B9B1A2', hlLeft: s.asHl ? 23 : 3, hlOn: !!s.asHl, hlErr: !!s.hlErr, hlErrText: s.hl ? 'Today already has a highlight: ' + s.hl.replace('Highlight: ', '') + '. One highlight a day.' : '', toggleHl: () => { if (s.hl && !s.asHl) return set({ asHl: false, hlErr: true }); set({ asHl: !s.asHl, hlErr: false }); },
+closeSheet: () => set({ sheet: null, draft: '', hlErr: false }),
+saveSheet: saveSheet
+};
+}
+}
+</script>
+</body>
+</html>

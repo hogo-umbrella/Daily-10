@@ -1,0 +1,65 @@
+// Design tokens for Daily 10. Source of truth: design/tokens.json and docs/02-design-system.md.
+import tokens from '../../design/tokens.json';
+
+export const colors = {
+  ...tokens.color,
+  /** Faint "Add a task" text on the first empty card line. */
+  placeholder: '#787063',
+  /** Circle border on empty card lines. */
+  emptyRing: '#B9B1A2',
+  /** Soft paragraph text used in Newsreader notes (design source). */
+  note: '#3A352E',
+  /** Handwriting ink on the welcome card (design source only). */
+  handInk: '#1F2F55',
+  handInkDone: '#6B7388',
+  /** Background behind the stacked boards in the design files; used for dimming. */
+  dim: 'rgba(37,34,29,0.45)',
+} as const;
+
+/**
+ * Font family names as registered with expo-font in src/app/_layout.tsx.
+ * On iOS a custom font needs one family per weight, so use these instead of fontWeight.
+ */
+export const fonts = {
+  ui400: 'InstrumentSans_400Regular',
+  ui500: 'InstrumentSans_500Medium',
+  ui600: 'InstrumentSans_600SemiBold',
+  serif400: 'Newsreader_400Regular',
+  serif500: 'Newsreader_500Medium',
+  hand500: 'Caveat_500Medium',
+  hand600: 'Caveat_600SemiBold',
+} as const;
+
+export const size = tokens.size;
+export const layout = {
+  ...tokens.layout,
+  frameWidth: tokens.layout.frame[0],
+  frameHeight: tokens.layout.frame[1],
+};
+export const rules = tokens.rules;
+
+/** Soft card shadow: 0 12 28 rgba(60,40,20,0.14). */
+export const cardShadow = {
+  shadowColor: 'rgb(60,40,20)',
+  shadowOffset: { width: 0, height: 12 },
+  shadowOpacity: 0.14,
+  shadowRadius: 14,
+  elevation: 6,
+} as const;
+
+/** Common text styles. */
+export const type = {
+  title: { fontFamily: fonts.serif500, fontSize: size.title, color: colors.ink },
+  body: { fontFamily: fonts.ui400, fontSize: size.body, color: colors.ink },
+  bodyStrong: { fontFamily: fonts.ui600, fontSize: size.body, color: colors.ink },
+  label: { fontFamily: fonts.ui400, fontSize: size.label, color: colors.mutedStrong },
+  small: { fontFamily: fonts.ui400, fontSize: size.small, color: colors.muted },
+  cardLabel: {
+    fontFamily: fonts.ui600,
+    fontSize: size.cardLabel,
+    letterSpacing: size.cardLabel * 0.14,
+    textTransform: 'uppercase' as const,
+    color: colors.ink,
+  },
+  link: { fontFamily: fonts.ui500, fontSize: 14, color: colors.ink },
+} as const;

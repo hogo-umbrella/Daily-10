@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Coach app: Today, the home screen, at three moments of the day</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button:focus-visible,a:focus-visible{outline:2px solid #3F5B45;outline-offset:2px}
+button{font:inherit;cursor:pointer}
+a{color:#25221D}a:hover{color:#000000}
+</style>
+</helmet>
+<div style="width: 2110px; height: 844px; box-sizing: border-box; display: flex; gap: 40px; background: #E3DED3; font-family: 'Instrument Sans', system-ui, sans-serif; color: #25221D">
+  <sc-for list="{{states}}" as="s" hint-placeholder-count="5">
+    <div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #F6F2EA; display: flex; flex-direction: column; gap: 8px; padding: 56px 20px 0">
+      <div style="display: flex; justify-content: space-between; align-items: center; height: 44px; margin-top: -8px">
+        <div style="font-family: Newsreader, Georgia, serif; font-size: 24px; font-weight: 500">{{s.date}}</div>
+        <a href="App-Menu.dc.html" style="height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 500; text-decoration: none">Menu</a>
+      </div>
+      <sc-if value="{{s.bday}}" hint-placeholder-val="{{true}}">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 40px; padding: 0 14px; border-radius: 8px; background: #F3E7C9; font-size: 14px"><span style="font-weight: 600">Lotte’s birthday today</span></div>
+      </sc-if>
+      <div style="background: #FFFDF8; border-radius: 4px; padding: 0 6px 0 20px; overflow: hidden; box-shadow: 0 1px 0 #DAD3C5, 0 12px 28px rgba(60,40,20,0.14)">
+        <div style="margin-top: -1px"></div>
+        <sc-for list="{{s.lines}}" as="l" hint-placeholder-count="7">
+          <div style="display: flex; align-items: center; gap: 12px; height: 52px; margin: 0 -6px 0 -20px; padding: 0 6px 0 20px; border-top: 1px solid #E5DFD3; background: {{l.bg}}; box-shadow: {{l.sh}}; font-size: 15px">
+            <span style="width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid {{l.ring}}; background: {{l.fill}}; flex: none"></span>
+            <span style="flex: 1; min-width: 0; color: {{l.ink}}; text-decoration: {{l.deco}}; font-weight: {{l.w}}; white-space: nowrap; overflow: hidden">{{l.t}}</span>
+            <sc-if value="{{l.choose}}" hint-placeholder-val="{{false}}">
+              <a href="Flow-07c-Task.dc.html" style="height: 48px; display: flex; align-items: center; font-size: 13px; font-weight: 600; color: #34503A; white-space: nowrap">Choose</a>
+            </sc-if>
+            
+            <span style="font-size: 12px; color: #655E53; padding-right: 10px">{{l.tag}}</span>
+          </div>
+        </sc-for>
+        
+        <sc-for list="{{s.empties}}" as="e" hint-placeholder-count="3">
+          <div style="display: flex; align-items: center; height: 52px; margin: 0 -6px 0 -20px; padding-left: 20px; border-top: 1px solid #E5DFD3"><span style="width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #B9B1A2; flex: none"></span><span style="margin-left: 12px; font-size: 15px; color: #787063">{{e.t}}</span></div>
+        </sc-for>
+      </div>
+      
+      <sc-if value="{{s.canAdd}}" hint-placeholder-val="{{true}}">
+        <a href="App-Today-Gestures.dc.html" style="height: 44px; margin: -6px 0 -8px; padding: 0 12px 0 0; border: 0; background: none; color: #4B453C; font-size: 15px; font-weight: 400; display: flex; align-items: center; gap: 10px; align-self: flex-start; flex: none; text-decoration: none"><span style="width: 11px; display: flex; justify-content: center; font-size: 18px; line-height: 1; margin-left: 20px">+</span>Add a task</a>
+      </sc-if>
+      <sc-if value="{{s.hasCoach}}" hint-placeholder-val="{{false}}">
+        <div style="font-family: Newsreader, Georgia, serif; font-size: 15px; line-height: 1.35; color: #3A352E">{{s.coach}}</div>
+      </sc-if>
+      <div style="flex: 1; display: flex; align-items: flex-end; gap: 8px; padding-bottom: 12px">
+        <sc-if value="{{s.btn}}" hint-placeholder-val="{{false}}">
+        <a href="{{s.href}}" style="flex: 1 1 0; box-sizing: border-box; height: 52px; border-radius: 8px; background: {{s.btnBg}}; color: {{s.btnFg}}; border: 1px solid #25221D; font-size: 15px; font-weight: 600; text-decoration: none; display: flex; align-items: center; justify-content: center">{{s.btn}}</a>
+        </sc-if>
+      </div>
+      <div style="display: flex; height: 56px; margin: 0 -20px; border-top: 1px solid #DAD3C5">
+        <span style="flex: 1; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; box-shadow: inset 0 2px 0 #25221D">Today</span>
+        <a href="App-Later-Next.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #4B453C; text-decoration: none">Later</a>
+        <a href="Progress-Tab.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #4B453C; text-decoration: none">Progress</a>
+      </div>
+    </div>
+  </sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2110,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const mk = (T, done, choose) => T.map((t, i) => { const d = done.indexOf(i) >= 0; return { t: t, tag: !choose && i === 0 ? '9:30' : '', choose: t === 'Sport', deco: d ? 'line-through' : 'none', w: i === 0 ? 600 : 400, bg: 'transparent', sh: 'none', ring: d ? '#3F5B45' : '#655E53', fill: d ? '#3F5B45' : '#FFFDF8', ink: d ? '#655E53' : '#25221D', aria: 'Take ' + t + ' off the card' }; });
+const habits = ['Highlight: Kitchen quote','7-minute workout','Sport','Eat healthy','Read 20 min','In bed at 22:00'];
+const full = ['Highlight: Kitchen quote','7-minute workout','Padel 18:00','Eat healthy','Slides for Friday','Call the bank','Renew parking permit','Read 20 min','In bed at 22:00'];
+const S = [['Slides for Friday','due Fri'],['Renovation: measure bathroom','project']];
+return { states: [
+{ date: 'Tue 16 March', bday: true, canAdd: false, empties: [{ t: 'Add a task' }, {}, {}, {}], building: true, count: '6 of 10', lines: mk(habits, [], true), sug: S.map((x) => ({ t: x[0], why: x[1], aria: 'Add ' + x[0] + ' to the card' })), hasCoach: false, coach: '', btn: '', href: 'App-Home.dc.html', btnBg: '#25221D', btnFg: '#FFFDF8' },
+{ date: 'Tue 16 March', bday: true, canAdd: false, empties: [{ t: 'Add a task' }], building: false, count: '9 of 10', lines: mk(full, [0, 1], false), sug: [], hasCoach: false, coach: '', btn: '', href: 'App-Home.dc.html', btnBg: '#25221D', btnFg: '#FFFDF8' },
+{ date: 'Tue 16 March', bday: true, empties: [{ t: 'Add a task' }], building: false, count: '6 of 9 done', lines: mk(full, [0, 1, 2, 3, 4, 5], false), sug: [], hasCoach: false, coach: '', btn: '', href: 'App-Home.dc.html', btnBg: 'transparent', btnFg: '#25221D' },
+{ date: 'Wed 17 March', bday: false, canAdd: false, empties: [{ t: 'Add a task' }, {}, {}, {}], building: true, count: '', lines: mk(habits, [], true), sug: [], hasCoach: false, coach: '', btn: '', href: 'App-Home.dc.html', btnBg: '#25221D', btnFg: '#FFFDF8' },
+{ date: 'Tue 16 March', bday: true, canAdd: true, empties: [], building: false, count: '', lines: mk(full.concat(['Pick up parcel']), [0, 1], false), sug: [], hasCoach: false, coach: '', btn: '', href: 'App-Home.dc.html', btnBg: '#25221D', btnFg: '#FFFDF8' }] };
+}
+}
+</script>
+</body>
+</html>
