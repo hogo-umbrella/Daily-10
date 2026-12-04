@@ -1,6 +1,14 @@
 # Changelog
 
 
+## Phase 2 — 5 Dec 2026 (overnight)
+- Packages (with `npx expo install`): expo-sqlite, expo-haptics, react-native-gesture-handler, react-native-reanimated (+ react-native-worklets).
+- Data layer in `src/data`: SQLite schema for every table in 03-data-model (with id / created_at / updated_at), migrations by `user_version`, a dev-only seed with the spec's sample data (four resolutions, five habits, Sport with choices, projects, birthdays, reminders, review settings, Kitchen quote as highlight), and a small repository.
+- Pure rules in `src/lib` with Jest tests: habit scheduling (daily, set days, times a week), one highlight a day, the midnight rule (open tasks to Next, daily/weekday repeats dropped, missed habits), one-week bundle, default day order.
+- Today with real data: habits pre-fill the card; Choose sheet (choices, Not today, Just write, type your own What + Time with usual-time chips); adding with the system keyboard (Done adds and keeps the keyboard open); tap circle or swipe right = done; swipe left = Delete (habits: Not today) with a 5-second Undo; press and hold to reorder (with Move up / Move down for VoiceOver); more than ten lines scroll with fades; birthday box; swipe between days and tap the date for today; first-run line when there are no resolutions; midnight rule on open and when the app comes back.
+- Onboarding seen is stored, so the app opens on Today after the first run.
+- Tapping a task's text opens a placeholder until the task sheet (Phase 3).
+
 ## Phase 0 and 1 — 5 Dec 2026 (overnight)
 - Expo SDK 58 project with Expo Router (routes in `src/app/`), TypeScript, app name "Daily 10" (slug `daily-10`), light mode, background #F6F2EA.
 - Fonts from @expo-google-fonts: Instrument Sans 400/500/600, Newsreader 400/500, Caveat 500/600 (welcome card only).

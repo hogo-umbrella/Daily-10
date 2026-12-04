@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, layout } from '@/theme';
 import { useReducedMotion } from './useReducedMotion';
@@ -45,7 +45,11 @@ export function Sheet({ visible, onClose, children, accessibilityLabel }: Props)
           accessibilityLabel="Close"
         />
       </Animated.View>
-      <View style={styles.bottom} pointerEvents="box-none">
+      <KeyboardAvoidingView
+        style={styles.bottom}
+        pointerEvents="box-none"
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <Animated.View
           accessibilityViewIsModal
           accessibilityLabel={accessibilityLabel}
@@ -56,7 +60,7 @@ export function Sheet({ visible, onClose, children, accessibilityLabel }: Props)
         >
           {children}
         </Animated.View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

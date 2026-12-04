@@ -2,27 +2,33 @@
 
 Overnight build started 4 Dec 2026, 23:55.
 
-Phase: 0 and 1 done (shell and design system). Next: Phase 2 (Today with data).
+Phase: 0, 1 and 2 done (shell, design system, Today with data). Next: Phase 3 (task sheet).
 
 ## Done
 - Phase 0: Expo SDK 58 + Expo Router + TypeScript, fonts, Jest, ESLint, Welcome screen, Reminders placeholder.
-- Phase 1: tokens, shared components, three tabs with the custom tab bar, Menu with six rows and placeholder sub-screens, placeholder content on each tab.
+- Phase 1: tokens, shared components, three tabs with the custom tab bar, Menu with six rows and placeholder sub-screens.
+- Phase 2: SQLite data layer (full schema from 03-data-model, migrations, dev seed with the spec's sample data, repository), pure rules with tests (habit scheduling, one highlight, midnight carry-over, one-week bundle), and the live Today screen: habits pre-fill the card, Choose sheet, adding with the keyboard, done / delete / Undo, reorder, more than ten lines with scrolling, birthday box, swiping between days, first-run line, midnight rule on open and on return to the app. Onboarding-seen is stored.
 
 ## Verified (iOS Simulator, iPhone 17, Expo Go)
-- Welcome matches Flow-01-Welcome (wordmark, card stack with Caveat handwriting, Start, "I already have an account").
-- Start → Reminders placeholder (matches Flow-03 layout) → Today.
-- Today matches App-Home first phone (birthday box, ten lines, bold highlight, Choose, faint "Add a task"); tapping a circle marks the line done (struck, green circle).
-- Later (Next list), Progress (Week rings, resolutions) and Menu (six rows, Close) match their pictures; a Menu row opens its placeholder screen and "‹ Menu" goes back.
-- Tabs switch; Menu opens from every tab.
-- Component page `/kit`: full card with "+ Add a task" under it, repeat rhythm text, green Segments, Sheet (dimmed, slides up), Undo bar (disappears after 5 s).
-- `npx tsc --noEmit`, `npx expo lint`, `npx jest` (5 tests) all pass.
+- Today matches App-Home first phone (birthday box, bold Kitchen quote, habits, Sport with Choose, faint "Add a task", ten lines).
+- Onboarding seen is remembered: after a reload the app opens on Today.
+- Tap circle marks done; swipe right marks done (short swipe opens a Done button).
+- Swipe left on a task: line goes, Undo bar "… is off the card"; Undo brings it back. Swipe left on a habit = Not today, also with Undo.
+- Tap empty line: keyboard opens with the bar above it, typed text shows on the card; Done adds the task, keeps the keyboard open and clears the field; Done on an empty field closes the keyboard.
+- Choose sheet: "What will it be today?" with Padel, Bike ride, Walk, Not today, Type your own…; own What + Time with chips 18:00 / 19:30 / 20:00 → line "Swim 18:00".
+- 11+ tasks: card grows, list scrolls, top and bottom fades, "+ Add a task" under the card.
+- Press and hold, then drag: line moves to a new place and stays there. A slow vertical scroll that starts on a line scrolls and does not move the line.
+- Swipe to yesterday (Fri 4 Dec, empty: before the first day) and tomorrow (Sun 6 Dec, habits pre-filled); tap the date returns to today.
+- Tapping a task's text opens the placeholder sheet.
+- `npx tsc --noEmit`, `npx expo lint`, `npx jest` (31 tests) all pass.
 
 ## Not verified / not done
-- Field focused state (2 px green border) not seen in a screenshot.
-- Android not tested. VoiceOver labels are set but not tested with VoiceOver on.
-- The app opens on Welcome every time (nothing is stored yet; onboarding-done flag comes with the data layer in Phase 2).
-- SQLite not set up yet (Phase 2).
-- **Disk space is low: about 2.5 GB free** after installing node_modules (~740 MB) and Expo Go in the simulator. Do not install large extras.
+- Accessibility actions Move up / Move down / Remove are set but not tested with VoiceOver. Android not tested.
+- Auto-scroll while dragging a line near the top/bottom edge is built but not seen in a screenshot.
+- Midnight rule only checked by unit tests (not by changing the simulator clock).
+- Reduced motion: code path exists, not tested with the setting on.
+- The simulator database has test data from the checks (Swim 18:00, Task five/twelve/thirteen; Eat healthy and In bed at 22:00 skipped today). Delete the Expo Go app data or the app to get the clean seed again.
+- **Disk space is low: 2.7 GB free** at the end of Phase 2. Do not install large extras.
 
 ## Dev server
 Metro is running in the background on port 8081, started from the project folder with:
@@ -32,4 +38,4 @@ Metro is running in the background on port 8081, started from the project folder
 (macOS refused its `osascript` call), so start without `--ios` and open the URL instead.
 For the owner: `npx expo start` in the project folder, then scan the QR code with Expo Go on your phone.
 
-Last heartbeat: Sat 05 Dec 00:05
+Last heartbeat: Sat 05 Dec 00:42

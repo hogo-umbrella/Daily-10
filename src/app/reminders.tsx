@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton, TextButton } from '@/components/Buttons';
 import { Screen } from '@/components/Screen';
 import { TopBar } from '@/components/TopBar';
+import { repo } from '@/data';
 import { colors, fonts, layout } from '@/theme';
 
 // Placeholder for onboarding 2 of 2 (Flow-03-Rhythm.png). Times and the permission
@@ -14,7 +15,10 @@ const ROWS = [
 ];
 
 export default function Reminders() {
-  const toToday = () => router.replace('/today');
+  const toToday = () => {
+    repo.onboarding.markSeen();
+    router.replace('/today');
+  };
   return (
     <Screen bottomInset style={styles.screen}>
       <TopBar back={{ label: 'Back', chevron: false }} right="none" />

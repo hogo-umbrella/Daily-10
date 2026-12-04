@@ -1,13 +1,16 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PrimaryButton, TextButton } from '@/components/Buttons';
 import { WelcomeCardStack } from '@/components/WelcomeCardStack';
+import { repo } from '@/data';
 import { colors, fonts } from '@/theme';
 
 /** Onboarding 1 of 2: Welcome (design/screens/Flow-01-Welcome.png). */
 export default function Welcome() {
   const insets = useSafeAreaInsets();
+  // After the first run the app opens on Today.
+  if (repo.onboarding.seen()) return <Redirect href="/today" />;
   return (
     <View
       style={[
@@ -35,7 +38,10 @@ export default function Welcome() {
         />
         <TextButton
           label="I already have an account"
-          onPress={() => router.replace('/today')}
+          onPress={() => {
+            repo.onboarding.markSeen();
+            router.replace('/today');
+          }}
         />
       </View>
     </View>

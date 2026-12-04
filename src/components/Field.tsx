@@ -1,16 +1,17 @@
-import { useState } from 'react';
+import { useState, type ComponentRef, type Ref } from 'react';
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { colors, fonts, layout } from '@/theme';
 
-type Props = TextInputProps & { label?: string };
+type Props = TextInputProps & { label?: string; inputRef?: Ref<ComponentRef<typeof TextInput>> };
 
 /** Text field: label 13 above; box 48 high, radius 8; focused = 2 px green border, green caret. */
-export function Field({ label, style, onFocus, onBlur, ...rest }: Props) {
+export function Field({ label, style, onFocus, onBlur, inputRef, ...rest }: Props) {
   const [focused, setFocused] = useState(false);
   return (
     <View style={styles.wrap}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
       <TextInput
+        ref={inputRef}
         accessibilityLabel={label}
         autoCapitalize="sentences"
         placeholderTextColor={colors.placeholder}

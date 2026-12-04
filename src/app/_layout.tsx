@@ -10,9 +10,14 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { startData } from '@/data';
 import { colors } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
+
+// Open the database, seed (development) and run the midnight rule before the first screen.
+startData();
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
@@ -32,7 +37,7 @@ export default function RootLayout() {
   if (!loaded && !error) return null;
 
   return (
-    <>
+    <GestureHandlerRootView style={{ flex: 1 }}>
       <StatusBar style="dark" />
       <Stack
         screenOptions={{
@@ -45,6 +50,6 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
         <Stack.Screen name="menu" options={{ animation: 'slide_from_bottom' }} />
       </Stack>
-    </>
+    </GestureHandlerRootView>
   );
 }

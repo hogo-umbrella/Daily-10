@@ -1,4 +1,11 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type AccessibilityActionEvent,
+  type AccessibilityActionInfo,
+} from 'react-native';
 import { colors, fonts, layout } from '@/theme';
 
 export type CardLineData = {
@@ -19,10 +26,24 @@ type Props = {
   onToggle?: (id: string) => void;
   onPressText?: (id: string) => void;
   onPressChoose?: (id: string) => void;
+  /** Lifted for reordering: shows the two-line grip on the right. */
+  lifted?: boolean;
+  /** Extra VoiceOver / TalkBack actions on the line (Move up, Move down, Delete). */
+  accessibilityActions?: AccessibilityActionInfo[];
+  onAccessibilityAction?: (e: AccessibilityActionEvent) => void;
 };
 
 /** One 52-high line on a day card. */
-export function CardLine({ line, first, onToggle, onPressText, onPressChoose }: Props) {
+export function CardLine({
+  line,
+  first,
+  onToggle,
+  onPressText,
+  onPressChoose,
+  lifted,
+  accessibilityActions,
+  onAccessibilityAction,
+}: Props) {
   const done = !!line.done;
   return (
     <View style={[styles.row, !first && styles.border]}>
@@ -42,6 +63,8 @@ export function CardLine({ line, first, onToggle, onPressText, onPressChoose }: 
         accessibilityRole="button"
         accessibilityLabel={`${line.text}${line.highlight ? ', highlight' : ''}${done ? ', done' : ''}`}
         accessibilityHint="Opens the task sheet"
+        accessibilityActions={accessibilityActions}
+        onAccessibilityAction={onAccessibilityAction}
       >
         <Text
           numberOfLines={1}
@@ -65,6 +88,12 @@ export function CardLine({ line, first, onToggle, onPressText, onPressChoose }: 
         </Pressable>
       ) : null}
       {line.rhythm ? <Text style={styles.rhythm}>{line.rhythm}</Text> : null}
+      {lifted ? (
+        <View style={styles.grip} accessibilityElementsHidden importantForAccessibility="no">
+          <View style={styles.gripLine} />
+          <View style={styles.gripLine} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -73,11 +102,26 @@ type EmptyProps = {
   first?: boolean;
   /** The first free line shows a faint "Add a task". */
   showAdd?: boolean;
+  /** While typing in the bar above the keyboard, the text shows on this line with a caret. */
+  draft?: string | null;
   onPress?: () => void;
 };
 
 /** An empty line on the card. */
-export function EmptyCardLine({ first, showAdd, onPress }: EmptyProps) {
+export function EmptyCardLine({ first, showAdd, draft, onPress }: EmptyProps) {
+  if (draft != null) {
+    return (
+      <View style={[styles.row, !first && styles.border]} accessibilityElementsHidden>
+        <View style={styles.circle} />
+        <View style={styles.draftWrap}>
+          <Text style={[styles.text, { flexShrink: 1 }]} numberOfLines={1}>
+            {draft}
+          </Text>
+          <View style={styles.caret} />
+        </View>
+      </View>
+    );
+  }
   return (
     <Pressable
       onPress={onPress}
@@ -129,5 +173,9 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   rhythm: { fontFamily: fonts.ui400, fontSize: 12, color: colors.muted, paddingRight: 10 },
+  draftWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: 12 },
+  caret: { width: 2, height: 20, marginLeft: 1, backgroundColor: colors.green },
+  grip: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  gripLine: { width: 16, height: 2, borderRadius: 1, backgroundColor: colors.muted },
   placeholder: { marginLeft: 12, fontFamily: fonts.ui400, fontSize: 15, color: colors.placeholder },
 });
