@@ -25,8 +25,11 @@ Phase: 0 and 1 done (shell and design system). Next: Phase 2 (Today with data).
 - **Disk space is low: about 2.5 GB free** after installing node_modules (~740 MB) and Expo Go in the simulator. Do not install large extras.
 
 ## Dev server
-Metro was started in the background from the project folder with:
-`nohup npx expo start --ios --port 8081 > .expo/metro.log 2>&1 &`
-(log in `.expo/metro.log`). To start it again yourself: `npx expo start` in the project folder, then press `i` for the simulator or scan the QR code with Expo Go on your phone.
+Metro is running in the background on port 8081, started from the project folder with:
+`nohup npx expo start --port 8081 > .expo/metro.log 2>&1 < /dev/null &`
+(log in `.expo/metro.log`; check with `curl http://localhost:8081/status`). Open the app in the simulator with
+`xcrun simctl openurl booted "exp://127.0.0.1:8081"`. Note: `npx expo start --ios` crashed after opening the app
+(macOS refused its `osascript` call), so start without `--ios` and open the URL instead.
+For the owner: `npx expo start` in the project folder, then scan the QR code with Expo Go on your phone.
 
-Last heartbeat: Sat 05 Dec 00:04
+Last heartbeat: Sat 05 Dec 00:05
