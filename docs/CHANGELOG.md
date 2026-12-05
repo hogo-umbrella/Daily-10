@@ -1,5 +1,14 @@
 # Changelog
 
+## Phase 7 — 5 Dec 2026 (overnight)
+- Weekly review bar on Today: "This week is ready to review" on the review day ("Last week is ready to review" from Monday) with a green Start button. Shows only with Remind me on, from the set day and time for two days; a swipe either way removes it for that week; a reviewed week has no bar.
+- The review flow (no tab bar, Close keeps the decisions made so far): Habit review (dots filled / ring / faint, "6/7" coloured by the on-schedule rule), the count circle + Start, one task per screen ("Was on Wednesday", Mon…Sun + Next, Already done, Delete this task with Undo, "Not done · 1 of 3", Back to change a decision), Week reviewed (the week's ring in its colour, Back to Today). Finishing stores completed_at and week_score.
+- Menu → Weekly review has a "Review this week / Review last week" row. Past weeks shows Reviewed / Not reviewed and a ring in the week's colour.
+- Habit numbers count only the days a habit was active; times-a-week goals are pro-rated over active days.
+- Pure rules in `src/lib/review.ts` with 28 tests (bar timing, which tasks, habit numbers, week score and colour).
+- Fix: the Weekly review time now saves as soon as a full time is typed (it was lost when leaving the screen with the keyboard open).
+- Development only: sample habit history and tasks for last week and this week; links `dev?reset=1` (back to the sample data) and `dev?reviews=reset` (forget reviews and bars).
+
 ## Phase 6 — 5 Dec 2026 (overnight)
 - Package (with `npx expo install`): expo-notifications (local scheduled notifications only; works in Expo Go on iOS).
 - Real Reminders onboarding: shows the morning and evening times; "Allow reminders" asks the system and plans the messages; "No reminders" turns them off.

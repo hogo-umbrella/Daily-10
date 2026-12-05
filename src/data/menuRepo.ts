@@ -1,7 +1,8 @@
 // Reads and writes for the Menu screens and onboarding: resolutions and habits,
 // repeating tasks, birthdays, reminders, weekly review settings, export and delete.
 // The rules live in src/lib (resolutions.ts, reminders.ts, repeat.ts); this file applies them.
-import { addDays, isoWeekday } from '@/lib/dates';
+import { addDays } from '@/lib/dates';
+import type { HabitReviewRow } from '@/lib/review';
 import { ruleIsActive } from '@/lib/menu';
 import {
   DEFAULT_REMINDERS,
@@ -24,6 +25,7 @@ import {
 import type { Habit } from '@/lib/types';
 import { getDb, newId, nowIso } from './db';
 import { allRules, ensureDay, firstDay, getMeta, getRule, setMeta } from './repo';
+import { habitRows, weekSummary } from './reviewRepo';
 
 // ---------- resolutions and habits ----------
 
@@ -403,53 +405,34 @@ export type PastWeek = {
   monday: string;
   habitDone: number;
   habitPlanned: number;
+  /** Done ÷ planned (the stored week_score once reviewed); null when nothing was planned. */
+  score: number | null;
   reviewedAt: string | null;
 };
 
-/** Habit lines of a week: lines on the card (not "Not today"), done or not. */
-function weekHabitCounts(monday: string): { done: number; planned: number } {
-  const r = getDb().getFirstSync<{ planned: number; done: number }>(
-    `SELECT COUNT(*) AS planned, COALESCE(SUM(done), 0) AS done FROM task
-     WHERE habit_id IS NOT NULL AND list = 'day' AND deleted_at IS NULL AND skipped = 0 AND date >= ? AND date <= ?`,
-    monday, addDays(monday, 6),
-  );
-  return { done: r?.done ?? 0, planned: r?.planned ?? 0 };
-}
-
 export function pastWeeks(today: string): PastWeek[] {
   const reviews = new Map(
-    getDb().getAllSync<{ week_start: string; completed_at: string | null }>('SELECT week_start, completed_at FROM weekly_review').map((r) => [r.week_start, r.completed_at]),
+    getDb()
+      .getAllSync<{ week_start: string; completed_at: string | null; week_score: number | null }>(
+        'SELECT week_start, completed_at, week_score FROM weekly_review',
+      )
+      .map((r) => [r.week_start, r]),
   );
   return pastWeekStarts(firstDay(today), today).map((monday) => {
-    const c = weekHabitCounts(monday);
-    return { monday, habitDone: c.done, habitPlanned: c.planned, reviewedAt: reviews.get(monday) ?? null };
+    const c = weekSummary(monday, today);
+    const r = reviews.get(monday);
+    const reviewedAt = r?.completed_at ?? null;
+    const score = reviewedAt && r?.week_score != null ? r.week_score : c.score;
+    return { monday, habitDone: c.done, habitPlanned: c.planned, score, reviewedAt };
   });
 }
 
-export type WeekHabitRow = { habitId: string; name: string; days: ('done' | 'missed' | 'none')[]; done: number; planned: number };
+export type WeekHabitRow = HabitReviewRow;
 
 /** One past week: per habit its seven days and "6 of 7"; tasks done and moved to Next. */
-export function weekDetail(monday: string): { habits: WeekHabitRow[]; tasksDone: number; tasksToNext: number; reviewedAt: string | null } {
+export function weekDetail(monday: string, today: string): { habits: WeekHabitRow[]; tasksDone: number; tasksToNext: number; reviewedAt: string | null } {
   const d = getDb();
   const sunday = addDays(monday, 6);
-  const lines = d.getAllSync<{ habit_id: string; date: string; done: number; name: string }>(
-    `SELECT t.habit_id, t.date, t.done, h.card_text AS name FROM task t JOIN habit h ON h.id = t.habit_id
-     WHERE t.list = 'day' AND t.deleted_at IS NULL AND t.skipped = 0 AND t.date >= ? AND t.date <= ?
-     ORDER BY h.position`,
-    monday, sunday,
-  );
-  const byHabit = new Map<string, WeekHabitRow>();
-  for (const l of lines) {
-    let row = byHabit.get(l.habit_id);
-    if (!row) {
-      row = { habitId: l.habit_id, name: l.name, days: Array(7).fill('none'), done: 0, planned: 0 };
-      byHabit.set(l.habit_id, row);
-    }
-    const i = isoWeekday(l.date) - 1;
-    row.days[i] = l.done ? 'done' : 'missed';
-    row.planned += 1;
-    if (l.done) row.done += 1;
-  }
   const tasksDone = d.getFirstSync<{ n: number }>(
     `SELECT COUNT(*) AS n FROM task WHERE habit_id IS NULL AND list = 'day' AND done = 1 AND deleted_at IS NULL AND date >= ? AND date <= ?`,
     monday, sunday,
@@ -459,7 +442,7 @@ export function weekDetail(monday: string): { habits: WeekHabitRow[]; tasksDone:
     monday, sunday,
   )?.n ?? 0;
   const rev = d.getFirstSync<{ completed_at: string | null }>('SELECT completed_at FROM weekly_review WHERE week_start = ?', monday);
-  return { habits: [...byHabit.values()], tasksDone, tasksToNext, reviewedAt: rev?.completed_at ?? null };
+  return { habits: habitRows(monday, today), tasksDone, tasksToNext, reviewedAt: rev?.completed_at ?? null };
 }
 
 // ---------- account and data ----------
@@ -487,6 +470,7 @@ export function deleteEverything(today: string) {
     // Development seeds must not come back after a deliberate wipe.
     setMeta('seeded', '1');
     setMeta('seeded_later', '1');
+    setMeta('seeded_review', '1');
     setMeta('first_day', today);
     setMeta('last_midnight_day', today);
   });

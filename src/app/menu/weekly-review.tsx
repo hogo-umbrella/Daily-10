@@ -5,10 +5,12 @@ import { Field } from '@/components/Field';
 import { DayCircles, EndLine, GroupLabel, MenuHeader, MenuRow, menuStyles } from '@/components/MenuParts';
 import { Screen } from '@/components/Screen';
 import { Switch } from '@/components/Switch';
-import { menu, notifyChanged, useDataVersion } from '@/data';
+import { menu, notifyChanged, useDataVersion, useTodayKey } from '@/data';
+import { weekStart } from '@/lib/dates';
+import { reviewWeekFor } from '@/lib/review';
 import { formatTimeInput } from '@/lib/habits';
 import { findMenuSection } from '@/lib/menu';
-import { normaliseTime } from '@/lib/reminders';
+import { normaliseTime, weekRangeText } from '@/lib/reminders';
 import { requestPermission } from '@/notifications';
 import { colors, fonts } from '@/theme';
 
@@ -19,6 +21,9 @@ export default function WeeklyReviewSettings() {
     void version;
     return menu.getReview();
   }, [version]);
+  const today = useTodayKey();
+  const reviewWeek = reviewWeekFor(today, review.weekday);
+  const thisMonday = weekStart(today);
   const [time, setTime] = useState(review.time);
   const [denied, setDenied] = useState(false);
 
@@ -66,7 +71,17 @@ export default function WeeklyReviewSettings() {
             <Field
               label="Time"
               value={time}
-              onChangeText={(t) => setTime((prev) => formatTimeInput(t, prev))}
+              onChangeText={(t) => {
+                const next = formatTimeInput(t, time);
+                setTime(next);
+                // A complete time is kept at once (leaving the screen with the keyboard open
+                // does not always blur the field first).
+                const valid = next.length === 5 ? normaliseTime(next) : null;
+                if (valid) {
+                  menu.setReview({ time: valid });
+                  notifyChanged();
+                }
+              }}
               keyboardType="number-pad"
               maxLength={5}
               selectTextOnFocus
@@ -74,6 +89,11 @@ export default function WeeklyReviewSettings() {
             />
           </View>
           <View style={{ height: 22 }} />
+          <MenuRow
+            title={reviewWeek === thisMonday ? 'Review this week' : 'Review last week'}
+            value={weekRangeText(reviewWeek)}
+            onPress={() => router.push(`/review?week=${reviewWeek}` as Href)}
+          />
           <MenuRow title="Past weeks" onPress={() => router.push('/menu/past-weeks' as Href)} />
           <EndLine />
         </ScrollView>

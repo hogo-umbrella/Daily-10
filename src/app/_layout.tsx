@@ -51,6 +51,7 @@ export default function RootLayout() {
         <Stack.Screen name="reminders" />
         <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
         <Stack.Screen name="menu" options={{ animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="review" options={{ animation: 'slide_from_bottom' }} />
       </Stack>
     </GestureHandlerRootView>
   );

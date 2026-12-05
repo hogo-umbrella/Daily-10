@@ -30,6 +30,7 @@ import Animated, {
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { BirthdayBox } from "@/components/BirthdayBox";
 import { ChooseSheet } from "@/components/ChooseSheet";
+import { ReviewBar } from "@/components/ReviewBar";
 import {
   RepeatDeleteDialog,
   type RepeatDeleteAsk,
@@ -439,6 +440,7 @@ export default function Today() {
                     onPress={() => Keyboard.dismiss()}
                     style={styles.page}
                   >
+                    {date === today ? <ReviewBar reduced={reduced} /> : null}
                     <BirthdayBox names={birthdays} />
                     <View
                       onLayout={(e) => {

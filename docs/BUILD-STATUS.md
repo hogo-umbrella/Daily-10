@@ -2,7 +2,7 @@
 
 Overnight build started 4 Dec 2026, 23:55.
 
-Phase: 0 to 6 done (shell, design system, Today with data, task sheet, Later tab, repeating tasks, resolutions / habits / reminders / full Menu). Next: Phase 7 per the build plan.
+Phase: 0 to 7 done (shell, design system, Today with data, task sheet, Later tab, repeating tasks, resolutions / habits / reminders / full Menu, weekly review). Next: Phase 8 per the build plan.
 
 ## Done
 - Phase 0: Expo SDK 58 + Expo Router + TypeScript, fonts, Jest, ESLint, Welcome screen, Reminders placeholder.
@@ -12,7 +12,21 @@ Phase: 0 to 6 done (shell, design system, Today with data, task sheet, Later tab
 - Phase 3: the task sheet (ordinary task, habit, Later version), Move to with Undo, one-highlight rule in the sheet.
 - Phase 5: repeating tasks (rule maths in `src/lib/repeat.ts` with tests, copies made when a day is opened, Repeat sheet with ready choices and Custom, short rhythm on lines and rows, the delete question, rename / change from a day on, midnight rules).
 - Phase 6: real Reminders onboarding with local notifications (expo-notifications), the full Menu: Resolutions and habits (Change… sheet, Pause / Resume, Not this year / Bring back, Delete…, habit screen with habit_change rows), Repeating tasks, Birthdays, Reminders, Weekly review with Past weeks, Account and data. Habit sheet Rhythm… opens the habit screen.
+- Phase 7: weekly review (bar on Today, review flow, Week reviewed with score, Menu entry, Past weeks with reviewed state and ring colour).
 - Phase 4: the Later tab (Next with labels and the one-week bundle + Review, Someday, Projects, project card, step sheet, Pick a day, new project card, swipe rules with Undo, empty states, "Add a task").
+
+## Verified in Phase 7 (screenshots, iPhone 17 simulator, Mac clock untouched)
+- Past weeks: "23 – 29 November", 19 of 29 habit lines, orange ring, Not reviewed.
+- Habit review matches App-Weekly-Review: 6/7, 2/3, 5/5, 2/7, 4/7 with the right colours and dots. Count circle shows 3. Task screens match the design.
+- Wed moved "Book train tickets" onto Wed 9 December (seen on that card). Already done and Delete (with Undo bar) work; Back shows the earlier choice.
+- Week reviewed shows the orange ring; Back to Today works; the week then shows Reviewed.
+- Remind me set to Saturday 02:00: Today showed "This week is ready to review" + Start; Start opened this week's review (30 November to 6 December); a swipe left removed the bar and it stayed gone after reopening Today.
+- `npx tsc --noEmit`, `npx expo lint`, `npx jest` (152 tests) pass.
+
+## Not verified in Phase 7
+- "Last week is ready to review" from Monday and the auto-remove after two days: covered by unit tests, not seen in the simulator (would need the clock to move).
+- Remind me off → no bar: unit-tested, not seen.
+- The simulator was reset to the sample data afterwards (Sunday 10:00, Remind me on, no reviews), so no bar shows on Saturday.
 
 ## Verified in Phase 6 (screenshots, iPhone 17 simulator)
 - Menu shows real values; Resolutions list matches App-Menu second phone; Change… sheet matches App-Resolution-Change.
@@ -92,4 +106,4 @@ Metro is running in the background on port 8081, started from the project folder
 (macOS refused its `osascript` call), so start without `--ios` and open the URL instead.
 For the owner: `npx expo start` in the project folder, then scan the QR code with Expo Go on your phone.
 
-Last heartbeat: Sat 05 Dec 01:52 (free disk 3.9 GB)
+Last heartbeat: Sat 05 Dec 02:12 (free disk 3.9 GB)

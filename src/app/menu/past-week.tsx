@@ -3,19 +3,20 @@ import { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MenuHeader, menuStyles } from '@/components/MenuParts';
 import { Screen } from '@/components/Screen';
-import { menu, useDataVersion } from '@/data';
+import { menu, useDataVersion, useTodayKey } from '@/data';
 import { formatLongDate } from '@/lib/repeat';
-import { scoreColour, weekRangeText, WEEKDAY_LETTERS } from '@/lib/reminders';
+import { weekRangeText, WEEKDAY_LETTERS } from '@/lib/reminders';
 import { cardShadow, colors, fonts, scoreColours } from '@/theme';
 
 /** One past week (docs/05 item 14): status, Habits card with M–S dots, Tasks card. */
 export default function PastWeek() {
   const { monday } = useLocalSearchParams<{ monday: string }>();
   const version = useDataVersion();
+  const today = useTodayKey();
   const week = useMemo(() => {
     void version;
-    return menu.weekDetail(monday ?? '');
-  }, [version, monday]);
+    return menu.weekDetail(monday ?? '', today);
+  }, [version, monday, today]);
 
   const status = week.reviewedAt ? `Reviewed on ${formatLongDate(week.reviewedAt.slice(0, 10))}` : 'Not reviewed';
 
@@ -39,7 +40,7 @@ export default function PastWeek() {
                   </View>
                 ))}
               </View>
-              <Text style={[styles.count, { color: scoreColours[scoreColour(h.done, h.planned)] }]}>
+              <Text style={[styles.count, { color: scoreColours[h.colour] }]}>
                 {h.done} of {h.planned}
               </Text>
             </View>

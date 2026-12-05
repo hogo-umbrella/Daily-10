@@ -658,6 +658,24 @@ export function moveTask(id: string, target: MoveTarget, today: string): { befor
   return { before, landedOn: patch.date ?? null };
 }
 
+/**
+ * Weekly review: put a task on a chosen day (it lands on that day's first free line, after
+ * what is there). Returns the task as it was.
+ */
+export function putOnDay(id: string, date: string, today: string): Task | null {
+  const before = getTask(id);
+  if (!before) return null;
+  ensureDay(date, today);
+  getDb().runSync(
+    `UPDATE task SET list = 'day', date = ?, position = ?, is_highlight = 0, came_from_date = NULL, updated_at = ? WHERE id = ?`,
+    date,
+    endPosition('day', date),
+    nowIso(),
+    id,
+  );
+  return before;
+}
+
 /** For the habit sheet: "A habit, from your resolution <name>" and the rhythm. */
 export function habitInfo(habitId: string): { resolutionName: string; rhythm: string } | null {
   const r = getDb().getFirstSync<HabitRow & { r_name: string }>(

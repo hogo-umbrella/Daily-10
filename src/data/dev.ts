@@ -2,9 +2,11 @@
 // - sample data for the Later tab (Next, Someday, project steps), added once;
 // - "a day passes": every stored date moves back n days, then the midnight rule runs.
 //   This tests midnight without touching the phone's clock.
-import { addDays } from '@/lib/dates';
+import { addDays, weekStart } from '@/lib/dates';
 import { getDb, newId, nowIso } from './db';
+import { ensureSettings } from './menuRepo';
 import { addListTask, getMeta, runMidnight, setMeta } from './repo';
+import { seedIfEmpty } from './seed';
 
 /** Sample content from App-Later-Next, App-Later-Someday and App-Project-Card. */
 export function seedLaterSamples(today: string) {
@@ -49,6 +51,66 @@ export function seedLaterSamples(today: string) {
   setMeta('seeded_later', '1');
 }
 
+/**
+ * Sample weeks for the weekly review and Past weeks: last week and the days of this week
+ * before today get habit lines (last week as in App-Weekly-Review: 6/7, 2/3, 5/5, 4/7, 2/7,
+ * 19 of 29, orange) and three tasks from last week wait on Next. Added once; days that already
+ * have habit lines are left alone.
+ */
+export function seedReviewSamples(today: string) {
+  if (getMeta('seeded_review')) return;
+  const d = getDb();
+  const lastMonday = addDays(weekStart(today), -7);
+  // d = done, o = open (not done), s = "Not today"; 14 days from last Monday.
+  const patterns: Record<string, string> = {
+    '7-minute workout': 'ddodddd' + 'dddoddd',
+    Sport: 'ododooo' + 'dodoooo',
+    'Eat healthy': 'dddddss' + 'ddddodd',
+    'Read 20 min': 'doooood' + 'ddoddod',
+    'In bed at 22:00': 'ddodood' + 'doddddd',
+  };
+  const habits = d.getAllSync<{ id: string; card_text: string; position: number }>(
+    `SELECT id, card_text, position FROM habit WHERE status = 'active'`,
+  );
+  const now = nowIso();
+  d.withTransactionSync(() => {
+    for (let i = 0; i < 14; i++) {
+      const date = addDays(lastMonday, i);
+      if (date >= today) break;
+      let added = false;
+      for (const h of habits) {
+        const p = patterns[h.card_text]?.[i];
+        if (!p) continue;
+        if (d.getFirstSync('SELECT id FROM task WHERE habit_id = ? AND date = ?', h.id, date)) continue;
+        d.runSync(
+          `INSERT INTO task (id, created_at, updated_at, text, list, date, position, done, done_at, habit_id, skipped)
+           VALUES (?, ?, ?, ?, 'day', ?, ?, ?, ?, ?, ?)`,
+          newId(), now, now, h.card_text, date, h.position, p === 'd' ? 1 : 0, p === 'd' ? now : null, h.id, p === 's' ? 1 : 0,
+        );
+        added = true;
+      }
+      if (added) d.runSync('INSERT OR IGNORE INTO opened_day (date, opened_at) VALUES (?, ?)', date, now);
+    }
+    if (habits.length) {
+      // Two ordinary tasks done last week (Past weeks → Tasks: Done).
+      for (const [text, day] of [['Buy paint samples', 1], ['Call the plumber', 3]] as const) {
+        d.runSync(
+          `INSERT INTO task (id, created_at, updated_at, text, list, date, position, done, done_at) VALUES (?, ?, ?, ?, 'day', ?, 100, 1, ?)`,
+          newId(), now, now, text, addDays(lastMonday, day), now,
+        );
+      }
+      // Not done last week: on Next with the day they came from.
+      for (const [text, day] of [['Book train tickets', 2], ['Order printer ink', 3], ['Return the drill', 5]] as const) {
+        const id = addListTask('next', text);
+        d.runSync('UPDATE task SET came_from_date = ? WHERE id = ?', addDays(lastMonday, day), id);
+      }
+    }
+    const first = getMeta('first_day');
+    if (habits.length && (!first || first > lastMonday)) setMeta('first_day', lastMonday);
+  });
+  setMeta('seeded_review', '1');
+}
+
 /** Pretend `days` days have passed: shift every stored date back, then run the midnight rule. */
 export function passDays(days: number, today: string) {
   const d = getDb();
@@ -74,4 +136,32 @@ export function passDays(days: number, today: string) {
     }
   });
   runMidnight(today);
+}
+
+/**
+ * Back to the clean sample data (development only): every table is emptied and the seeds run
+ * again. Onboarding stays "seen", so the app opens on Today.
+ */
+export function resetToSeed(today: string) {
+  const d = getDb();
+  const tables = [
+    'milestone', 'review_bar', 'weekly_review', 'review_settings', 'reminder', 'birthday', 'task', 'project_step',
+    'project', 'repeat_exception', 'repeat_rule', 'habit_change', 'habit', 'resolution', 'opened_day', 'app_meta',
+  ];
+  d.withTransactionSync(() => {
+    for (const t of tables) d.runSync(`DELETE FROM ${t}`);
+  });
+  setMeta('onboarding_seen', '1');
+  ensureSettings();
+  seedIfEmpty(today);
+  seedLaterSamples(today);
+  seedReviewSamples(today);
+  runMidnight(today);
+}
+
+/** Weekly review test helper: forget bars and finished reviews (the sample week is not reviewed again). */
+export function resetReviews() {
+  const d = getDb();
+  d.runSync('DELETE FROM review_bar');
+  d.runSync('DELETE FROM weekly_review');
 }

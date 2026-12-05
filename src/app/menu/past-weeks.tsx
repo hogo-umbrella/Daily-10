@@ -5,7 +5,8 @@ import { MenuHeader, menuStyles } from '@/components/MenuParts';
 import { ProgressRing } from '@/components/ProgressRing';
 import { Screen } from '@/components/Screen';
 import { menu, useDataVersion, useTodayKey } from '@/data';
-import { isoWeekNumber, scoreColour, weekMonthLabel, weekRangeText } from '@/lib/reminders';
+import { isoWeekNumber, weekMonthLabel, weekRangeText } from '@/lib/reminders';
+import { colourForScore } from '@/lib/review';
 import { colors, fonts, scoreColours } from '@/theme';
 
 /**
@@ -37,8 +38,9 @@ export default function PastWeeks() {
           <View key={g.label} style={{ marginTop: 14 }}>
             <Text style={styles.month}>{g.label}</Text>
             {g.weeks.map((w) => {
-              const colour = scoreColour(w.habitDone, w.habitPlanned);
-              const value = w.habitPlanned ? w.habitDone / w.habitPlanned : 0;
+              const colour = colourForScore(w.score);
+              // The week's ring in its colour (full, like Week reviewed); no data: an empty track.
+              const value = w.score == null ? 0 : 1;
               const reviewed = !!w.reviewedAt;
               return (
                 <Pressable

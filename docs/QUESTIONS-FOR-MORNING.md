@@ -64,3 +64,19 @@
 - Delete everything… asks first, then goes back to Welcome with an empty app (no sample data).
 - Field labels changed to weight 500 to match the habit screen design.
 - If notification permission is denied, Menu → Reminders shows: "Notifications for Daily 10 are off in the phone’s Settings, so nothing is sent."
+
+## Phase 7
+- The review bar has no design; I made a light green bar with a green "Start" button above the birthday box.
+- A week that is already reviewed shows no bar.
+- Menu → Weekly review has a new row "Review this week / Review last week": this week from the review day on, before that last week.
+- Day buttons (Mon…Sun) put the task on the next such day from today, today included.
+- Today's open habit lines are not counted yet in the habit numbers.
+- Times a week: a day counts as missed only once the goal could no longer be reached; the goal is pro-rated over the days the habit was active.
+- Extra ticks above a habit's goal do not raise the week score (capped per habit).
+- With no tasks to review, Next on Habit review goes straight to Week reviewed.
+- Delete this task has a 5-second Undo; Back lets you change an earlier decision.
+- Week reviewed has no Close (as drawn); only Back to Today.
+- Past weeks shows a full ring in the week's colour (empty ring when nothing was planned).
+- Closing the review early keeps the decisions but leaves the week Not reviewed.
+- The Weekly review time now saves as you type a full valid time.
+- Sample data now has habit history and a few tasks from last week (Next shows three extra tasks in the one-week bundle). Dev links: `exp://127.0.0.1:8081/--/dev?reset=1` resets to the sample data; `dev?reviews=reset` forgets reviews.
