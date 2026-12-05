@@ -2,7 +2,7 @@
 
 Overnight build started 4 Dec 2026, 23:55.
 
-Phase: 0 to 7 done (shell, design system, Today with data, task sheet, Later tab, repeating tasks, resolutions / habits / reminders / full Menu, weekly review). Next: Phase 8 per the build plan.
+Phase: 0 to 8 done (shell, design system, Today with data, task sheet, Later tab, repeating tasks, resolutions / habits / reminders / full Menu, weekly review, Progress). Next: Phase 9 (on the phone for real) — needs the owner (accounts, build).
 
 ## Done
 - Phase 0: Expo SDK 58 + Expo Router + TypeScript, fonts, Jest, ESLint, Welcome screen, Reminders placeholder.
@@ -13,7 +13,24 @@ Phase: 0 to 7 done (shell, design system, Today with data, task sheet, Later tab
 - Phase 5: repeating tasks (rule maths in `src/lib/repeat.ts` with tests, copies made when a day is opened, Repeat sheet with ready choices and Custom, short rhythm on lines and rows, the delete question, rename / change from a day on, midnight rules).
 - Phase 6: real Reminders onboarding with local notifications (expo-notifications), the full Menu: Resolutions and habits (Change… sheet, Pause / Resume, Not this year / Bring back, Delete…, habit screen with habit_change rows), Repeating tasks, Birthdays, Reminders, Weekly review with Past weeks, Account and data. Habit sheet Rhythm… opens the habit screen.
 - Phase 7: weekly review (bar on Today, review flow, Week reviewed with score, Menu entry, Past weeks with reviewed state and ring colour).
+- Phase 8: Progress (Week · Month · Year that remembers its place, rings / tree rings / tasks ring with words for screen readers, Resolutions list, resolution screen with level bar, week squares and runs, empty state, Moment bar and milestone card on Today).
 - Phase 4: the Later tab (Next with labels and the one-week bundle + Review, Someday, Projects, project card, step sheet, Pick a day, new project card, swipe rules with Undo, empty states, "Add a task").
+
+## Verified in Phase 8 (screenshots, iPhone 17 simulator, Mac clock untouched)
+- Week matches Progress-Tab first phone: "18 of 31 habit lines" (green), "18 of 38 tasks", Move Steady 70 ↑ green, Eat healthy Steady 79 ↑, Sleep Steady 66 ↘ orange, Reading Building 46 ↘ red, "times this week".
+- A week that has just begun (dev `freshweek=1`): habit ring "0 of 8", empty and green.
+- Skipping habits (dev `untick=5`, then 5 more): habit ring 13 of 31 orange, then 8 of 31 red.
+- Month: tree rings with this week as the centre disc and the 4 weeks to come as faint dashed outlines; Year: one band per week since the sample history began, growing outwards; tasks ring under-labelled "tasks". Switching Month → Year first left dashes on reused circles (react-native-svg keeps removed props); fixed with keys per kind.
+- Resolution screen (Move, Eat healthy) matches the fourth phone: level bar with marker, "Strength 79. Second nature in about 1 week.", 2026 week squares by quarter (light green partly weeks, three green weeks, dashed weeks to come, weeks before the sample history left out), Done in 2026 / Current run 3 / Best run 3.
+- Ticking Eat healthy on Today: dark bar "Eat healthy · 52 times this year / Strength 79 → 80" and the green milestone card "Second nature. Eat healthy is part of who you are now. 52 days in 2026. Strength 80." with Nice; Nice closes it for good. Unticking and ticking again at once: no second bar.
+- `npx tsc --noEmit`, `npx expo lint`, `npx jest` (212 tests) pass.
+
+## Not verified in Phase 8
+- VoiceOver reading of the ring labels ("Habit lines, 18 of 31, on track") and the Moment announcement: labels are set, not heard.
+- Reduced motion for the Moment bar (no fade): built, not switched on in the simulator.
+- The empty state ("Add a habit in Menu → Resolutions and habits.") and a paused resolution row (greyed, "Paused", last): built, not seen (kept the sample data).
+- Best-run and first-full-week milestone cards: unit-tested, not seen (they need a week to end).
+- The simulator is back on the sample data (dev `reset=1`), Today open, Eat healthy not ticked — ticking it shows the Moment bar and the "Second nature" milestone card (on Sat 5 Dec; on a later day the sample numbers shift).
 
 ## Verified in Phase 7 (screenshots, iPhone 17 simulator, Mac clock untouched)
 - Past weeks: "23 – 29 November", 19 of 29 habit lines, orange ring, Not reviewed.
@@ -106,4 +123,4 @@ Metro is running in the background on port 8081, started from the project folder
 (macOS refused its `osascript` call), so start without `--ios` and open the URL instead.
 For the owner: `npx expo start` in the project folder, then scan the QR code with Expo Go on your phone.
 
-Last heartbeat: Sat 05 Dec 02:12 (free disk 3.9 GB)
+Last heartbeat: Sat 05 Dec 02:40 (free disk 3.9 GB)

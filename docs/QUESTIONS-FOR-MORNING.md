@@ -80,3 +80,18 @@
 - Closing the review early keeps the decisions but leaves the week Not reviewed.
 - The Weekly review time now saves as you type a full valid time.
 - Sample data now has habit history and a few tasks from last week (Next shows three extra tasks in the one-week bundle). Dev links: `exp://127.0.0.1:8081/--/dev?reset=1` resets to the sample data; `dev?reviews=reset` forgets reviews.
+
+## Phase 8
+- Strength step f: 0.05 for a daily habit; for k days a week f = 1 − 0.95^(7/k), so every rhythm moves at the same pace per week. Times-a-week habits: ticks count on their day, the goal not met counts as misses on Sunday.
+- Strength trend compares the strength at the end of the last three Sundays (finished weeks), so colours stay steady during a week.
+- "Second nature in about n weeks": straight line from the strength 4 weeks ago to now; hidden when flat/down, over 3 months, or when the trend is down.
+- Words on the resolution screen: "Steady, and getting stronger ↑" / "…, and holding →" / "…, a little lower than last week ↘" / "…, lower two weeks in a row ↘".
+- Milestone card texts (only the Second nature one is in the design): "Building. A new level for Move." / "Best run: 5 weeks in a row." / "A full week. Every goal of Sleep met." Sub line says "days" for resolutions with only daily habits, else "times".
+- A best-run milestone needs a run of 2 weeks or more (1 week is the first-full-week card). Milestones already reached when Progress first looks at a resolution are stored as seen (no flood of cards for old data).
+- Repeating-task copies count as tasks in the tasks ring (they are lines on the card); they never count as habits. The spec says repeating tasks are "not in Progress" — say if they should be left out of the tasks ring too.
+- A task undone at midnight counts as planned on its day via came_from_date; moving it later from Next to a day clears that date, so the old day then loses it. Exact history would need a small extra table.
+- Tasks ring total includes lines already on later days and habit lines still to come in the period (that is how "470 of 2,392" reads in the design).
+- Tree rings and week squares start at the app's first day (weeks before it are left out, not drawn green). The Year circle size follows the ISO week number of today.
+- Current week square: green once its goals are met, light green once something is done, dashed before that.
+- The resolution screen has no Menu on the right (as drawn).
+- Sample data (dev only) now has 11 weeks of habit history, so Past weeks lists 13 weeks.

@@ -2,17 +2,20 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import { notifyChanged } from '@/data';
-import { passDays, resetReviews, resetToSeed, seedLaterSamples } from '@/data/dev';
+import { freshWeek, passDays, resetReviews, resetToSeed, seedLaterSamples, untickThisWeek } from '@/data/dev';
 import { todayKey } from '@/lib/dates';
 
 /**
  * Development test hook, opened by a link: exp://127.0.0.1:8081/--/dev?pass=1&go=/later
  * `pass=n` pretends n days have passed (stored dates move back, then midnight runs);
  * `go` is the screen to open afterwards; `reset=1` goes back to the clean sample data;
- * `reviews=reset` forgets review bars and finished reviews. Does nothing in a release build.
+ * `reviews=reset` forgets review bars and finished reviews; `untick=n` unticks the n latest habit
+ * lines of this week; `freshweek=1` makes this week look just begun. Does nothing in a release build.
  */
 export default function Dev() {
-  const { pass, go, reset, reviews } = useLocalSearchParams<{ pass?: string; go?: string; reset?: string; reviews?: string }>();
+  const { pass, go, reset, reviews, untick, freshweek } = useLocalSearchParams<{
+    pass?: string; go?: string; reset?: string; reviews?: string; untick?: string; freshweek?: string;
+  }>();
   useEffect(() => {
     if (__DEV__) {
       if (reset === '1') resetToSeed(todayKey());
@@ -20,9 +23,11 @@ export default function Dev() {
       seedLaterSamples(todayKey());
       const n = Number(pass ?? 0);
       if (n > 0) passDays(n, todayKey());
+      if (Number(untick ?? 0) > 0) untickThisWeek(Number(untick), todayKey());
+      if (freshweek === '1') freshWeek(todayKey());
       notifyChanged();
     }
     router.replace((go && go.startsWith('/') ? go : '/today') as Href);
-  }, [pass, go, reset, reviews]);
+  }, [pass, go, reset, reviews, untick, freshweek]);
   return <View />;
 }

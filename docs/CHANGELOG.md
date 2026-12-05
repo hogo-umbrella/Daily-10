@@ -1,5 +1,15 @@
 # Changelog
 
+## Phase 8 — 5 Dec 2026 (overnight)
+- Progress tab (Progress-Tab.png): Week · Month · Year switch that stays where it was left (also after closing the app). Week: habit-lines ring and tasks ring ("18 of 31"); Month and Year: tree rings (one ring per week, Thursday rule; Month equal bands with weeks to come dashed; Year bands growing outwards, circle growing with the year) and a tasks ring. Colours by the on-schedule rule, up to now only; every ring has a screen-reader label ("Habit lines, 18 of 31, on track").
+- Resolutions list: small strength circle in the trend colour (orange one week down, red two weeks down), level · strength with arrow, times in the chosen period; paused last, greyed, "Paused".
+- Resolution screen: level bar (Starting · Building · Steady · Second nature) with a marker, "Strength 70. Second nature in about 3 weeks." (hidden beyond 3 months or when going down), the year's week squares by quarter (green / light green / empty / dashed / left out), Done in the year, Current run, Best run (never goes down).
+- Empty state: no habits → only the tasks ring and "Add a habit in Menu → Resolutions and habits."
+- Moments on Today (Progress-Moments.png): two-second dark bar after ticking a habit line ("Move · 87 times this year", "Strength 70 → 71"), not again for the same line within a minute, no fade with reduced motion, announced to screen readers; green milestone card once (new level, new best run, first fully green week) with "Nice". Milestones are stored in the milestone table; what was already reached the first time is stored as seen.
+- Pure rules in `src/lib/progress.ts` with 60 tests written first (strength, levels, second nature, trend, runs, week squares, colours, planned habit lines and tasks, ISO weeks, tree-ring bands, moments, milestones). Data in `src/data/progressRepo.ts`.
+- Progress is now a small stack (`src/app/(tabs)/progress/`), so the tab bar stays on the resolution screen.
+- Development only: eleven weeks of sample habit history before the review samples; dev links `untick=n` and `freshweek=1`.
+
 ## Phase 7 — 5 Dec 2026 (overnight)
 - Weekly review bar on Today: "This week is ready to review" on the review day ("Last week is ready to review" from Monday) with a green Start button. Shows only with Remind me on, from the set day and time for two days; a swipe either way removes it for that week; a reviewed week has no bar.
 - The review flow (no tab bar, Close keeps the decisions made so far): Habit review (dots filled / ring / faint, "6/7" coloured by the on-schedule rule), the count circle + Start, one task per screen ("Was on Wednesday", Mon…Sun + Next, Already done, Delete this task with Undo, "Not done · 1 of 3", Back to change a decision), Week reviewed (the week's ring in its colour, Back to Today). Finishing stores completed_at and week_score.

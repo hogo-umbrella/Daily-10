@@ -8,6 +8,8 @@ type Props = {
   size?: number;
   stroke?: number;
   color?: string;
+  /** Empty part of the ring (ring-track, or a tint of orange / red). */
+  track?: string;
   centre?: string;
   label?: string;
   accessibilityLabel?: string;
@@ -19,6 +21,7 @@ export function ProgressRing({
   size = 160,
   stroke = 18,
   color = colors.green,
+  track = colors.ringTrack,
   centre,
   label,
   accessibilityLabel,
@@ -28,9 +31,13 @@ export function ProgressRing({
   const circ = 2 * Math.PI * r;
   const v = Math.max(0, Math.min(1, value));
   return (
-    <View accessible={!!accessibilityLabel} accessibilityLabel={accessibilityLabel}>
+    <View
+      accessible={!!accessibilityLabel}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityRole={accessibilityLabel ? 'image' : undefined}
+    >
       <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <Circle cx={c} cy={c} r={r} fill="none" stroke={colors.ringTrack} strokeWidth={stroke} />
+        <Circle cx={c} cy={c} r={r} fill="none" stroke={track} strokeWidth={stroke} />
         {v > 0 ? (
           <Circle
             cx={c}

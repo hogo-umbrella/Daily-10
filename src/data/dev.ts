@@ -6,6 +6,7 @@ import { addDays, weekStart } from '@/lib/dates';
 import { getDb, newId, nowIso } from './db';
 import { ensureSettings } from './menuRepo';
 import { addListTask, getMeta, runMidnight, setMeta } from './repo';
+import { sampleHistory, SAMPLE_WEEK_COUNT } from './sampleProgress';
 import { seedIfEmpty } from './seed';
 
 /** Sample content from App-Later-Next, App-Later-Someday and App-Project-Card. */
@@ -111,6 +112,71 @@ export function seedReviewSamples(today: string) {
   setMeta('seeded_review', '1');
 }
 
+/**
+ * Sample history for Progress: eleven weeks of habit lines before the weekly-review samples
+ * (see sampleProgress.ts), plus two ordinary tasks done each day. Added once; the app's first
+ * day moves back to the start of that history.
+ */
+export function seedProgressSamples(today: string) {
+  if (getMeta('seeded_progress')) return;
+  const d = getDb();
+  const habits = d.getAllSync<{ id: string; card_text: string; position: number }>(
+    `SELECT id, card_text, position FROM habit WHERE status = 'active'`,
+  );
+  if (!habits.length) return;
+  const lastMonday = addDays(weekStart(today), -7);
+  const firstMonday = addDays(lastMonday, -7 * SAMPLE_WEEK_COUNT);
+  const byText = new Map(habits.map((h) => [h.card_text, h]));
+  const now = nowIso();
+  const chores = ['Answer emails', 'Groceries', 'Pay the bills', 'Call Mum', 'Tidy the desk', 'Water the plants', 'Laundry'];
+  d.withTransactionSync(() => {
+    for (const l of sampleHistory(firstMonday)) {
+      const h = byText.get(l.habit);
+      if (!h || l.date >= lastMonday) continue;
+      if (d.getFirstSync('SELECT id FROM task WHERE habit_id = ? AND date = ?', h.id, l.date)) continue;
+      d.runSync(
+        `INSERT INTO task (id, created_at, updated_at, text, list, date, position, done, done_at, habit_id, skipped)
+         VALUES (?, ?, ?, ?, 'day', ?, ?, ?, ?, ?, 0)`,
+        newId(), now, now, h.card_text, l.date, h.position, l.done ? 1 : 0, l.done ? now : null, h.id,
+      );
+    }
+    for (let date = firstMonday; date < lastMonday; date = addDays(date, 1)) {
+      const i = Math.round((new Date(date).getTime() / 86_400_000) % chores.length);
+      for (const text of [chores[i], chores[(i + 3) % chores.length]]) {
+        d.runSync(
+          `INSERT INTO task (id, created_at, updated_at, text, list, date, position, done, done_at) VALUES (?, ?, ?, ?, 'day', ?, 100, 1, ?)`,
+          newId(), now, now, text, date, now,
+        );
+      }
+      d.runSync('INSERT OR IGNORE INTO opened_day (date, opened_at) VALUES (?, ?)', date, now);
+    }
+    const first = getMeta('first_day');
+    if (!first || first > firstMonday) setMeta('first_day', firstMonday);
+  });
+  setMeta('seeded_progress', '1');
+}
+
+/** Progress test helper: the n latest ticked habit lines of this week (before today) are unticked. */
+export function untickThisWeek(n: number, today: string) {
+  const d = getDb();
+  const rows = d.getAllSync<{ id: string }>(
+    `SELECT id FROM task WHERE habit_id IS NOT NULL AND list = 'day' AND done = 1 AND deleted_at IS NULL
+     AND date >= ? AND date < ? ORDER BY date DESC, position LIMIT ?`,
+    weekStart(today), today, n,
+  );
+  for (const r of rows) d.runSync('UPDATE task SET done = 0, done_at = NULL, updated_at = ? WHERE id = ?', nowIso(), r.id);
+}
+
+/**
+ * Progress test helper: this week as if it had just begun (nothing planned so far). The lines of
+ * this week before today are removed and today's lines unticked.
+ */
+export function freshWeek(today: string) {
+  const d = getDb();
+  d.runSync(`DELETE FROM task WHERE list = 'day' AND date >= ? AND date < ?`, weekStart(today), today);
+  d.runSync(`UPDATE task SET done = 0, done_at = NULL WHERE list = 'day' AND date = ?`, today);
+}
+
 /** Pretend `days` days have passed: shift every stored date back, then run the midnight rule. */
 export function passDays(days: number, today: string) {
   const d = getDb();
@@ -156,6 +222,7 @@ export function resetToSeed(today: string) {
   seedIfEmpty(today);
   seedLaterSamples(today);
   seedReviewSamples(today);
+  seedProgressSamples(today);
   runMidnight(today);
 }
 

@@ -5,7 +5,7 @@ import { AppState } from 'react-native';
 import { todayKey } from '@/lib/dates';
 import { getDb } from './db';
 import { firstDay, runMidnight } from './repo';
-import { seedLaterSamples, seedReviewSamples } from './dev';
+import { seedLaterSamples, seedProgressSamples, seedReviewSamples } from './dev';
 import { seedIfEmpty } from './seed';
 import { ensureSettings } from './menuRepo';
 
@@ -22,6 +22,7 @@ export function startData() {
     seedIfEmpty(today);
     seedLaterSamples(today);
     seedReviewSamples(today);
+    seedProgressSamples(today);
   }
   runMidnight(today);
   started = true;
@@ -77,3 +78,4 @@ export function useTodayKey(): string {
 export * as repo from './repo';
 export * as menu from './menuRepo';
 export * as review from './reviewRepo';
+export * as progress from './progressRepo';

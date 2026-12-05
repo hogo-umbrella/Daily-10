@@ -29,6 +29,7 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { BirthdayBox } from "@/components/BirthdayBox";
+import { MilestoneCard, MomentBar, type Moment } from "@/components/Moments";
 import { ChooseSheet } from "@/components/ChooseSheet";
 import { ReviewBar } from "@/components/ReviewBar";
 import {
@@ -45,8 +46,9 @@ import { TaskSheet } from "@/components/TaskSheet";
 import { TopBar } from "@/components/TopBar";
 import { UndoBar } from "@/components/UndoBar";
 import { useReducedMotion } from "@/components/useReducedMotion";
-import { notifyChanged, repo, useDataVersion, useTodayKey } from "@/data";
+import { notifyChanged, progress, repo, useDataVersion, useTodayKey } from "@/data";
 import { addDays, formatDayTitle, fromDateKey } from "@/lib/dates";
+import { milestoneText, momentText, shouldShowMoment } from "@/lib/progress";
 import { displayText, moveItem } from "@/lib/rules";
 import { moveMessage, type MoveTarget } from "@/lib/tasks";
 import { colors, fonts, layout } from "@/theme";
@@ -57,6 +59,10 @@ type Undo = {
   /** Puts back exactly what was there before. */
   restore: () => void;
 };
+
+/** When the Moment bar last showed for a habit line (no second bar within a minute). */
+const momentShownAt = new Map<string, number>();
+let momentSeq = 0;
 
 /** Each Undo bar gets a new key so its 5-second timer starts again. */
 let undoSeq = 0;
@@ -114,10 +120,38 @@ export default function Today() {
   const [sheetFor, setSheetFor] = useState<string | null>(null);
   const [chooseFor, setChooseFor] = useState<string | null>(null);
 
+  // ----- Moments: the bar after ticking a habit line, milestones -----
+  const [moment, setMoment] = useState<Moment | null>(null);
+  const clearMoment = useCallback(() => setMoment(null), []);
+  const milestone = useMemo(() => {
+    void version;
+    return date === today ? progress.nextMilestone(today) : null;
+  }, [date, today, version]);
+  useEffect(() => {
+    // When Today opens (and at a new day): look for milestones reached meanwhile.
+    if (progress.checkMilestones(today) > 0) notifyChanged();
+  }, [today]);
+
   const toggle = (id: string) => {
     const l = lines.find((x) => x.id === id);
     if (!l) return;
+    const ticking = !l.done && !!l.habit_id;
+    // Milestones reached before this tick are settled first, so the tick's own ones show.
+    if (ticking) progress.checkMilestones(today);
+    const before = ticking ? progress.statsForHabit(l.habit_id!, today) : null;
     repo.setDone(id, !l.done);
+    if (ticking && before) {
+      const now = Date.now();
+      if (shouldShowMoment(momentShownAt.get(id), now)) {
+        momentShownAt.set(id, now);
+        const after = progress.statsForHabit(l.habit_id!, today);
+        if (after) {
+          const t = momentText(after.name, after.yearCount, before.strength, after.strength);
+          setMoment({ key: ++momentSeq, ...t });
+        }
+      }
+      progress.checkMilestones(today);
+    }
     notifyChanged();
   };
 
@@ -440,6 +474,17 @@ export default function Today() {
                     onPress={() => Keyboard.dismiss()}
                     style={styles.page}
                   >
+                    {milestone ? (
+                      <MilestoneCard
+                        name={milestone.name}
+                        title={milestoneText(milestone.kind, milestone.value, milestone.name).title}
+                        sub={milestone.sub}
+                        onNice={() => {
+                          progress.markMilestoneSeen(milestone.id);
+                          notifyChanged();
+                        }}
+                      />
+                    ) : null}
                     {date === today ? <ReviewBar reduced={reduced} /> : null}
                     <BirthdayBox names={birthdays} />
                     <View
@@ -491,6 +536,11 @@ export default function Today() {
           </View>
         </GestureDetector>
 
+        {moment && !undo ? (
+          <View style={styles.moment} pointerEvents="none">
+            <MomentBar key={moment.key} moment={moment} reduced={reduced} onDone={clearMoment} />
+          </View>
+        ) : null}
         {undo ? (
           <View style={styles.undo}>
             <UndoBar
@@ -671,6 +721,7 @@ const styles = StyleSheet.create({
     height: 36,
   },
   undo: { position: "absolute", left: 0, right: 0, bottom: 12 },
+  moment: { position: "absolute", left: 0, right: 0, bottom: 16 },
   bar: {
     position: "absolute",
     left: -layout.padX,
