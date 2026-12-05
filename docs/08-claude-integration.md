@@ -22,7 +22,10 @@ Owner's request: let Claude add tasks to Daily 10 from what Claude knows about t
 - CLAUDE.md says "no suggestions anywhere" and "local-first, no server for v1". The owner chose this feature knowingly; tasks from Claude are ordinary tasks, and the app itself still never shows advice.
 - Data model addition: `task.source` (owner / claude); sync columns (`updated_at`, `deleted_at` already exist).
 
+## Created
+- 5 Dec 2026: Render Postgres `daily-10-db` (id dpg-dc9r8ol9el5s73fbq7ig-a), plan 0.1c-256mb, 1 GB, Frankfurt, Postgres 18, in "Rindert's workspace". About $6.30/month, approved by the owner. No IP allow list: reachable only from services inside Render.
+- Web service: start on the free plan (spins down after 15 min idle); $7/month always-on is the upgrade path.
+
 ## Still open
-- Database: a separate Render Postgres for Daily 10 (costs a small monthly fee) or a separate database inside the existing Hogo Postgres instance (no extra cost, but shares it with Hogo).
 - Code hosting for Render deploys (GitHub repository).
 - Morning routine time.
