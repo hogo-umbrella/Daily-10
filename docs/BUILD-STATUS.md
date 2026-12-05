@@ -2,7 +2,7 @@
 
 Overnight build started 4 Dec 2026, 23:55.
 
-Phase: 0 to 4 done (shell, design system, Today with data, task sheet, Later tab). Next: Phase 5 (repeating tasks).
+Phase: 0 to 5 done (shell, design system, Today with data, task sheet, Later tab, repeating tasks). Next: Phase 6 (resolutions, habits, onboarding, Menu).
 
 ## Done
 - Phase 0: Expo SDK 58 + Expo Router + TypeScript, fonts, Jest, ESLint, Welcome screen, Reminders placeholder.
@@ -10,7 +10,21 @@ Phase: 0 to 4 done (shell, design system, Today with data, task sheet, Later tab
 - Phase 2: SQLite data layer (full schema from 03-data-model, migrations, dev seed with the spec's sample data, repository), pure rules with tests (habit scheduling, one highlight, midnight carry-over, one-week bundle), and the live Today screen: habits pre-fill the card, Choose sheet, adding with the keyboard, done / delete / Undo, reorder, more than ten lines with scrolling, birthday box, swiping between days, first-run line, midnight rule on open and on return to the app. Onboarding-seen is stored.
 
 - Phase 3: the task sheet (ordinary task, habit, Later version), Move to with Undo, one-highlight rule in the sheet.
+- Phase 5: repeating tasks (rule maths in `src/lib/repeat.ts` with tests, copies made when a day is opened, Repeat sheet with ready choices and Custom, short rhythm on lines and rows, the delete question, rename / change from a day on, midnight rules).
 - Phase 4: the Later tab (Next with labels and the one-week bundle + Review, Someday, Projects, project card, step sheet, Pick a day, new project card, swipe rules with Undo, empty states, "Add a task").
+
+## Verified in Phase 5 (screenshots, iPhone 17 simulator)
+- Swiping ahead to Fri 1 January: "Send invoice" is on the card with "every month, 1st" on the right (copy made when the day was opened).
+- Task sheet shows "Repeat… Every month on the 1st" (App-Task-Sheet, second phone).
+- Repeat sheet level 1 matches App-Repeat (seven choices worked out from Friday 1 January, "Every month on the 1st" selected, Custom…). Custom matches frames 3–4: sentence, stepper, units turn plural at 2 ("Every 2 months on the 1st, 10 times"), month On rows, Ends with the After stepper. ‹ Repeat discarded the custom changes.
+- "Does not repeat" → Done: the sheet shows "Never" and the rhythm leaves the line; then "Every month on the 1st" → Done: back on (old rule ended 31 Dec, new rule from 1 Jan, checked in the database).
+- Delete asks "Delete "Send invoice"? It repeats every month on the 1st." with Only today's / Stop repeating / Cancel (matches the design). Only today's: gone from 1 January (also after swiping away and back); on 1 February it is back.
+- Stop repeating on 1 February: gone from 1 February; the rule ended on 31 January.
+- `npx tsc --noEmit`, `npx expo lint`, `npx jest` (102 tests) pass.
+
+## Not verified in Phase 5
+- The pickers for "Another date" and the end date, weekday toggles, swipe-left on a repeating copy (Only today's with Undo), the Later sheet's Repeat… and delete question, rename from a day on, and the midnight rule with real copies: built and covered by unit tests where they are pure, not seen in a screenshot.
+- Menu → Repeating tasks list: left for Phase 6.
 
 ## Verified in Phase 4 (screenshots, iPhone 17 simulator)
 - Next matches App-Later-Next: bundle row "3 tasks waiting over a week · Review", labels "from Wed 2", hand-added tasks unlabelled, faint "Add a task".
@@ -50,7 +64,8 @@ Phase: 0 to 4 done (shell, design system, Today with data, task sheet, Later tab
 - Midnight rule only checked by unit tests (not by changing the simulator clock).
 - Reduced motion: code path exists, not tested with the setting on.
 - The simulator database has test data from the checks (Swim 18:00, Task five/twelve/thirteen; Eat healthy and In bed at 22:00 skipped today). Delete the Expo Go app data or the app to get the clean seed again.
-- **Disk space is low: 2.0 GB free** at the end of Phase 4. Do not install large extras.
+- **Disk space is low: 5.0 GB free** at the end of Phase 5 (2.0 GB at the end of Phase 4). Do not install large extras.
+- The simulator database has Phase 5 test data: Send invoice was stopped on 1 February 2027 (the seeded rule ended 31 Dec, a second rule ran 1–31 Jan with its 1 January copy deleted), so no Send invoice shows from February on.
 - The simulator database now also has Later test data (Garden deleted, "Garden: new beds" created, Photo book 2025 moved into a project, Measure the bathroom on Sun 6).
 
 ## Dev server
@@ -61,4 +76,4 @@ Metro is running in the background on port 8081, started from the project folder
 (macOS refused its `osascript` call), so start without `--ios` and open the URL instead.
 For the owner: `npx expo start` in the project folder, then scan the QR code with Expo Go on your phone.
 
-Last heartbeat: Sat 05 Dec 01:12
+Last heartbeat: Sat 05 Dec 01:31

@@ -1,8 +1,10 @@
 import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { RepeatPattern } from '@/lib/repeat';
 import type { MoveTarget } from '@/lib/tasks';
 import { colors, fonts, layout } from '@/theme';
 import { PrimaryButton } from './Buttons';
+import { RepeatPanel } from './RepeatPanel';
 import { Sheet } from './Sheet';
 import { Switch } from './Switch';
 
@@ -23,9 +25,12 @@ type Props = {
   /** "<Day> already has a highlight: <name>. One highlight a day." */
   highlightError?: string | null;
   onHighlight?: (on: boolean) => void;
-  /** Right side of "Repeat…", e.g. "Never". */
+  /** Right side of "Repeat…", e.g. "Never", "Every month on the 1st". */
   repeatText?: string;
-  onRepeat?: () => void;
+  /** The day the Repeat choices are worked out from, the current rule, and saving it. */
+  repeatDay?: string;
+  repeatRule?: RepeatPattern | null;
+  onRepeatDone?: (rule: RepeatPattern | null) => void;
   moveTargets?: { key: MoveTarget; label: string }[];
   onMove?: (target: MoveTarget) => void;
   onDelete?: () => void;
@@ -46,12 +51,14 @@ export function TaskSheet(props: Props) {
   const draft = useRef(name);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [shownFor, setShownFor] = useState<string | null>(null);
+  const [repeatOpen, setRepeatOpen] = useState(false);
 
   // Start fresh each time the sheet opens for a task.
   const key = visible ? name : null;
   if (key !== shownFor) {
     setShownFor(key);
     setEditing(false);
+    setRepeatOpen(false);
   }
 
   const saveRename = () => {
@@ -62,7 +69,19 @@ export function TaskSheet(props: Props) {
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} accessibilityLabel={name} style={styles.sheet}>
+    <Sheet visible={visible} onClose={onClose} accessibilityLabel={repeatOpen ? 'Repeat' : name} style={[styles.sheet, repeatOpen && styles.repeatSheet]}>
+      {repeatOpen && props.repeatDay ? (
+        <RepeatPanel
+          day={props.repeatDay}
+          rule={props.repeatRule ?? null}
+          onBack={() => setRepeatOpen(false)}
+          onDone={(r) => {
+            props.onRepeatDone?.(r);
+            setRepeatOpen(false);
+          }}
+        />
+      ) : (
+      <>
       <View style={styles.head}>
         {editing ? (
           <TextInput
@@ -135,7 +154,11 @@ export function TaskSheet(props: Props) {
               ) : null}
             </>
           ) : null}
-          <Row label="Repeat…" value={props.repeatText ?? 'Never'} onPress={props.onRepeat} />
+          <Row
+            label="Repeat…"
+            value={props.repeatText ?? 'Never'}
+            onPress={props.onRepeatDone && props.repeatDay ? () => setRepeatOpen(true) : undefined}
+          />
         </View>
       )}
 
@@ -168,6 +191,8 @@ export function TaskSheet(props: Props) {
           <Text style={[styles.label, { color: colors.delete }]}>Delete</Text>
         </Pressable>
       ) : null}
+      </>
+      )}
     </Sheet>
   );
 }
@@ -182,7 +207,11 @@ function Row({ label, value, onPress }: { label: string; value?: string; onPress
     >
       <Text style={styles.label}>{label}</Text>
       <View style={styles.value}>
-        {value ? <Text style={styles.valueText}>{value}</Text> : null}
+        {value ? (
+          <Text style={styles.valueText} numberOfLines={1}>
+            {value}
+          </Text>
+        ) : null}
         <Text style={styles.chevron}>›</Text>
       </View>
     </Pressable>
@@ -191,6 +220,7 @@ function Row({ label, value, onPress }: { label: string; value?: string; onPress
 
 const styles = StyleSheet.create({
   sheet: { paddingTop: 16, gap: 14 },
+  repeatSheet: { paddingTop: 12 },
   head: {
     minHeight: layout.touch,
     flexDirection: 'row',
@@ -219,8 +249,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   label: { fontFamily: fonts.ui600, fontSize: 16, color: colors.ink },
-  value: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  valueText: { fontFamily: fonts.ui400, fontSize: 14, color: colors.ink },
+  value: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
+  valueText: { flexShrink: 1, fontFamily: fonts.ui400, fontSize: 14, color: colors.ink },
   chevron: { fontFamily: fonts.ui400, fontSize: 18, color: colors.ink },
   error: {
     marginTop: -2,

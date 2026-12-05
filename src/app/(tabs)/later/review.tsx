@@ -4,13 +4,14 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DELETE, LATER_BORDER, TO_SOMEDAY, TO_TODAY } from '@/components/LaterParts';
 import { LaterTaskCard } from '@/components/LaterTaskCard';
 import { Screen } from '@/components/Screen';
+import { RepeatDeleteDialog, type RepeatDeleteAsk } from '@/components/RepeatDeleteDialog';
 import { TaskSheet } from '@/components/TaskSheet';
 import { TopBar } from '@/components/TopBar';
 import { UndoBar } from '@/components/UndoBar';
 import { useLaterUndo } from '@/components/useLaterUndo';
 import { useReducedMotion } from '@/components/useReducedMotion';
 import { notifyChanged, repo, useDataVersion, useTodayKey } from '@/data';
-import { laterPlaceText, waitLabel } from '@/lib/later';
+import { laterPlaceText, waitLabel, rowNote } from '@/lib/later';
 import { splitNext } from '@/lib/rules';
 import { colors, fonts, layout, type } from '@/theme';
 
@@ -28,6 +29,12 @@ export default function Review() {
 
   const [sheetFor, setSheetFor] = useState<string | null>(null);
   const sheetTask = sheetFor ? repo.getTask(sheetFor) : null;
+  const sheetRepeat = sheetTask?.repeat_rule_id ? repo.repeatInfo(sheetTask.id) : null;
+  const [askDelete, setAskDelete] = useState<RepeatDeleteAsk | null>(null);
+  const rhythms = useMemo(() => {
+    void version;
+    return repo.ruleRhythms();
+  }, [version]);
   const closeSheet = () => setSheetFor(null);
 
   return (
@@ -42,7 +49,7 @@ export default function Review() {
             rows={bundle.map((t) => ({
               id: t.id,
               text: t.text,
-              note: t.came_from_date ? waitLabel(t.came_from_date, today) : null,
+              note: rowNote(t.came_from_date ? waitLabel(t.came_from_date, today) : null, t.repeat_rule_id ? rhythms.get(t.repeat_rule_id) : null),
             }))}
             background={colors.next}
             borderColor={LATER_BORDER.next}
@@ -83,10 +90,17 @@ export default function Review() {
         }}
         onClose={closeSheet}
         onRename={(text) => {
-          if (sheetTask) repo.renameTask(sheetTask.id, text);
+          if (sheetTask) repo.renameTask(sheetTask.id, text, today);
           notifyChanged();
         }}
-        repeatText="Never"
+        repeatText={sheetRepeat?.sentence ?? 'Never'}
+        repeatDay={today}
+        repeatRule={sheetRepeat?.rule ?? null}
+        onRepeatDone={(rule) => {
+          if (!sheetTask) return;
+          repo.setTaskRepeat(sheetTask.id, rule, today);
+          notifyChanged();
+        }}
         moveTargets={[{ key: 'someday', label: 'Someday' }]}
         onMove={(target) => {
           if (!sheetTask) return;
@@ -96,9 +110,16 @@ export default function Review() {
         onDelete={() => {
           if (!sheetTask) return;
           closeSheet();
+          if (sheetRepeat) {
+            const ask = { id: sheetTask.id, name: sheetTask.text, sentence: sheetRepeat.sentence };
+            // Open the question once the sheet has gone (one modal at a time).
+            setTimeout(() => setAskDelete(ask), 320);
+            return;
+          }
           u.remove(sheetTask.id);
         }}
       />
+      <RepeatDeleteDialog ask={askDelete} today={today} onClose={() => setAskDelete(null)} />
     </Screen>
   );
 }

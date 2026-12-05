@@ -30,6 +30,10 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { BirthdayBox } from "@/components/BirthdayBox";
 import { ChooseSheet } from "@/components/ChooseSheet";
 import {
+  RepeatDeleteDialog,
+  type RepeatDeleteAsk,
+} from "@/components/RepeatDeleteDialog";
+import {
   DayList,
   type DayListLine,
   type ScrollInfo,
@@ -84,6 +88,10 @@ export default function Today() {
     void version;
     return repo.birthdaysOn(date);
   }, [date, version]);
+  const rhythms = useMemo(() => {
+    void version;
+    return repo.ruleRhythms();
+  }, [version]);
   const noResolutions = useMemo(() => {
     void version;
     return repo.countResolutions() === 0;
@@ -96,6 +104,7 @@ export default function Today() {
     highlight: l.is_highlight,
     needsChoice: l.needsChoice,
     isHabit: !!l.habit_id,
+    rhythm: l.repeat_rule_id ? rhythms.get(l.repeat_rule_id) : undefined,
   }));
 
   // ----- actions -----
@@ -126,6 +135,18 @@ export default function Today() {
   const remove = (id: string) => {
     const l = lines.find((x) => x.id === id);
     if (!l) return;
+    if (l.repeat_rule_id) {
+      // A copy of a repeating task: only this day's copy goes (the rule carries on).
+      const r = repo.deleteOnlyThisCopy(id);
+      if (!r) return;
+      notifyChanged();
+      setUndo({
+        key: nextUndoKey(),
+        message: `${displayText(l)} is off the card`,
+        restore: () => repo.undoDeleteOnlyThisCopy(r),
+      });
+      return;
+    }
     withUndo(id, `${displayText(l)} is off the card`, () => {
       if (l.habit_id) repo.skipHabitLine(id, true);
       else repo.deleteTask(id);
@@ -332,6 +353,9 @@ export default function Today() {
   const sheetLine = sheetFor ? lines.find((l) => l.id === sheetFor) : undefined;
   const [highlightError, setHighlightError] = useState<string | null>(null);
   const habit = sheetLine?.habit_id ? repo.habitInfo(sheetLine.habit_id) : null;
+  const repeat = sheetLine?.repeat_rule_id ? repo.repeatInfo(sheetLine.id) : null;
+  // "Delete" on a repeating task asks first: Only today's / Stop repeating / Cancel.
+  const [askDelete, setAskDelete] = useState<RepeatDeleteAsk | null>(null);
   const closeSheet = () => {
     setSheetFor(null);
     setHighlightError(null);
@@ -517,7 +541,7 @@ export default function Today() {
         }}
         onClose={closeSheet}
         onRename={(text) => {
-          if (sheetLine) repo.renameTask(sheetLine.id, text);
+          if (sheetLine) repo.renameTask(sheetLine.id, text, today);
           notifyChanged();
         }}
         highlight={sheetLine?.is_highlight}
@@ -528,7 +552,14 @@ export default function Today() {
           setHighlightError(r.ok ? null : r.message);
           notifyChanged();
         }}
-        repeatText="Never"
+        repeatText={repeat?.sentence ?? "Never"}
+        repeatDay={date}
+        repeatRule={repeat?.rule ?? null}
+        onRepeatDone={(rule) => {
+          if (!sheetLine) return;
+          repo.setTaskRepeat(sheetLine.id, rule, today);
+          notifyChanged();
+        }}
         moveTargets={[
           { key: "tomorrow", label: "Tomorrow" },
           { key: "next", label: "Next" },
@@ -539,6 +570,12 @@ export default function Today() {
           if (!sheetLine) return;
           const l = sheetLine;
           closeSheet();
+          if (repeat) {
+            const ask = { id: l.id, name: displayText(l), sentence: repeat.sentence };
+            // Open the question once the sheet has gone (one modal at a time).
+            setTimeout(() => setAskDelete(ask), 320);
+            return;
+          }
           withUndo(l.id, `${displayText(l)} deleted`, () => repo.deleteTask(l.id));
         }}
         onSkip={() => {
@@ -550,6 +587,11 @@ export default function Today() {
           );
         }}
         rhythmText={habit?.rhythm}
+      />
+      <RepeatDeleteDialog
+        ask={askDelete}
+        today={today}
+        onClose={() => setAskDelete(null)}
       />
     </Screen>
   );

@@ -17,6 +17,12 @@ export function fromLabel(cameFromDate: string | null): string | null {
   return cameFromDate ? `from ${formatShortDay(cameFromDate)}` : null;
 }
 
+/** Right side of a Later row: the label and, for a repeating task, its short rhythm. */
+export function rowNote(label: string | null, rhythm: string | null | undefined): string | null {
+  const parts = [label, rhythm].filter(Boolean);
+  return parts.length ? parts.join(' · ') : null;
+}
+
 /** The bundle row on top of Next: "3 tasks waiting over a week". */
 export function bundleLabel(n: number): string {
   return `${n} ${n === 1 ? 'task' : 'tasks'} waiting over a week`;

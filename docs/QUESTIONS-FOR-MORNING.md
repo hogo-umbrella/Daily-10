@@ -15,7 +15,6 @@
 - A highlight that moves to Next loses its highlight (it is a per-day thing). OK?
 - Reorder assumes 52 pt lines; with very large Dynamic Type the drop place may be off by a line.
 - Long press needs the finger to stay still for 0.3 s; moving earlier scrolls the list instead.
-- Repeat copies (Send invoice on the 1st) are not generated yet: that is Phase 5 (repeat rules).
 - Placeholder sheet text when tapping a task: "The task sheet comes in the next build."
 - Android and VoiceOver not tested yet.
 - Task sheet "Move to → Tomorrow" on a day other than today: chose the day after the day the task is on (from Next/Someday: the day after today).
@@ -33,3 +32,15 @@
 - Parked cards show "parked" on the right in the Projects list; on a parked card the link reads "Make this card active" (refused with "Three cards are already active. Park one of them first." when three are active). Not in the designs.
 - Deleting a project has no Undo (it asks first). Steps already put on a day stay on that day.
 - When a task arrives on Next it goes to the end of the list (oldest day first).
+- Repeat maths: written by hand in `src/lib/repeat.ts` with tests instead of an RRULE library (disk was low, and the 31st rule differs from RRULE anyway). OK?
+- Swipe left on a repeating copy on Today: chose "Only today's" at once with Undo (no question; the question is only behind Delete in the sheet, as the spec says).
+- Repeat sheet "Done" goes back to the task sheet (showing the new rhythm), not straight to the card.
+- Rename of a repeating task: the new rule starts on the rule's first day on or after that day, so "every 2 weeks" keeps its rhythm and "10 times" keeps the copies left.
+- A copy of a repeating task that was made by opening a later day ahead is removed when the rule changes or stops, unless it was done or made the highlight.
+- A passed day the app never opened gets copies of monthly/weekly/yearly rules (which then go to Next with their day), but not of every-day / weekday rules (they would be dropped anyway).
+- Later (Next/Someday): "Repeat…" works from today; Delete on a repeating task asks the same question, with the same "Only today's" wording (deletes just that copy).
+- Next rows of a repeating task show both labels: "from Mon 15 · every month, 1st".
+- Custom "Another date" (month) is a 1–31 day grid with one line: "A month without this date uses its last day." Year "Another date" and Ends "On a date" use a small month calendar. No date-picker package was added.
+- Ends "After a number of times" starts at 10; "On a date" starts one year after the task's day.
+- When a rule is custom, level 1 shows no radio on; Custom… is bold.
+- Choosing a weekly rule on a day it does not fall on (e.g. Mon/Thu chosen on a Tuesday): that day's task stays and is linked to the rule.

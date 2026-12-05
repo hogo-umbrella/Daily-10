@@ -3,9 +3,20 @@
 import { addDays, dayAndMonth, daysFromUntil, weekStart } from '@/lib/dates';
 import { habitRhythmText, habitsForDay } from '@/lib/habits';
 import { canActivate, canAddStep, canPlanStep, MAX_STEPS, newProjectStatus } from '@/lib/later';
+import {
+  copiesForDay,
+  describeRule,
+  newRule,
+  planRename,
+  planRuleChange,
+  shortRhythm,
+  stopRepeating,
+  type RepeatPattern,
+  type RepeatRule,
+} from '@/lib/repeat';
 import { checkHighlight, defaultDayOrder, planMidnight, type HighlightCheck } from '@/lib/rules';
 import { planMove, type MoveTarget } from '@/lib/tasks';
-import type { Habit, HabitChoice, RepeatRuleShape, Task } from '@/lib/types';
+import type { Habit, HabitChoice, Task } from '@/lib/types';
 import { getDb, newId, nowIso } from './db';
 
 // ---------- row mapping ----------
@@ -32,6 +43,172 @@ function toHabit(r: HabitRow): Habit {
     choices: JSON.parse(r.choices || '[]'),
     needs_choice: !!r.needs_choice,
   };
+}
+
+type RuleRow = Omit<RepeatRule, 'weekdays'> & { id: string; weekdays: string };
+
+function toRule(r: RuleRow): RepeatRule & { id: string } {
+  return { ...r, weekdays: JSON.parse(r.weekdays || '[]') };
+}
+
+// ---------- repeat rules ----------
+
+/** Every repeat rule (ended ones too: their old copies still show their rhythm). */
+export function allRules(): (RepeatRule & { id: string })[] {
+  return getDb().getAllSync<RuleRow>('SELECT * FROM repeat_rule ORDER BY created_at').map(toRule);
+}
+
+export function rulesById(): Map<string, RepeatRule & { id: string }> {
+  return new Map(allRules().map((r) => [r.id, r]));
+}
+
+export function getRule(id: string): (RepeatRule & { id: string }) | null {
+  const r = getDb().getFirstSync<RuleRow>('SELECT * FROM repeat_rule WHERE id = ?', id);
+  return r ? toRule(r) : null;
+}
+
+/** Short rhythm per rule id, for card lines and list rows ("every month, 1st"). */
+export function ruleRhythms(): Map<string, string> {
+  return new Map(allRules().map((r) => [r.id, shortRhythm(r)]));
+}
+
+const RULE_FIELDS = [
+  'text', 'start_date', 'interval', 'unit', 'weekdays', 'month_mode', 'day_of_month', 'nth', 'weekday',
+  'month', 'ends_type', 'end_date', 'count', 'ended_on',
+] as const;
+
+function ruleValues(r: RepeatRule) {
+  return RULE_FIELDS.map((f) => (f === 'weekdays' ? JSON.stringify(r.weekdays ?? []) : (r[f] ?? null)));
+}
+
+function insertRule(r: RepeatRule): string {
+  const id = newId();
+  const now = nowIso();
+  getDb().runSync(
+    `INSERT INTO repeat_rule (id, created_at, updated_at, ${RULE_FIELDS.join(', ')})
+     VALUES (?, ?, ?, ${RULE_FIELDS.map(() => '?').join(', ')})`,
+    id, now, now, ...ruleValues(r),
+  );
+  return id;
+}
+
+function updateRule(id: string, r: RepeatRule) {
+  getDb().runSync(
+    `UPDATE repeat_rule SET ${RULE_FIELDS.map((f) => `${f} = ?`).join(', ')}, updated_at = ? WHERE id = ?`,
+    ...ruleValues(r), nowIso(), id,
+  );
+}
+
+function endRule(id: string, endedOn: string) {
+  getDb().runSync('UPDATE repeat_rule SET ended_on = ?, updated_at = ? WHERE id = ?', endedOn, nowIso(), id);
+}
+
+/**
+ * Copies of a rule already made for days after `day` (by opening those days ahead) that were
+ * not touched: removed when the rule changes or stops, so the days get what the rule now says.
+ */
+function removeLaterCopies(ruleId: string, day: string) {
+  getDb().runSync(
+    `DELETE FROM task WHERE repeat_rule_id = ? AND list = 'day' AND date > ? AND done = 0 AND is_highlight = 0`,
+    ruleId, day,
+  );
+}
+
+/** The day a change to a repeating task counts from: the day it is on, or today for Later. */
+function changeDay(t: Task, today: string): string {
+  return t.list === 'day' && t.date ? t.date : today;
+}
+
+/** The task's rule, its sentence ("Every month on the 1st") and short rhythm, or null. */
+export function repeatInfo(taskId: string): { rule: RepeatRule; sentence: string; short: string } | null {
+  const t = getTask(taskId);
+  if (!t?.repeat_rule_id) return null;
+  const rule = getRule(t.repeat_rule_id);
+  if (!rule) return null;
+  return { rule, sentence: describeRule(rule), short: shortRhythm(rule) };
+}
+
+/**
+ * "Done" in the Repeat sheet. A new rule starts on the task's day; a changed rule applies
+ * from that day on (the old rule ends the day before); "Does not repeat" ends the rule and
+ * keeps this task as an ordinary task. Earlier days keep what they had.
+ */
+export function setTaskRepeat(taskId: string, pattern: RepeatPattern | null, today: string) {
+  const t = getTask(taskId);
+  if (!t || t.habit_id) return;
+  const d = getDb();
+  const day = changeDay(t, today);
+  const occurrence = t.list === 'day' ? day : null;
+  const old = t.repeat_rule_id ? getRule(t.repeat_rule_id) : null;
+  const link = (ruleId: string | null, occ: string | null) =>
+    d.runSync('UPDATE task SET repeat_rule_id = ?, occurrence_date = ?, updated_at = ? WHERE id = ?', ruleId, occ, nowIso(), taskId);
+
+  d.withTransactionSync(() => {
+    if (!old) {
+      if (!pattern) return;
+      link(insertRule(newRule(pattern, t.text, day)), occurrence);
+      return;
+    }
+    if (!pattern) {
+      endRule(old.id!, stopRepeating(old, day).ended_on);
+      removeLaterCopies(old.id!, day);
+      link(null, null);
+      return;
+    }
+    const plan = planRuleChange(old, day, pattern, t.text);
+    if (plan.kind === 'none') return;
+    if (plan.kind === 'update') {
+      updateRule(old.id!, plan.rule);
+      removeLaterCopies(old.id!, day);
+      link(old.id!, occurrence);
+    } else if (plan.kind === 'split') {
+      endRule(old.id!, plan.ended_on);
+      removeLaterCopies(old.id!, day);
+      link(insertRule(plan.rule), occurrence);
+    }
+  });
+}
+
+/** "Stop repeating": the rule ends the day before; this copy goes; past days stay. */
+export function stopRepeatingTask(taskId: string, today: string) {
+  const t = getTask(taskId);
+  if (!t?.repeat_rule_id) return;
+  const rule = getRule(t.repeat_rule_id);
+  const day = changeDay(t, today);
+  const d = getDb();
+  d.withTransactionSync(() => {
+    if (rule) endRule(rule.id!, stopRepeating(rule, day).ended_on);
+    removeLaterCopies(t.repeat_rule_id!, day);
+    d.runSync('UPDATE task SET deleted_at = ?, updated_at = ? WHERE id = ?', nowIso(), nowIso(), taskId);
+  });
+}
+
+function addException(ruleId: string, occurrence: string, kind: 'deleted' | 'moved'): string {
+  const id = newId();
+  const now = nowIso();
+  getDb().runSync(
+    'INSERT INTO repeat_exception (id, created_at, updated_at, repeat_rule_id, occurrence_date, kind) VALUES (?, ?, ?, ?, ?, ?)',
+    id, now, now, ruleId, occurrence, kind,
+  );
+  return id;
+}
+
+/**
+ * "Only today's": deletes this copy only (the rule carries on). An exception stops the copy
+ * from being made again. Returns what Undo needs.
+ */
+export function deleteOnlyThisCopy(taskId: string): { before: Task; exceptionId: string | null } | null {
+  const before = getTask(taskId);
+  if (!before) return null;
+  const occ = before.occurrence_date ?? before.date;
+  const exceptionId = before.repeat_rule_id && occ ? addException(before.repeat_rule_id, occ, 'deleted') : null;
+  deleteTask(taskId);
+  return { before, exceptionId };
+}
+
+export function undoDeleteOnlyThisCopy(r: { before: Task; exceptionId: string | null }) {
+  restoreTaskSnapshot(r.before);
+  if (r.exceptionId) getDb().runSync('DELETE FROM repeat_exception WHERE id = ?', r.exceptionId);
 }
 
 // ---------- app settings (app_meta) ----------
@@ -196,6 +373,24 @@ export function ensureDay(date: string, today: string) {
       added.push(insertTask({ text: h.card_text, date, habit_id: h.id, position: 10_000 + h.position }));
     }
 
+    // Repeating tasks that fall on this day get their copy (only now: never ahead).
+    const copies = copiesForDay(
+      allRules(),
+      date,
+      today,
+      d.getAllSync<{ repeat_rule_id: string; occurrence_date: string }>(
+        `SELECT repeat_rule_id, occurrence_date FROM task WHERE repeat_rule_id IS NOT NULL AND occurrence_date = ?`,
+        date,
+      ),
+      d.getAllSync<{ repeat_rule_id: string; occurrence_date: string }>(
+        'SELECT repeat_rule_id, occurrence_date FROM repeat_exception WHERE occurrence_date = ?',
+        date,
+      ),
+    );
+    for (const c of copies) {
+      added.push(insertTask({ text: c.text, date, repeat_rule_id: c.repeat_rule_id, occurrence_date: c.occurrence_date, position: 20_000 }));
+    }
+
     if (opened) {
       // Times-a-week lines that are no longer due and were never touched leave the card.
       for (const h of habits) {
@@ -205,12 +400,16 @@ export function ensureDay(date: string, today: string) {
         d.runSync('DELETE FROM task WHERE id = ?', row.id);
       }
       if (added.length) {
-        // New habits (added since the day was opened) go after the existing habit lines.
+        // New habits (added since the day was opened) go after the existing habit lines,
+        // new repeat copies after the habits and the existing copies.
         const lines = allDayTasks(date);
         const kept = lines.filter((t) => !added.includes(t.id));
-        const lastHabit = kept.reduce((acc, t, i) => (t.habit_id ? i : acc), -1);
+        const newOnes = lines.filter((t) => added.includes(t.id));
         const ordered = [...kept];
-        ordered.splice(lastHabit + 1, 0, ...lines.filter((t) => added.includes(t.id)));
+        const lastHabit = kept.reduce((acc, t, i) => (t.habit_id ? i : acc), -1);
+        ordered.splice(lastHabit + 1, 0, ...newOnes.filter((t) => t.habit_id));
+        const lastFixed = ordered.reduce((acc, t, i) => (t.habit_id || t.repeat_rule_id ? i : acc), -1);
+        ordered.splice(lastFixed + 1, 0, ...newOnes.filter((t) => !t.habit_id));
         writePositions(ordered.map((t) => t.id));
       }
     } else {
@@ -246,13 +445,7 @@ export function runMidnight(today: string) {
       today,
     )
     .map(toTask);
-  const rules = new Map(
-    d
-      .getAllSync<{ id: string; interval: number; unit: RepeatRuleShape['unit']; weekdays: string }>(
-        'SELECT id, interval, unit, weekdays FROM repeat_rule',
-      )
-      .map((r) => [r.id, { interval: r.interval, unit: r.unit, weekdays: JSON.parse(r.weekdays || '[]') }]),
-  );
+  const rules = rulesById();
   const plan = planMidnight(open, today, (id) => rules.get(id));
   const now = nowIso();
   d.withTransactionSync(() => {
@@ -380,9 +573,34 @@ export function restoreTaskSnapshot(t: Task) {
   }
 }
 
-export function renameTask(id: string, text: string) {
+export function renameTask(id: string, text: string, today?: string) {
   const v = text.trim();
   if (!v) return;
+  // A repeating task: the new name applies from this day on (earlier copies keep theirs).
+  const rt = getTask(id);
+  if (rt?.repeat_rule_id && today) {
+    const old = getRule(rt.repeat_rule_id);
+    if (old) {
+      const day = changeDay(rt, today);
+      const plan = planRename(old, day, v);
+      getDb().withTransactionSync(() => {
+        if (plan.kind === 'update') {
+          updateRule(old.id!, plan.rule);
+          getDb().runSync(
+            `UPDATE task SET text = ?, updated_at = ? WHERE repeat_rule_id = ? AND list = 'day' AND date > ? AND done = 0`,
+            v, nowIso(), old.id!, day,
+          );
+        } else if (plan.kind === 'split') {
+          endRule(old.id!, plan.ended_on);
+          removeLaterCopies(old.id!, day);
+          getDb().runSync('UPDATE task SET repeat_rule_id = ?, updated_at = ? WHERE id = ?', insertRule(plan.rule), nowIso(), id);
+        } else if (plan.kind === 'end') {
+          endRule(old.id!, plan.ended_on);
+          removeLaterCopies(old.id!, day);
+        }
+      });
+    }
+  }
   // A habit line with a choice keeps its habit; for ordinary tasks the text is the name.
   getDb().runSync('UPDATE task SET text = ?, choice_text = NULL, updated_at = ? WHERE id = ? AND habit_id IS NULL', v, nowIso(), id);
   const t = getTask(id);
@@ -411,6 +629,13 @@ export function moveTask(id: string, target: MoveTarget, today: string): { befor
   const probe = planMove(before, target, { today, endPosition: 0 });
   const patch = planMove(before, target, { today, endPosition: endPosition(probe.list ?? 'day', probe.date ?? null) });
   if (patch.list === 'day' && patch.date) ensureDay(patch.date, today);
+  // A copy of a repeating task that leaves its day: only this copy moves; the exception
+  // keeps the rule from making it again on that day.
+  const occ = before.occurrence_date;
+  if (before.repeat_rule_id && occ && before.list === 'day' && patch.date !== occ) {
+    const has = getDb().getFirstSync('SELECT id FROM repeat_exception WHERE repeat_rule_id = ? AND occurrence_date = ?', before.repeat_rule_id, occ);
+    if (!has) addException(before.repeat_rule_id, occ, 'moved');
+  }
   getDb().runSync(
     'UPDATE task SET list = ?, date = ?, position = ?, is_highlight = 0, came_from_date = ?, updated_at = ? WHERE id = ?',
     patch.list ?? before.list,

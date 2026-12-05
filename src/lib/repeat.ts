@@ -1,0 +1,504 @@
+// Repeating tasks: the rule maths, the ready choices, the words, and the plans for
+// changing or stopping a rule. Pure TypeScript (no package), tested in __tests__/repeat.test.ts.
+//
+// The fields follow docs/03-data-model.md (repeat_rule) and map one-to-one to iCalendar RRULE
+// (FREQ, INTERVAL, BYDAY, BYMONTHDAY, BYSETPOS, UNTIL, COUNT), with one exception on purpose:
+// a date a month does not have (the 29th to 31st) falls on that month's last day instead of
+// being skipped, and 29 February falls on 28 February in a non-leap year.
+import { isDroppedWhenMissed } from './rules';
+import type { RepeatUnit } from './types';
+
+export type MonthMode = 'day_of_month' | 'nth_weekday' | 'last_day';
+export type EndsType = 'never' | 'on_date' | 'after_count';
+
+/** What a rule says, without its name. */
+export type RepeatPattern = {
+  /** First possible day (the day the rule was made on). Also the anchor for "every n …". */
+  start_date: string;
+  interval: number;
+  unit: RepeatUnit;
+  /** For unit week: ISO weekdays, 1 = Monday … 7 = Sunday. */
+  weekdays: number[];
+  /** For unit month. */
+  month_mode: MonthMode | null;
+  /** Month (day_of_month) and year: 1 to 31. */
+  day_of_month: number | null;
+  /** Month (nth_weekday): 1 to 4, or -1 for the last one. */
+  nth: number | null;
+  /** Month (nth_weekday): ISO weekday. */
+  weekday: number | null;
+  /** Year: 1 to 12. */
+  month: number | null;
+  ends_type: EndsType;
+  end_date: string | null;
+  count: number | null;
+};
+
+export type RepeatRule = RepeatPattern & {
+  id?: string;
+  text: string;
+  /** Set by "Stop repeating" or a change from a day on: the last day the rule still counts. */
+  ended_on: string | null;
+};
+
+// ---------- calendar helpers (whole days, no time zones) ----------
+
+const DAY_MS = 86_400_000;
+const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+const NTH_WORDS: Record<number, string> = { 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', [-1]: 'last' };
+
+function parts(key: string): [number, number, number] {
+  const [y, m, d] = key.split('-').map(Number);
+  return [y, m, d];
+}
+function keyOf(y: number, m: number, d: number): string {
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+function dayNum(key: string): number {
+  const [y, m, d] = parts(key);
+  return Math.round(Date.UTC(y, m - 1, d) / DAY_MS);
+}
+function fromDayNum(n: number): string {
+  const dt = new Date(n * DAY_MS);
+  return keyOf(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+}
+/** ISO weekday (1 = Monday) of a day number; day 0 (1 Jan 1970) was a Thursday. */
+function isoOfDayNum(n: number): number {
+  return ((((n + 3) % 7) + 7) % 7) + 1;
+}
+function isoWeekdayOf(key: string): number {
+  return isoOfDayNum(dayNum(key));
+}
+
+export function isLeapYear(y: number): boolean {
+  return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+}
+
+export function daysInMonth(y: number, m: number): number {
+  return [31, isLeapYear(y) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+}
+
+/** 1 → "1st", 22 → "22nd", 13 → "13th". */
+export function ordinal(n: number): string {
+  const t = n % 100;
+  if (t >= 11 && t <= 13) return `${n}th`;
+  return `${n}${({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'}`;
+}
+
+/** Which occurrence of its weekday a day is in its month: 1 to 5. */
+function nthOfMonth(key: string): number {
+  return Math.ceil(parts(key)[2] / 7);
+}
+/** Is this the last such weekday of its month? */
+function isLastOfMonth(key: string): boolean {
+  const [y, m, d] = parts(key);
+  return d + 7 > daysInMonth(y, m);
+}
+
+/** The day a monthly rule gives in month m of year y (null when there is none). */
+function monthDay(p: RepeatPattern, y: number, m: number): number | null {
+  const len = daysInMonth(y, m);
+  const mode = p.month_mode ?? 'day_of_month';
+  if (mode === 'last_day') return len;
+  if (mode === 'day_of_month') return Math.min(p.day_of_month ?? 1, len);
+  const wd = p.weekday ?? 1;
+  const nth = p.nth ?? 1;
+  if (nth === -1) {
+    const lastWd = isoOfDayNum(dayNum(keyOf(y, m, len)));
+    return len - ((lastWd - wd + 7) % 7);
+  }
+  const firstWd = isoOfDayNum(dayNum(keyOf(y, m, 1)));
+  const d = 1 + ((wd - firstWd + 7) % 7) + (nth - 1) * 7;
+  return d <= len ? d : null;
+}
+
+/** The last day the rule can give anything (end date, Stop repeating), or null. */
+function lastPossibleDay(r: RepeatPattern & { ended_on?: string | null }): string | null {
+  let last: string | null = null;
+  if (r.ends_type === 'on_date' && r.end_date) last = r.end_date;
+  if (r.ended_on && (!last || r.ended_on < last)) last = r.ended_on;
+  return last;
+}
+
+/**
+ * Walk the rule's days in order from its start up to `until` (inclusive), honouring every
+ * way of ending. `visit` returns true to stop early.
+ */
+function walk(r: RepeatPattern & { ended_on?: string | null }, until: string, visit: (day: string) => boolean | void) {
+  const lastEnd = lastPossibleDay(r);
+  const last = lastEnd && lastEnd < until ? lastEnd : until;
+  const start = r.start_date;
+  if (last < start) return;
+  const interval = Math.max(1, Math.floor(r.interval || 1));
+  const maxCount = r.ends_type === 'after_count' ? Math.max(0, r.count ?? 0) : Infinity;
+  let seen = 0;
+  const emit = (day: string): boolean => {
+    if (seen >= maxCount) return true;
+    seen += 1;
+    return visit(day) === true || seen >= maxCount;
+  };
+  const startN = dayNum(start);
+  const lastN = dayNum(last);
+  const [sy, sm] = parts(start);
+
+  switch (r.unit) {
+    case 'day': {
+      for (let n = startN; n <= lastN; n += interval) if (emit(fromDayNum(n))) return;
+      return;
+    }
+    case 'week': {
+      const days = (r.weekdays.length ? [...new Set(r.weekdays)] : [isoWeekdayOf(start)]).sort((a, b) => a - b);
+      const monday = startN - (isoOfDayNum(startN) - 1);
+      for (let w = monday; w <= lastN; w += 7 * interval) {
+        for (const wd of days) {
+          const n = w + wd - 1;
+          if (n < startN) continue;
+          if (n > lastN) return;
+          if (emit(fromDayNum(n))) return;
+        }
+      }
+      return;
+    }
+    case 'month': {
+      for (let i = 0; ; i += interval) {
+        const y = sy + Math.floor((sm - 1 + i) / 12);
+        const m = ((sm - 1 + i) % 12) + 1;
+        if (keyOf(y, m, 1) > last) return;
+        const d = monthDay(r, y, m);
+        if (d == null) continue;
+        const k = keyOf(y, m, d);
+        if (k < start) continue;
+        if (k > last) return;
+        if (emit(k)) return;
+      }
+    }
+    case 'year': {
+      const m = r.month ?? sm;
+      const dom = r.day_of_month ?? parts(start)[2];
+      for (let y = sy; ; y += interval) {
+        if (keyOf(y, 1, 1) > last) return;
+        const k = keyOf(y, m, Math.min(dom, daysInMonth(y, m)));
+        if (k < start) continue;
+        if (k > last) return;
+        if (emit(k)) return;
+      }
+    }
+  }
+}
+
+/** Every day the rule gives from `from` to `to`, both inclusive. */
+export function occurrencesBetween(r: RepeatPattern & { ended_on?: string | null }, from: string, to: string): string[] {
+  const out: string[] = [];
+  if (to < from) return out;
+  walk(r, to, (d) => {
+    if (d >= from) out.push(d);
+  });
+  return out;
+}
+
+/** Does the rule give this day? */
+export function occursOn(r: RepeatPattern & { ended_on?: string | null }, day: string): boolean {
+  let hit = false;
+  walk(r, day, (d) => {
+    if (d === day) hit = true;
+  });
+  return hit;
+}
+
+/** The first day the rule gives on or after `from` (searching up to 20 periods ahead), or null. */
+export function firstOccurrenceOnOrAfter(r: RepeatPattern & { ended_on?: string | null }, from: string): string | null {
+  const [y, m, d] = parts(from);
+  const years = r.unit === 'year' ? 20 * Math.max(1, r.interval) : Math.ceil((20 * Math.max(1, r.interval)) / 12) + 1;
+  const until = keyOf(y + years, m, Math.min(d, 28));
+  let found: string | null = null;
+  walk(r, until, (day) => {
+    if (day >= from) {
+      found = day;
+      return true;
+    }
+  });
+  return found;
+}
+
+/** How many days the rule gave before `day`. */
+function countBefore(r: RepeatPattern, day: string): number {
+  let n = 0;
+  walk(r, day, (d) => {
+    if (d < day) n += 1;
+  });
+  return n;
+}
+
+// ---------- building rules ----------
+
+const BLANK = {
+  weekdays: [] as number[],
+  month_mode: null,
+  day_of_month: null,
+  nth: null,
+  weekday: null,
+  month: null,
+  ends_type: 'never' as EndsType,
+  end_date: null,
+  count: null,
+};
+
+/** Custom: the rule for a unit, worked out from the day (used when the unit changes). */
+export function ruleForUnit(unit: RepeatUnit, day: string): RepeatPattern {
+  const [, m, d] = parts(day);
+  switch (unit) {
+    case 'day':
+      return { ...BLANK, start_date: day, interval: 1, unit };
+    case 'week':
+      return { ...BLANK, start_date: day, interval: 1, unit, weekdays: [isoWeekdayOf(day)] };
+    case 'month':
+      return { ...BLANK, start_date: day, interval: 1, unit, month_mode: 'day_of_month', day_of_month: d };
+    case 'year':
+      return { ...BLANK, start_date: day, interval: 1, unit, month: m, day_of_month: d };
+  }
+}
+
+/** A stored rule from a pattern: named, starting on `startDate`, not ended. */
+export function newRule(p: RepeatPattern, text: string, startDate: string): RepeatRule {
+  return { ...p, start_date: startDate, text, ended_on: null };
+}
+
+export type ReadyKey = 'none' | 'day' | 'weekday' | 'week' | 'month_day' | 'month_nth' | 'year';
+export type ReadyChoice = { key: ReadyKey; label: string; rule: RepeatPattern | null };
+
+/** The nth weekday of a day as used by the ready choice: "last" when it is the last one. */
+function nthFor(day: string): number {
+  return isLastOfMonth(day) ? -1 : nthOfMonth(day);
+}
+
+/** Level 1 of the Repeat sheet: seven ready choices worked out from the day the task is on. */
+export function readyChoices(day: string): ReadyChoice[] {
+  const [, m, d] = parts(day);
+  const wd = isoWeekdayOf(day);
+  const nth = nthFor(day);
+  return [
+    { key: 'none', label: 'Does not repeat', rule: null },
+    { key: 'day', label: 'Every day', rule: ruleForUnit('day', day) },
+    {
+      key: 'weekday',
+      label: 'Every weekday (Monday to Friday)',
+      rule: { ...ruleForUnit('week', day), weekdays: [1, 2, 3, 4, 5] },
+    },
+    { key: 'week', label: `Every week on ${WEEKDAY_NAMES[wd - 1]}`, rule: ruleForUnit('week', day) },
+    { key: 'month_day', label: `Every month on the ${ordinal(d)}`, rule: ruleForUnit('month', day) },
+    {
+      key: 'month_nth',
+      label: `Every month on the ${NTH_WORDS[nth]} ${WEEKDAY_NAMES[wd - 1]}`,
+      rule: { ...ruleForUnit('month', day), month_mode: 'nth_weekday', day_of_month: null, nth, weekday: wd },
+    },
+    { key: 'year', label: `Every year on ${d} ${MONTH_NAMES[m - 1]}`, rule: ruleForUnit('year', day) },
+  ];
+}
+
+/** What a rule means, ignoring its name and start (two rules with the same key give the same days). */
+function patternKey(p: RepeatPattern): string {
+  const iv = Math.max(1, p.interval);
+  let what = '';
+  switch (p.unit) {
+    case 'day':
+      break;
+    case 'week':
+      what = [...new Set(p.weekdays)].sort().join(',');
+      break;
+    case 'month': {
+      const mode = p.month_mode ?? 'day_of_month';
+      what = mode === 'day_of_month' ? `d${p.day_of_month}` : mode === 'nth_weekday' ? `n${p.nth}w${p.weekday}` : 'last';
+      break;
+    }
+    case 'year':
+      what = `${p.month}-${p.day_of_month}`;
+      break;
+  }
+  const ends = p.ends_type === 'on_date' ? `until ${p.end_date}` : p.ends_type === 'after_count' ? `x${p.count}` : 'never';
+  return `${p.unit}/${iv}/${what}/${ends}`;
+}
+
+export function samePattern(a: RepeatPattern, b: RepeatPattern): boolean {
+  return patternKey(a) === patternKey(b);
+}
+
+/** Which radio row is on when the sheet opens: a ready choice, "none", or "custom". */
+export function matchReadyChoice(r: RepeatPattern | null, day: string): ReadyKey | 'custom' {
+  if (!r) return 'none';
+  const hit = readyChoices(day).find((c) => c.rule && samePattern(c.rule, r));
+  return hit ? hit.key : 'custom';
+}
+
+// ---------- words ----------
+
+function joinAnd(items: string[]): string {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+function isWorkweek(p: RepeatPattern): boolean {
+  return [...new Set(p.weekdays)].sort().join(',') === '1,2,3,4,5';
+}
+
+/** "1 April 2030". */
+export function formatLongDate(key: string): string {
+  const [y, m, d] = parts(key);
+  return `${d} ${MONTH_NAMES[m - 1]} ${y}`;
+}
+
+/** The sentence: "Every 2 weeks on Monday and Thursday, 10 times". Also the value of "Repeat…". */
+export function describeRule(p: RepeatPattern): string {
+  const iv = Math.max(1, p.interval);
+  const every = (unit: string) => (iv === 1 ? `Every ${unit}` : `Every ${iv} ${unit}s`);
+  let s: string;
+  switch (p.unit) {
+    case 'day':
+      s = every('day');
+      break;
+    case 'week': {
+      if (iv === 1 && isWorkweek(p)) {
+        s = 'Every weekday';
+        break;
+      }
+      const days = (p.weekdays.length ? [...new Set(p.weekdays)].sort() : [isoWeekdayOf(p.start_date)]).map(
+        (w) => WEEKDAY_NAMES[w - 1],
+      );
+      s = `${every('week')} on ${joinAnd(days)}`;
+      break;
+    }
+    case 'month':
+      s = `${every('month')} on the ${monthWhat(p)}`;
+      break;
+    case 'year': {
+      const [, sm, sd] = parts(p.start_date);
+      s = `${every('year')} on ${p.day_of_month ?? sd} ${MONTH_NAMES[(p.month ?? sm) - 1]}`;
+      break;
+    }
+  }
+  if (p.ends_type === 'after_count' && p.count) s += p.count === 1 ? ', once' : `, ${p.count} times`;
+  if (p.ends_type === 'on_date' && p.end_date) s += `, until ${formatLongDate(p.end_date)}`;
+  return s;
+}
+
+/** "1st", "first Thursday", "last day". */
+function monthWhat(p: RepeatPattern): string {
+  const mode = p.month_mode ?? 'day_of_month';
+  if (mode === 'last_day') return 'last day';
+  if (mode === 'nth_weekday') return `${NTH_WORDS[p.nth ?? 1]} ${WEEKDAY_NAMES[(p.weekday ?? 1) - 1]}`;
+  return ordinal(p.day_of_month ?? 1);
+}
+
+/** The short rhythm in small grey text on a card line or list row: "every month, 1st". */
+export function shortRhythm(p: RepeatPattern): string {
+  const iv = Math.max(1, p.interval);
+  switch (p.unit) {
+    case 'day':
+      return iv === 1 ? 'every day' : `every ${iv} days`;
+    case 'week': {
+      if (iv > 1) return `every ${iv} weeks`;
+      if (isWorkweek(p)) return 'weekdays';
+      const days = p.weekdays.length ? [...new Set(p.weekdays)].sort() : [isoWeekdayOf(p.start_date)];
+      if (days.length === 7) return 'every day';
+      if (days.length === 1) return `every ${WEEKDAY_NAMES[days[0] - 1]}`;
+      return `every ${days.map((w) => WEEKDAY_SHORT[w - 1]).join(', ')}`;
+    }
+    case 'month': {
+      if (iv > 1) return `every ${iv} months`;
+      const mode = p.month_mode ?? 'day_of_month';
+      if (mode === 'last_day') return 'every month, last day';
+      if (mode === 'nth_weekday') {
+        const n = p.nth ?? 1;
+        return `every month, ${n === -1 ? 'last' : ordinal(n)} ${WEEKDAY_SHORT[(p.weekday ?? 1) - 1]}`;
+      }
+      return `every month, ${ordinal(p.day_of_month ?? 1)}`;
+    }
+    case 'year': {
+      if (iv > 1) return `every ${iv} years`;
+      const [, sm, sd] = parts(p.start_date);
+      return `every year, ${p.day_of_month ?? sd} ${MONTH_NAMES[(p.month ?? sm) - 1].slice(0, 3)}`;
+    }
+  }
+}
+
+/** Month "On" rows in Custom: "The 1st", "The first Thursday" (worked out from the day). */
+export function monthOptions(day: string): { dayOfMonth: number; nth: number; weekday: number; nthLabel: string } {
+  const [, , d] = parts(day);
+  const wd = isoWeekdayOf(day);
+  const nth = nthFor(day);
+  return { dayOfMonth: d, nth, weekday: wd, nthLabel: `The ${NTH_WORDS[nth]} ${WEEKDAY_NAMES[wd - 1]}` };
+}
+
+export const WEEKDAY_TOGGLES = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+export { MONTH_NAMES, WEEKDAY_NAMES };
+
+// ---------- copies, changes, stopping ----------
+
+type CopyKey = { repeat_rule_id: string | null; occurrence_date: string | null };
+export type NewCopy = { repeat_rule_id: string; text: string; occurrence_date: string };
+
+/**
+ * The copies to create when a day is opened or reached (never ahead of that). A copy is made
+ * when the rule gives that day and there is no copy (done, moved, deleted or not) and no
+ * exception for it yet. A passed day gets no copy of an every-day / every-weekday rule:
+ * it would be dropped at midnight anyway. New copies are never the highlight.
+ */
+export function copiesForDay(
+  rules: RepeatRule[],
+  day: string,
+  today: string,
+  existing: CopyKey[],
+  exceptions: CopyKey[],
+): NewCopy[] {
+  const taken = new Set([...existing, ...exceptions].map((e) => `${e.repeat_rule_id}|${e.occurrence_date}`));
+  const out: NewCopy[] = [];
+  for (const r of rules) {
+    if (!r.id) continue;
+    if (day < today && isDroppedWhenMissed(r)) continue;
+    if (taken.has(`${r.id}|${day}`)) continue;
+    if (!occursOn(r, day)) continue;
+    out.push({ repeat_rule_id: r.id, text: r.text, occurrence_date: day });
+  }
+  return out;
+}
+
+/** "Stop repeating" on a day: the rule ends the day before (past days keep their copies). */
+export function stopRepeating(_r: RepeatRule, day: string): { ended_on: string } {
+  return { ended_on: fromDayNum(dayNum(day) - 1) };
+}
+
+export type RuleChangePlan =
+  | { kind: 'none' }
+  /** The rule started on this day (or later): change it in place. */
+  | { kind: 'update'; rule: RepeatRule }
+  /** End the old rule the day before and start a new one; link the day's copy to it. */
+  | { kind: 'split'; ended_on: string; rule: RepeatRule }
+  /** Nothing left to repeat from this day on: only end the old rule. */
+  | { kind: 'end'; ended_on: string };
+
+/** A changed Repeat from a day on (earlier days keep what they had). */
+export function planRuleChange(old: RepeatRule, day: string, next: RepeatPattern, text: string): RuleChangePlan {
+  if (samePattern(old, next) && text === old.text) return { kind: 'none' };
+  const rule = newRule(next, text, day);
+  if (old.start_date >= day) return { kind: 'update', rule };
+  return { kind: 'split', ended_on: stopRepeating(old, day).ended_on, rule };
+}
+
+/**
+ * Rename from a day on: same days, new name. The new rule starts on the rule's first day on
+ * or after `day` (so "every 2 weeks" keeps its rhythm) and keeps only the copies left of "n times".
+ */
+export function planRename(old: RepeatRule, day: string, text: string): RuleChangePlan {
+  if (text === old.text) return { kind: 'none' };
+  if (old.start_date >= day) return { kind: 'update', rule: { ...old, text } };
+  const ended_on = stopRepeating(old, day).ended_on;
+  const first = firstOccurrenceOnOrAfter(old, day);
+  if (!first) return { kind: 'end', ended_on };
+  const rule: RepeatRule = { ...old, id: undefined, text, start_date: first, ended_on: old.ended_on };
+  if (old.ends_type === 'after_count') rule.count = Math.max(0, (old.count ?? 0) - countBefore(old, first));
+  return { kind: 'split', ended_on, rule };
+}

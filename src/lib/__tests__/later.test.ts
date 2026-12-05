@@ -1,5 +1,6 @@
 import {
   bundleLabel,
+  rowNote,
   canActivate,
   canAddStep,
   canPlanStep,
@@ -120,5 +121,14 @@ describe('Next: labels and the one-week bundle', () => {
     expect(opts[0]).toEqual({ key: today, label: 'Today' });
     expect(opts[1].label).toBe('Tomorrow');
     expect(opts[2]).toEqual({ key: '2027-03-19', label: 'Fri 19' });
+  });
+});
+
+describe('row note with a repeating task', () => {
+  it('joins the label and the rhythm', () => {
+    expect(rowNote('from Mon 15', 'every month, 1st')).toBe('from Mon 15 · every month, 1st');
+    expect(rowNote(null, 'every Thursday')).toBe('every Thursday');
+    expect(rowNote('from Mon 15', null)).toBe('from Mon 15');
+    expect(rowNote(null, undefined)).toBeNull();
   });
 });

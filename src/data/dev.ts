@@ -58,6 +58,10 @@ export function passDays(days: number, today: string) {
     d.runSync(`UPDATE task SET came_from_date = date(came_from_date, ?) WHERE came_from_date IS NOT NULL`, n);
     d.runSync(`UPDATE task SET occurrence_date = date(occurrence_date, ?) WHERE occurrence_date IS NOT NULL`, n);
     d.runSync(`UPDATE project_step SET planned_date = date(planned_date, ?) WHERE planned_date IS NOT NULL`, n);
+    for (const col of ['start_date', 'end_date', 'ended_on']) {
+      d.runSync(`UPDATE repeat_rule SET ${col} = date(${col}, ?) WHERE ${col} IS NOT NULL`, n);
+    }
+    d.runSync(`UPDATE repeat_exception SET occurrence_date = date(occurrence_date, ?)`, n);
     // opened_day.date is a key: rewrite the rows rather than update them in place.
     const opened = d.getAllSync<{ date: string; opened_at: string }>('SELECT date, opened_at FROM opened_day');
     d.runSync('DELETE FROM opened_day');

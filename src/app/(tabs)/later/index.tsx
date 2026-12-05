@@ -8,13 +8,14 @@ import { DELETE, DELETE_WIDE, Empty, LATER_BORDER, TO_NEXT, TO_PROJECT, TO_SOMED
 import { Screen } from '@/components/Screen';
 import { Segments } from '@/components/Segments';
 import { Sheet } from '@/components/Sheet';
+import { RepeatDeleteDialog, type RepeatDeleteAsk } from '@/components/RepeatDeleteDialog';
 import { TaskSheet } from '@/components/TaskSheet';
 import { TopBar } from '@/components/TopBar';
 import { UndoBar } from '@/components/UndoBar';
 import { useLaterUndo } from '@/components/useLaterUndo';
 import { useReducedMotion } from '@/components/useReducedMotion';
 import { notifyChanged, repo, useDataVersion, useTodayKey } from '@/data';
-import { bundleLabel, deleteProjectText, fromLabel, laterPlaceText } from '@/lib/later';
+import { bundleLabel, deleteProjectText, fromLabel, laterPlaceText, rowNote } from '@/lib/later';
 import { splitNext } from '@/lib/rules';
 import { colors, fonts, layout } from '@/theme';
 
@@ -44,6 +45,12 @@ export default function Later() {
   // ----- task sheet (Later version) -----
   const [sheetFor, setSheetFor] = useState<string | null>(null);
   const sheetTask = sheetFor ? repo.getTask(sheetFor) : null;
+  const sheetRepeat = sheetTask?.repeat_rule_id ? repo.repeatInfo(sheetTask.id) : null;
+  const [askDelete, setAskDelete] = useState<RepeatDeleteAsk | null>(null);
+  const rhythms = useMemo(() => {
+    void version;
+    return repo.ruleRhythms();
+  }, [version]);
   const sheetList = sheetTask?.list === 'someday' ? 'someday' : 'next';
   const closeSheet = () => setSheetFor(null);
 
@@ -98,7 +105,7 @@ export default function Later() {
               </Pressable>
             ) : null}
             <LaterTaskCard
-              rows={data.next.main.map((t) => ({ id: t.id, text: t.text, note: fromLabel(t.came_from_date) }))}
+              rows={data.next.main.map((t) => ({ id: t.id, text: t.text, note: rowNote(fromLabel(t.came_from_date), t.repeat_rule_id ? rhythms.get(t.repeat_rule_id) : null) }))}
               background={colors.next}
               borderColor={LATER_BORDER.next}
               rightActions={[TO_TODAY]}
@@ -124,7 +131,7 @@ export default function Later() {
         ) : list === 'Someday' ? (
           <>
             <LaterTaskCard
-              rows={data.someday.map((t) => ({ id: t.id, text: t.text }))}
+              rows={data.someday.map((t) => ({ id: t.id, text: t.text, note: rowNote(null, t.repeat_rule_id ? rhythms.get(t.repeat_rule_id) : null) }))}
               background={colors.someday}
               borderColor={LATER_BORDER.someday}
               rightActions={data.projects.length ? [TO_NEXT, TO_PROJECT] : [TO_NEXT]}
@@ -175,10 +182,17 @@ export default function Later() {
         }}
         onClose={closeSheet}
         onRename={(text) => {
-          if (sheetTask) repo.renameTask(sheetTask.id, text);
+          if (sheetTask) repo.renameTask(sheetTask.id, text, today);
           notifyChanged();
         }}
-        repeatText="Never"
+        repeatText={sheetRepeat?.sentence ?? 'Never'}
+        repeatDay={today}
+        repeatRule={sheetRepeat?.rule ?? null}
+        onRepeatDone={(rule) => {
+          if (!sheetTask) return;
+          repo.setTaskRepeat(sheetTask.id, rule, today);
+          notifyChanged();
+        }}
         moveTargets={sheetList === 'next' ? [{ key: 'someday', label: 'Someday' }] : [{ key: 'next', label: 'Next' }]}
         onMove={(target) => {
           if (!sheetTask) return;
@@ -188,9 +202,16 @@ export default function Later() {
         onDelete={() => {
           if (!sheetTask) return;
           closeSheet();
+          if (sheetRepeat) {
+            const ask = { id: sheetTask.id, name: sheetTask.text, sentence: sheetRepeat.sentence };
+            // Open the question once the sheet has gone (one modal at a time).
+            setTimeout(() => setAskDelete(ask), 320);
+            return;
+          }
           u.remove(sheetTask.id);
         }}
       />
+      <RepeatDeleteDialog ask={askDelete} today={today} onClose={() => setAskDelete(null)} />
 
       <Sheet
         visible={!!pickProjectFor}

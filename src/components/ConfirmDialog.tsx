@@ -1,6 +1,6 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, layout } from '@/theme';
-import { SecondaryButton } from './Buttons';
+import { SecondaryButton, TextButton } from './Buttons';
 
 type Props = {
   visible: boolean;
@@ -9,10 +9,15 @@ type Props = {
   confirmLabel: string;
   onConfirm: () => void;
   onCancel: () => void;
+  /**
+   * An extra, milder choice above the red one (repeating task: "Only today's").
+   * With it, Cancel becomes plain text (App-Task-Sheet, third phone).
+   */
+  extra?: { label: string; onPress: () => void };
 };
 
 /** Centred question that asks first (App-Later-Someday: "Delete this project?"). */
-export function ConfirmDialog({ visible, title, text, confirmLabel, onConfirm, onCancel }: Props) {
+export function ConfirmDialog({ visible, title, text, confirmLabel, onConfirm, onCancel, extra }: Props) {
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onCancel} statusBarTranslucent>
       <View style={styles.dim}>
@@ -23,6 +28,7 @@ export function ConfirmDialog({ visible, title, text, confirmLabel, onConfirm, o
           </Text>
           <Text style={styles.text}>{text}</Text>
           <View style={styles.buttons}>
+            {extra ? <SecondaryButton label={extra.label} onPress={extra.onPress} /> : null}
             <Pressable
               onPress={onConfirm}
               accessibilityRole="button"
@@ -30,7 +36,11 @@ export function ConfirmDialog({ visible, title, text, confirmLabel, onConfirm, o
             >
               <Text style={styles.dangerText}>{confirmLabel}</Text>
             </Pressable>
-            <SecondaryButton label="Cancel" onPress={onCancel} />
+            {extra ? (
+              <TextButton label="Cancel" onPress={onCancel} />
+            ) : (
+              <SecondaryButton label="Cancel" onPress={onCancel} />
+            )}
           </View>
         </View>
       </View>

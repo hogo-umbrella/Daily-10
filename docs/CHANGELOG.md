@@ -1,5 +1,13 @@
 # Changelog
 
+## Phase 5 — 5 Dec 2026 (overnight)
+- Repeating tasks. The rule maths is written in plain TypeScript in `src/lib/repeat.ts` (no new package), with 47 tests written first: every ready choice for two years, the 29th–31st on the month's last day, 29 February → 28 February, "last Friday", nth weekday, never / on a date / after n times, every 2 weeks / 3 days / 3 months / 2 years, Stop repeating, Only today's (exception), rename and changed rule from a day on (old rule ended, new rule), copies made only for the day that is opened or reached, and the midnight rule (every-day / weekday copies dropped, other rhythms to Next with their day).
+- Copies of a repeating task appear by themselves when a day is opened or reached (never ahead); they are never the highlight, so a highlight does not carry to the next copy.
+- The Repeat sheet inside the task sheet (App-Repeat): level 1 with the seven ready choices worked out from the day (+ Custom…), Done / ‹ Back; level 2 Custom with the summary sentence, the Every stepper and unit (days / weeks / months / years), On (weekday toggles, at least one on; the 1st / the first Thursday / the last day of the month / another date; for a year the date or another date) and Ends (Never / On a date / After n times). Small pickers for "Another date" and the end date (day grid and month calendar, no new package).
+- "Repeat…" shows the rule ("Every month on the 1st"); the card line and Later rows show the short rhythm ("every month, 1st").
+- Delete on a repeating task asks "Delete "Send invoice"? It repeats every month on the 1st." with Only today's / Stop repeating / Cancel. Rename and a changed Repeat apply from that day on; earlier days keep what they had. Moving a copy moves only that copy.
+- The development "a day passes" link also moves repeat rule dates.
+
 ## Phase 4 — 5 Dec 2026 (overnight)
 - The Later tab with real data, as a small stack inside the tab (the tab bar stays): Next, Someday and Projects under the title.
 - Next: tasks that were not finished arrive at midnight labelled "from Mon 15" (oldest first, at the end of the list); tasks added by hand have no label. Tasks waiting over a week leave the list for one row on top, "3 tasks waiting over a week · Review"; Review shows them with how long each has waited ("2 weeks"), same swipes. Empty: "Nothing is waiting." with its line.
