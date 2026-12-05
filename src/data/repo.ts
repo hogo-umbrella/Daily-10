@@ -434,7 +434,6 @@ export function ensureDay(date: string, today: string) {
  * unfinished ordinary tasks move to Next with the day they came from.
  */
 export function runMidnight(today: string) {
-  const d = getDb();
   const start = firstDay(today);
   const last = getMeta('last_midnight_day');
   if (last === today) return;
@@ -443,12 +442,23 @@ export function runMidnight(today: string) {
   if (from < addDays(today, -400)) from = addDays(today, -400);
   for (const day of daysFromUntil(from, today)) ensureDay(day, today);
 
+  carryOver(today);
+  setMeta('last_midnight_day', today);
+}
+
+/**
+ * Second half of the midnight rule: unfinished ordinary tasks on passed days go to Next
+ * (copies of daily repeats are dropped). Also run after a sync brings in a task for a passed day.
+ */
+export function carryOver(today: string) {
+  const d = getDb();
   const open = d
     .getAllSync<TaskRow>(
       `SELECT * FROM task WHERE list = 'day' AND date < ? AND done = 0 AND deleted_at IS NULL`,
       today,
     )
     .map(toTask);
+  if (!open.length) return;
   const rules = rulesById();
   const plan = planMidnight(open, today, (id) => rules.get(id));
   const now = nowIso();
@@ -467,7 +477,6 @@ export function runMidnight(today: string) {
     }
     for (const id of plan.drop) d.runSync('UPDATE task SET deleted_at = ?, updated_at = ? WHERE id = ?', now, now, id);
   });
-  setMeta('last_midnight_day', today);
 }
 
 // ---------- task actions ----------

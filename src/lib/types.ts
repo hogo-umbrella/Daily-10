@@ -40,6 +40,8 @@ export type Task = {
   occurrence_date: string | null;
   project_step_id: string | null;
   deleted_at: string | null;
+  /** Who added the task: the owner (default) or Claude (shows a small "from Claude"). */
+  source?: 'owner' | 'claude';
 };
 
 export type RepeatUnit = 'day' | 'week' | 'month' | 'year';

@@ -5,17 +5,35 @@ import { ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { DeleteSheet, EndLine, MenuHeader, MenuRow, menuStyles } from '@/components/MenuParts';
 import { Screen } from '@/components/Screen';
 import { menu, notifyChanged, useTodayKey } from '@/data';
+import { signIn, signOut, syncNow, useSyncStatus } from '@/data/sync';
+import { syncNote } from '@/lib/sync';
 import { cancelReminders } from '@/notifications';
 import { colors, fonts } from '@/theme';
 
 /**
- * Menu → Account and data (App-Menu last phone). There are no accounts until the last phase,
- * so "Signed in as" says the data is on this phone only and Sign out is not shown.
+ * Menu → Account and data (App-Menu last phone). Signed out: "Sign in with Google…" (the
+ * tasks are then also kept online, and tasks from Claude arrive). Signed in: the address,
+ * when it last synced, and Sign out (the tasks stay on this phone).
  */
 export default function Account() {
   const today = useTodayKey();
   const [askDelete, setAskDelete] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
+  const sync = useSyncStatus();
+
+  const startSignIn = async () => {
+    setNote(null);
+    setSigningIn(true);
+    try {
+      const msg = await signIn();
+      if (msg) setNote(msg);
+    } catch {
+      setNote('Sign-in did not work. Try again.');
+    } finally {
+      setSigningIn(false);
+    }
+  };
 
   const exportData = async () => {
     setNote(null);
@@ -33,9 +51,30 @@ export default function Account() {
       <ScrollView contentContainerStyle={menuStyles.scroll}>
         <MenuHeader title="Account and data" />
         <View style={{ height: 4 }} />
-        <MenuRow title="Signed in as" value="Not signed in · this phone only" chevron={false} />
-        <MenuRow title="Export my data…" onPress={exportData} />
+        {sync.signedIn ? (
+          <>
+            <MenuRow title="Signed in as" value={sync.email ?? 'Google account'} chevron={false} />
+            <MenuRow title="Export my data…" onPress={exportData} />
+            <MenuRow title="Sign out" chevron={false} onPress={() => void signOut()} />
+          </>
+        ) : (
+          <>
+            <MenuRow title="Signed in as" value="Not signed in · this phone only" chevron={false} />
+            <MenuRow title={signingIn ? 'Signing in…' : 'Sign in with Google…'} onPress={signingIn ? undefined : () => void startSignIn()} />
+            <MenuRow title="Export my data…" onPress={exportData} />
+          </>
+        )}
         <EndLine />
+        {sync.signedIn ? (
+          <Text
+            style={styles.note}
+            onPress={() => void syncNow()}
+            accessibilityRole="button"
+            accessibilityHint="Syncs now"
+          >
+            {sync.busy ? 'Syncing…' : syncNote(sync.lastSync, sync.error)}
+          </Text>
+        ) : null}
         {note ? <Text style={styles.note}>{note}</Text> : null}
         <View style={{ height: 20 }} />
         <MenuRow title="Delete everything…" color={colors.delete} borderTop={false} onPress={() => setAskDelete(true)} />
@@ -45,7 +84,11 @@ export default function Account() {
       <DeleteSheet
         visible={askDelete}
         title="Delete everything?"
-        text="Every resolution, habit, task, project, birthday and setting on this phone is deleted. This cannot be undone."
+        text={
+          sync.signedIn
+            ? 'Every resolution, habit, task, project, birthday and setting on this phone is deleted, and your tasks are deleted online too. This cannot be undone.'
+            : 'Every resolution, habit, task, project, birthday and setting on this phone is deleted. This cannot be undone.'
+        }
         confirmLabel="Delete everything"
         onCancel={() => setAskDelete(false)}
         onConfirm={() => {
@@ -53,6 +96,7 @@ export default function Account() {
           menu.deleteEverything(today);
           cancelReminders();
           notifyChanged();
+          void syncNow();
           setTimeout(() => {
             router.dismissAll();
             router.replace('/');

@@ -1,0 +1,326 @@
+// Sync with the Daily 10 server (docs/08-claude-integration.md). Local-first: the phone's
+// SQLite stays the source for the screens; this sends what changed and brings in what changed
+// on the server (tasks Claude added). Without a connection nothing breaks: it tries again later.
+import Constants from 'expo-constants';
+import * as Crypto from 'expo-crypto';
+import * as Linking from 'expo-linking';
+import * as SecureStore from 'expo-secure-store';
+import * as WebBrowser from 'expo-web-browser';
+import { useEffect, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
+import { todayKey } from '@/lib/dates';
+import { planApply, SYNC_COLUMNS, toBase64Url, type SyncRow } from '@/lib/sync';
+import { getDb, nowIso } from './db';
+import { notifyChanged, onDataChanged } from './index';
+import { carryOver } from './repo';
+
+const CLIENT_ID = 'daily-10-app';
+const K_ACCESS = 'd10_access';
+const K_REFRESH = 'd10_refresh';
+const K_EXPIRES = 'd10_access_expires';
+const BATCH = 500;
+
+export function serverUrl(): string {
+  const extra = (Constants.expoConfig?.extra ?? {}) as { serverUrl?: string };
+  return (extra.serverUrl ?? '').replace(/\/+$/, '');
+}
+
+// ---------- sync_state ----------
+
+function getState(key: string): string | null {
+  return getDb().getFirstSync<{ value: string | null }>('SELECT value FROM sync_state WHERE key = ?', key)?.value ?? null;
+}
+function setState(key: string, value: string | null) {
+  if (value === null) getDb().runSync('DELETE FROM sync_state WHERE key = ?', key);
+  else getDb().runSync('INSERT OR REPLACE INTO sync_state (key, value) VALUES (?, ?)', key, value);
+}
+
+export type SyncStatus = { signedIn: boolean; email: string | null; lastSync: string | null; error: string | null; busy: boolean };
+
+let status: SyncStatus | null = null;
+const listeners = new Set<() => void>();
+function readStatus(): SyncStatus {
+  return {
+    signedIn: getState('on') === '1',
+    email: getState('email'),
+    lastSync: getState('last_sync'),
+    error: getState('last_error'),
+    busy: running !== null,
+  };
+}
+function emit() {
+  status = readStatus();
+  listeners.forEach((l) => l());
+}
+
+/** Signed-in state, last sync and last error, for Account and data. */
+export function useSyncStatus(): SyncStatus {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => (status ??= readStatus()),
+  );
+}
+
+// ---------- tokens ----------
+
+class SignedOut extends Error {}
+class Offline extends Error {}
+
+/** Form encoding without URLSearchParams (React Native's is incomplete). */
+const form = (o: Record<string, string>) =>
+  Object.entries(o)
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+    .join('&');
+
+async function post(path: string, body: Record<string, string>): Promise<Response> {
+  try {
+    return await fetch(`${serverUrl()}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: form(body),
+    });
+  } catch {
+    throw new Offline();
+  }
+}
+
+async function saveTokens(j: { access_token: string; refresh_token: string; expires_in: number }) {
+  await SecureStore.setItemAsync(K_ACCESS, j.access_token);
+  await SecureStore.setItemAsync(K_REFRESH, j.refresh_token);
+  await SecureStore.setItemAsync(K_EXPIRES, String(Date.now() + j.expires_in * 1000));
+}
+
+async function accessToken(forceRefresh = false): Promise<string> {
+  const access = await SecureStore.getItemAsync(K_ACCESS);
+  const expires = Number((await SecureStore.getItemAsync(K_EXPIRES)) ?? 0);
+  if (access && !forceRefresh && expires - 60_000 > Date.now()) return access;
+  const refresh = await SecureStore.getItemAsync(K_REFRESH);
+  if (!refresh) throw new SignedOut();
+  const r = await post('/token', { grant_type: 'refresh_token', refresh_token: refresh, client_id: CLIENT_ID });
+  if (r.status === 400 || r.status === 401) throw new SignedOut();
+  if (!r.ok) throw new Offline();
+  const j = await r.json();
+  await saveTokens(j);
+  return j.access_token as string;
+}
+
+async function api(path: string, body?: unknown): Promise<Response> {
+  const call = async (token: string) => {
+    try {
+      return await fetch(`${serverUrl()}/api${path}`, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch {
+      throw new Offline();
+    }
+  };
+  let r = await call(await accessToken());
+  if (r.status === 401) r = await call(await accessToken(true));
+  if (r.status === 401) throw new SignedOut();
+  if (!r.ok) throw new Offline();
+  return r;
+}
+
+// ---------- sign in / out ----------
+
+const randomUrlSafe = (bytes: number) => toBase64Url(btoa(String.fromCharCode(...Crypto.getRandomBytes(bytes))));
+
+/**
+ * Sign in with Google through the Daily 10 server (OAuth with PKCE in the system browser).
+ * Returns null when signed in, or a short message to show.
+ */
+export async function signIn(): Promise<string | null> {
+  const base = serverUrl();
+  if (!base) return 'The server address is not set in this version of the app.';
+  const verifier = randomUrlSafe(32);
+  const challenge = toBase64Url(
+    await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier, { encoding: Crypto.CryptoEncoding.BASE64 }),
+  );
+  const state = randomUrlSafe(16);
+  const redirectUri = Linking.createURL('auth');
+  const url =
+    `${base}/authorize?` +
+    form({
+      response_type: 'code',
+      client_id: CLIENT_ID,
+      redirect_uri: redirectUri,
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+      state,
+      resource: `${base}/api`,
+      scope: 'tasks',
+    });
+  const result = await WebBrowser.openAuthSessionAsync(url, redirectUri);
+  if (result.type !== 'success') return null; // closed by the owner: nothing to say
+  const q = (Linking.parse(result.url).queryParams ?? {}) as Record<string, string | undefined>;
+  if (q.state !== state) return 'Sign-in did not work. Try again.';
+  const code = q.code;
+  if (!code) return q.error === 'access_denied' ? null : 'Sign-in did not work. Try again.';
+  let r: Response;
+  try {
+    r = await post('/token', { grant_type: 'authorization_code', code, code_verifier: verifier, client_id: CLIENT_ID, redirect_uri: redirectUri, resource: `${base}/api` });
+  } catch {
+    return 'No connection. Try again when you are online.';
+  }
+  if (!r.ok) return 'Sign-in did not work. Try again.';
+  await saveTokens(await r.json());
+  let email: string | null = null;
+  try {
+    email = ((await (await api('/me')).json()) as { email?: string }).email ?? null;
+  } catch {
+    // shown as "Signed in" without the address until the next try
+  }
+  const d = getDb();
+  d.withTransactionSync(() => {
+    setState('on', '1');
+    setState('email', email);
+    setState('cursor', '0');
+    setState('last_error', null);
+    // Everything on the phone goes up once.
+    d.runSync('INSERT OR REPLACE INTO sync_outbox (task_id, gone) SELECT id, 0 FROM task');
+  });
+  emit();
+  void syncNow();
+  return null;
+}
+
+/** Sign out: the tasks stay on this phone; it stops syncing. */
+export async function signOut() {
+  const refresh = await SecureStore.getItemAsync(K_REFRESH);
+  if (refresh) void post('/revoke', { token: refresh }).catch(() => {});
+  await SecureStore.deleteItemAsync(K_ACCESS);
+  await SecureStore.deleteItemAsync(K_REFRESH);
+  await SecureStore.deleteItemAsync(K_EXPIRES);
+  const d = getDb();
+  d.withTransactionSync(() => {
+    d.runSync('DELETE FROM sync_state');
+    d.runSync('DELETE FROM sync_outbox');
+  });
+  emit();
+}
+
+// ---------- the sync itself ----------
+
+let running: Promise<void> | null = null;
+
+/** Send what changed, bring in what changed on the server. Safe to call often. */
+export function syncNow(): Promise<void> {
+  if (getState('on') !== '1' || !serverUrl()) return Promise.resolve();
+  if (running) return running;
+  running = runSync().finally(() => {
+    running = null;
+    emit();
+  });
+  emit();
+  return running;
+}
+
+type OutboxRow = { seq: number; task_id: string; gone: number };
+
+async function runSync() {
+  const d = getDb();
+  let changedHere = false;
+  try {
+    for (let round = 0; round < 50; round++) {
+      const outbox = d.getAllSync<OutboxRow>('SELECT seq, task_id, gone FROM sync_outbox ORDER BY seq LIMIT ?', BATCH);
+      const now = nowIso();
+      const changes = outbox.map((o) => {
+        const row = o.gone ? null : d.getFirstSync<Record<string, unknown>>('SELECT * FROM task WHERE id = ?', o.task_id);
+        return row ?? { id: o.task_id, updated_at: now, gone: true };
+      });
+      const cursor = Number(getState('cursor') ?? 0);
+      const r = await api('/sync', { cursor, changes });
+      const j = (await r.json()) as { rows: SyncRow[]; cursor: number; more: boolean };
+      const maxSeq = outbox.length ? outbox[outbox.length - 1].seq : 0;
+      if (applyRows(j.rows, maxSeq, j.cursor)) changedHere = true;
+      if (!j.more && outbox.length < BATCH) break;
+    }
+    setState('last_sync', nowIso());
+    setState('last_error', null);
+  } catch (e) {
+    if (e instanceof SignedOut) {
+      setState('last_error', 'Signed out by the server. Sign in again to keep syncing.');
+    } else if (e instanceof Offline) {
+      setState('last_error', 'Not synced: no connection to the server. It tries again by itself.');
+    } else {
+      setState('last_error', 'Not synced: something went wrong. It tries again by itself.');
+      console.warn('sync failed', e);
+    }
+  }
+  if (changedHere) {
+    // A task for a passed day (added while the phone was away) follows the midnight rule.
+    carryOver(todayKey());
+    notifyChanged();
+  }
+}
+
+/** Apply server rows in one transaction, with the triggers off. Returns whether anything changed. */
+function applyRows(rows: SyncRow[], sentUpTo: number, cursor: number): boolean {
+  const d = getDb();
+  let changed = false;
+  d.withTransactionSync(() => {
+    d.runSync('DELETE FROM sync_outbox WHERE seq <= ?', sentUpTo);
+    setState('applying', '1');
+    const ids = (sql: string) => new Set(d.getAllSync<{ id: string }>(sql).map((r) => r.id));
+    const pending = new Set(d.getAllSync<{ task_id: string }>('SELECT task_id FROM sync_outbox').map((r) => r.task_id));
+    const actions = planApply(rows, {
+      updatedAt: (id) => d.getFirstSync<{ updated_at: string }>('SELECT updated_at FROM task WHERE id = ?', id)?.updated_at,
+      pending,
+      habitIds: ids('SELECT id FROM habit'),
+      ruleIds: ids('SELECT id FROM repeat_rule'),
+      stepIds: ids('SELECT id FROM project_step'),
+    });
+    const cols = SYNC_COLUMNS.join(', ');
+    const marks = SYNC_COLUMNS.map(() => '?').join(', ');
+    const sets = SYNC_COLUMNS.filter((c) => c !== 'id').map((c) => `${c} = ?`).join(', ');
+    for (const a of actions) {
+      const v = (c: (typeof SYNC_COLUMNS)[number]) => a.row[c] as string | number | null;
+      if (a.kind === 'insert') d.runSync(`INSERT INTO task (${cols}) VALUES (${marks})`, ...SYNC_COLUMNS.map(v));
+      else d.runSync(`UPDATE task SET ${sets} WHERE id = ?`, ...SYNC_COLUMNS.filter((c) => c !== 'id').map(v), a.row.id);
+      changed = true;
+    }
+    setState('applying', null);
+    setState('cursor', String(cursor));
+  });
+  return changed;
+}
+
+// ---------- when to sync ----------
+
+let timer: ReturnType<typeof setTimeout> | null = null;
+
+/** After a change on the phone: sync a few seconds later (changes in a row go together). */
+export function syncSoon() {
+  if (getState('on') !== '1') return;
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(() => {
+    timer = null;
+    const waiting = getDb().getFirstSync<{ n: number }>('SELECT COUNT(*) AS n FROM sync_outbox')?.n ?? 0;
+    if (waiting > 0) void syncNow();
+  }, 3000);
+}
+
+/** Root layout: sync on start, when the app comes back, every two minutes while open, and after changes. */
+export function useSync() {
+  useEffect(() => {
+    WebBrowser.maybeCompleteAuthSession();
+    void syncNow();
+    const off = onDataChanged(syncSoon);
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') void syncNow();
+    });
+    const every = setInterval(() => {
+      if (AppState.currentState === 'active') void syncNow();
+    }, 120_000);
+    return () => {
+      sub.remove();
+      off();
+      clearInterval(every);
+    };
+  }, []);
+}

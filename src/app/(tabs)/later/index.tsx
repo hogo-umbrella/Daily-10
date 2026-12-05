@@ -105,7 +105,7 @@ export default function Later() {
               </Pressable>
             ) : null}
             <LaterTaskCard
-              rows={data.next.main.map((t) => ({ id: t.id, text: t.text, note: rowNote(fromLabel(t.came_from_date), t.repeat_rule_id ? rhythms.get(t.repeat_rule_id) : null) }))}
+              rows={data.next.main.map((t) => ({ id: t.id, text: t.text, note: rowNote(fromLabel(t.came_from_date), t.repeat_rule_id ? rhythms.get(t.repeat_rule_id) : null, t.source) }))}
               background={colors.next}
               borderColor={LATER_BORDER.next}
               rightActions={[TO_TODAY]}
@@ -131,7 +131,7 @@ export default function Later() {
         ) : list === 'Someday' ? (
           <>
             <LaterTaskCard
-              rows={data.someday.map((t) => ({ id: t.id, text: t.text, note: rowNote(null, t.repeat_rule_id ? rhythms.get(t.repeat_rule_id) : null) }))}
+              rows={data.someday.map((t) => ({ id: t.id, text: t.text, note: rowNote(null, t.repeat_rule_id ? rhythms.get(t.repeat_rule_id) : null, t.source) }))}
               background={colors.someday}
               borderColor={LATER_BORDER.someday}
               rightActions={data.projects.length ? [TO_NEXT, TO_PROJECT] : [TO_NEXT]}

@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { startData } from '@/data';
+import { useSync } from '@/data/sync';
 import { useReminderScheduler } from '@/notifications';
 import { colors } from '@/theme';
 
@@ -22,6 +23,7 @@ startData();
 
 export default function RootLayout() {
   useReminderScheduler();
+  useSync();
   const [loaded, error] = useFonts({
     InstrumentSans_400Regular,
     InstrumentSans_500Medium,
@@ -52,6 +54,7 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
         <Stack.Screen name="menu" options={{ animation: 'slide_from_bottom' }} />
         <Stack.Screen name="review" options={{ animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="auth" options={{ animation: 'none' }} />
       </Stack>
     </GestureHandlerRootView>
   );

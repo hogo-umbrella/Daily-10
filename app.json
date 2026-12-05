@@ -36,10 +36,15 @@
           "backgroundColor": "#F6F2EA"
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-web-browser",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "serverUrl": "https://daily-10.onrender.com"
     }
   }
 }

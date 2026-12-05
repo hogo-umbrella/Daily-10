@@ -158,5 +158,34 @@ CREATE TABLE IF NOT EXISTS opened_day (
 );
 `;
 
+/**
+ * Migration 2: sync with the Daily 10 server (Claude integration, docs/08-claude-integration.md).
+ * - task.source: 'owner' or 'claude' (a task Claude added shows "from Claude").
+ * - sync_state: signed-in state and the server cursor (kept apart from app_meta, so
+ *   "Delete everything" still reaches the server as deletions).
+ * - sync_outbox: which tasks changed since the last sync. Triggers fill it on every insert,
+ *   update and delete, but only while signed in and not while server changes are applied.
+ */
+const SYNC_WHEN = `(SELECT value FROM sync_state WHERE key = 'on') = '1'
+  AND (SELECT value FROM sync_state WHERE key = 'applying') IS NULL`;
+export const MIGRATION_2 = `
+ALTER TABLE task ADD COLUMN source TEXT NOT NULL DEFAULT 'owner';
+CREATE TABLE IF NOT EXISTS sync_state (
+  key TEXT PRIMARY KEY NOT NULL,
+  value TEXT
+);
+CREATE TABLE IF NOT EXISTS sync_outbox (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id TEXT NOT NULL UNIQUE,
+  gone INTEGER NOT NULL DEFAULT 0
+);
+CREATE TRIGGER IF NOT EXISTS task_sync_insert AFTER INSERT ON task WHEN ${SYNC_WHEN}
+BEGIN INSERT OR REPLACE INTO sync_outbox (task_id, gone) VALUES (NEW.id, 0); END;
+CREATE TRIGGER IF NOT EXISTS task_sync_update AFTER UPDATE ON task WHEN ${SYNC_WHEN}
+BEGIN INSERT OR REPLACE INTO sync_outbox (task_id, gone) VALUES (NEW.id, 0); END;
+CREATE TRIGGER IF NOT EXISTS task_sync_delete AFTER DELETE ON task WHEN ${SYNC_WHEN}
+BEGIN INSERT OR REPLACE INTO sync_outbox (task_id, gone) VALUES (OLD.id, 1); END;
+`;
+
 /** Ordered migrations; index + 1 is the user_version after running it. */
-export const MIGRATIONS = [MIGRATION_1];
+export const MIGRATIONS = [MIGRATION_1, MIGRATION_2];

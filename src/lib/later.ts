@@ -17,9 +17,14 @@ export function fromLabel(cameFromDate: string | null): string | null {
   return cameFromDate ? `from ${formatShortDay(cameFromDate)}` : null;
 }
 
+/** The small label on a task Claude added. */
+export function sourceLabel(source: string | null | undefined): string | null {
+  return source === 'claude' ? 'from Claude' : null;
+}
+
 /** Right side of a Later row: the label and, for a repeating task, its short rhythm. */
-export function rowNote(label: string | null, rhythm: string | null | undefined): string | null {
-  const parts = [label, rhythm].filter(Boolean);
+export function rowNote(label: string | null, rhythm: string | null | undefined, source?: string | null): string | null {
+  const parts = [sourceLabel(source), label, rhythm].filter(Boolean);
   return parts.length ? parts.join(' · ') : null;
 }
 

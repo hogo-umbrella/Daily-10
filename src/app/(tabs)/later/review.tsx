@@ -49,7 +49,7 @@ export default function Review() {
             rows={bundle.map((t) => ({
               id: t.id,
               text: t.text,
-              note: rowNote(t.came_from_date ? waitLabel(t.came_from_date, today) : null, t.repeat_rule_id ? rhythms.get(t.repeat_rule_id) : null),
+              note: rowNote(t.came_from_date ? waitLabel(t.came_from_date, today) : null, t.repeat_rule_id ? rhythms.get(t.repeat_rule_id) : null, t.source),
             }))}
             background={colors.next}
             borderColor={LATER_BORDER.next}

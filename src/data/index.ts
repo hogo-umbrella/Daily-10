@@ -38,6 +38,14 @@ export function notifyChanged() {
   listeners.forEach((l) => l());
 }
 
+/** Listen to every write (used by sync). Returns a function that stops listening. */
+export function onDataChanged(l: () => void): () => void {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+}
+
 function subscribe(l: () => void) {
   listeners.add(l);
   return () => listeners.delete(l);

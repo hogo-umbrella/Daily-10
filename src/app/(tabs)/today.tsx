@@ -49,6 +49,7 @@ import { useReducedMotion } from "@/components/useReducedMotion";
 import { notifyChanged, progress, repo, useDataVersion, useTodayKey } from "@/data";
 import { addDays, formatDayTitle, fromDateKey } from "@/lib/dates";
 import { milestoneText, momentText, shouldShowMoment } from "@/lib/progress";
+import { rowNote } from "@/lib/later";
 import { displayText, moveItem } from "@/lib/rules";
 import { moveMessage, type MoveTarget } from "@/lib/tasks";
 import { colors, fonts, layout } from "@/theme";
@@ -112,7 +113,7 @@ export default function Today() {
     highlight: l.is_highlight,
     needsChoice: l.needsChoice,
     isHabit: !!l.habit_id,
-    rhythm: l.repeat_rule_id ? rhythms.get(l.repeat_rule_id) : undefined,
+    rhythm: rowNote(null, l.repeat_rule_id ? rhythms.get(l.repeat_rule_id) : null, l.source) ?? undefined,
   }));
 
   // ----- actions -----
