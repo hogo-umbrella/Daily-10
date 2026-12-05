@@ -18,8 +18,9 @@
 ### Today (`App-Home`, `App-Today-Gestures`, `App-Today-Long`, `App-Today-Order`, `Flow-07c-Task`)
 - Top bar: the date and Menu. No "Today / n of 10" header, no buttons under the card, no coach text.
 - Swipe the page right for the previous day, left for the next day, without limit. Tapping the date returns to today. A swipe that starts on a filled line belongs to that line.
-- Birthday box above the card only on a day with a birthday. Otherwise no box and no empty slot (`App-Home`, fourth phone).
-- The card always shows ten lines, each 52 high. Done lines are struck through with a filled green circle. The highlight is bold, no coloured band, on any line.
+- Birthday box above the card only on a day with a birthday. Otherwise no box and no empty slot (`App-Home`, fourth phone). One box per birthday (10 apart), each with "×": closes it for that day only; it shows again next year (owner change, 5 Dec 2026).
+- Tapping the Today tab always returns to today's card, also when Today is already open on another day (owner change, 5 Dec 2026).
+- The card always shows ten lines, each 60 high (owner change, 5 Dec 2026; was 52). Done lines are struck through with a filled green circle. The highlight is bold, no coloured band, on any line.
 - Adding: tap any empty line and type in the bar above the keyboard; the task lands on the first free line. The first free line shows a faint "Add a task"; other empty lines are blank. Return key "done" adds the task and keeps the keyboard open; "done" on an empty bar closes it. Only when all ten lines are filled does a small text "+ Add a task" appear under the tenth line (plain muted text, 44 high tap area). Extra tasks become line 11 and further.
 - More than ten: the card scrolls between the fixed top bar and tab bar, with a soft fade where content continues and a thin scroll indicator (`App-Today-Long`).
 - Tap the circle or swipe right = done. Swipe left = Delete with Undo for 5 seconds. Tap the text = task sheet.
@@ -104,7 +105,7 @@ Full rules, colours and calculations: `docs/06-progress.md`. Short version:
 ### Menu (`App-Menu`, `App-Menu-Explain`, `App-Resolution-Add`, `App-Resolution-Change`)
 Six rows; "‹ Menu" goes back; rows 52 high.
 1. Resolutions and habits: one screen, the resolution as heading with its habits beneath; tap a habit to change its name and how often (every day / times a week / set days, optional "Choose what it is each day" with choices); "Add a habit" faint last line under each resolution, "Add a resolution" at the bottom. Empty state "No resolutions yet." Change… on a resolution opens a sheet: Rename…, Pause (stops for now, resume any time: habits leave the card, nothing deleted, Resume in the list), Not this year (kept aside; found under a last line "Not this year ›", Bring back), Delete… (asks first: its habits and history go too). A habit screen has "Pause this habit" and "Delete…".
-2. Repeating tasks: list of tasks with a rule; tap to change the rhythm; swipe left to stop.
+2. Repeating tasks: list of tasks with a rule; tap to change the rhythm; swipe left to stop; faint last line "Add a repeating task": type the task (done saves), then the Repeat sheet; the rule starts today (owner change, 5 Dec 2026).
 3. Birthdays: name and date; tap to change; swipe left to delete; "Add a birthday" last line.
 4. Reminders: Morning and Evening check, each with a time and a switch ("2 on").
 5. Weekly review: Remind me switch, Day (M … S), Time, Past weeks ›. The only place the review time is set. Past weeks: see docs/05, item 14.
@@ -118,7 +119,7 @@ Keyboard per field is listed in the design system. The Choose sheet for a habit 
 - Times a week: on the card each day until the week's count is reached; "Not today" takes it off today and it returns tomorrow.
 - Habits never move to Next. A habit not done at midnight counts as missed for that day (or as not planned, if "Not today" was used and the week's target is still reachable).
 
-## Sample data used in the designs (use as seed data in development)
+## Sample data used in the designs (development only; never loaded automatically: the app starts empty, owner change 5 Dec 2026)
 Resolutions and habits: Move (7-minute workout every morning; Sport 3 x a week, needs a choice), Eat healthy (Eat healthy, daily), Sleep (In bed at 22:00, daily), Reading (Read 20 min, daily).
 Repeating task: Send invoice, every month on the 1st.
 Reminders: morning 07:15, evening check 21:00. Weekly review: Sunday 10:00, Remind me on.

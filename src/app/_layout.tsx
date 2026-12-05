@@ -18,7 +18,7 @@ import { colors } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
 
-// Open the database, seed (development) and run the midnight rule before the first screen.
+// Open the database (migrations) and run the midnight rule before the first screen. No sample data.
 startData();
 
 export default function RootLayout() {

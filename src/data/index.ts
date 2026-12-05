@@ -5,25 +5,21 @@ import { AppState } from 'react-native';
 import { todayKey } from '@/lib/dates';
 import { getDb } from './db';
 import { firstDay, runMidnight } from './repo';
-import { seedLaterSamples, seedProgressSamples, seedReviewSamples } from './dev';
-import { seedIfEmpty } from './seed';
 import { ensureSettings } from './menuRepo';
 
 let started = false;
 
-/** Open the database, seed (development only) and run the midnight rule. Safe to call twice. */
+/**
+ * Open the database and run the midnight rule. Safe to call twice.
+ * No sample data: the app starts empty (owner change, 5 Dec 2026). The development seeds in
+ * ./dev and ./seed are only used by the /dev route, never automatically.
+ */
 export function startData() {
   if (started) return;
   getDb();
   const today = todayKey();
   firstDay(today);
   ensureSettings();
-  if (__DEV__) {
-    seedIfEmpty(today);
-    seedLaterSamples(today);
-    seedReviewSamples(today);
-    seedProgressSamples(today);
-  }
   runMidnight(today);
   started = true;
 }

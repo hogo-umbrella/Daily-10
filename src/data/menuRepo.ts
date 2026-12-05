@@ -14,7 +14,7 @@ import {
   type ReminderSetting,
   type ReviewSetting,
 } from '@/lib/reminders';
-import { planRuleChange, shortRhythm, stopRepeating, type RepeatPattern, type RepeatRule } from '@/lib/repeat';
+import { planRuleChange, ruleFromMenu, shortRhythm, stopRepeating, type RepeatPattern, type RepeatRule } from '@/lib/repeat';
 import {
   draftFromHabit,
   habitChange,
@@ -266,6 +266,25 @@ export function changeRuleRhythm(ruleId: string, pattern: RepeatPattern | null, 
   refreshCards(today);
 }
 
+/**
+ * "Add a repeating task" in Menu → Repeating tasks: a new rule from today. Today's copy lands
+ * on today's card when today matches the rule. Returns the rule's id, or null when nothing was made.
+ */
+export function addRepeatingTask(text: string, pattern: RepeatPattern | null, today: string): string | null {
+  const rule = ruleFromMenu(text, pattern, today);
+  if (!rule) return null;
+  const id = newId();
+  const now = nowIso();
+  getDb().runSync(
+    `INSERT INTO repeat_rule (id, created_at, updated_at, text, start_date, interval, unit, weekdays, month_mode,
+      day_of_month, nth, weekday, month, ends_type, end_date, count, ended_on)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    id, now, now, ...ruleFields(rule),
+  );
+  refreshCards(today);
+  return id;
+}
+
 export type StoppedRule = { rule: RepeatRule & { id: string }; removed: string[] };
 
 /** Swipe left: stop repeating. The rule ends yesterday; today's and later untouched copies go. */
@@ -449,7 +468,7 @@ export function weekDetail(monday: string, today: string): { habits: WeekHabitRo
 
 const TABLES = [
   'resolution', 'habit', 'habit_change', 'repeat_rule', 'repeat_exception', 'project', 'project_step', 'task',
-  'birthday', 'reminder', 'review_settings', 'weekly_review', 'review_bar', 'milestone',
+  'birthday', 'birthday_dismissal', 'reminder', 'review_settings', 'weekly_review', 'review_bar', 'milestone',
 ] as const;
 
 /** Everything in the database as one JSON text (Export my data…). */

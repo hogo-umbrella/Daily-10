@@ -187,5 +187,44 @@ CREATE TRIGGER IF NOT EXISTS task_sync_delete AFTER DELETE ON task WHEN ${SYNC_W
 BEGIN INSERT OR REPLACE INTO sync_outbox (task_id, gone) VALUES (OLD.id, 1); END;
 `;
 
+/**
+ * Migration 3 (owner change, 5 Dec 2026): a birthday box can be closed ("taken care of") for
+ * one day. One row per birthday per date; the birthday itself stays and shows again next year.
+ */
+export const MIGRATION_3 = `
+CREATE TABLE IF NOT EXISTS birthday_dismissal (
+  ${COMMON},
+  birthday_id TEXT NOT NULL REFERENCES birthday(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  UNIQUE (birthday_id, date)
+);
+`;
+
+/**
+ * Migration 4 (owner change, 5 Dec 2026): start completely empty. The development sample data
+ * (and everything else the owner had) is wiped once, so the app opens at Welcome again.
+ * user_version is the "already done" flag: a migration runs only once per phone.
+ * Sign-in and sync bookkeeping (sync_state, sync_outbox) is left alone.
+ */
+export const MIGRATION_4 = `
+DELETE FROM birthday_dismissal;
+DELETE FROM milestone;
+DELETE FROM review_bar;
+DELETE FROM weekly_review;
+DELETE FROM review_settings;
+DELETE FROM reminder;
+DELETE FROM birthday;
+DELETE FROM task;
+DELETE FROM project_step;
+DELETE FROM project;
+DELETE FROM repeat_exception;
+DELETE FROM repeat_rule;
+DELETE FROM habit_change;
+DELETE FROM habit;
+DELETE FROM resolution;
+DELETE FROM opened_day;
+DELETE FROM app_meta;
+`;
+
 /** Ordered migrations; index + 1 is the user_version after running it. */
-export const MIGRATIONS = [MIGRATION_1, MIGRATION_2];
+export const MIGRATIONS = [MIGRATION_1, MIGRATION_2, MIGRATION_3, MIGRATION_4];

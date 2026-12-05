@@ -33,7 +33,7 @@ type Props = {
   onAccessibilityAction?: (e: AccessibilityActionEvent) => void;
 };
 
-/** One 52-high line on a day card. */
+/** One 60-high line on a day card. */
 export function CardLine({
   line,
   first,
@@ -139,14 +139,14 @@ export const CIRCLE = 11;
 
 const styles = StyleSheet.create({
   row: {
-    minHeight: layout.row,
+    minHeight: layout.cardRow,
     flexDirection: 'row',
     alignItems: 'center',
     paddingLeft: 20,
     paddingRight: 6,
   },
   border: { borderTopWidth: 1, borderTopColor: colors.cardLine },
-  circleHit: { width: CIRCLE, height: layout.row, justifyContent: 'center' },
+  circleHit: { width: CIRCLE, height: layout.cardRow, justifyContent: 'center' },
   circle: {
     width: CIRCLE,
     height: CIRCLE,
@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
   },
   circleDone: { borderColor: colors.green, backgroundColor: colors.green },
   circleEmpty: { borderColor: colors.emptyRing, backgroundColor: 'transparent' },
-  textHit: { flex: 1, minHeight: layout.row, justifyContent: 'center', paddingLeft: 12 },
+  textHit: { flex: 1, minHeight: layout.cardRow, justifyContent: 'center', paddingLeft: 12 },
   text: { fontFamily: fonts.ui400, fontSize: 15, color: colors.ink },
   highlight: { fontFamily: fonts.ui600 },
   doneText: {

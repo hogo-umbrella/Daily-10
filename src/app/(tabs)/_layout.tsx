@@ -1,5 +1,6 @@
 import { TabList, TabSlot, TabTrigger, Tabs } from 'expo-router/ui';
 import { TabBarContainer, TabButton } from '@/components/TabBar';
+import { pressTodayTab } from '@/components/todayTab';
 
 /** Three tabs: Today · Later · Progress, with the custom tab bar from the design system. */
 export default function TabsLayout() {
@@ -9,7 +10,7 @@ export default function TabsLayout() {
       <TabList asChild>
         <TabBarContainer>
           <TabTrigger name="today" href="/today" asChild>
-            <TabButton>Today</TabButton>
+            <TabButton onTap={pressTodayTab}>Today</TabButton>
           </TabTrigger>
           <TabTrigger name="later" href="/later" asChild>
             <TabButton>Later</TabButton>

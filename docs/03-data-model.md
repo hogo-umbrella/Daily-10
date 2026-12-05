@@ -11,6 +11,7 @@ Local SQLite first. Every row has `id`, `created_at`, `updated_at` so sync can b
 - **project**: name, by_when, status (active / parked / done). Max 3 active.
 - **project_step**: project_id, position (1 to 10), text, done, planned_date.
 - **birthday**: name, day, month.
+- **birthday_dismissal**: birthday_id, date. The birthday box was closed ("×") on that date only (owner change, 5 Dec 2026).
 - **reminder**: kind (morning / evening), time, enabled.
 - **review_settings**: remind_me (bool), weekday (default Sunday), time (default 10:00).
 - **weekly_review**: week_start (Monday), completed_at (null = not reviewed), week_score (habit lines done ÷ planned for that week, stored when completed).

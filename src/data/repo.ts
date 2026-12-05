@@ -16,7 +16,7 @@ import {
 } from '@/lib/repeat';
 import { checkHighlight, defaultDayOrder, planMidnight, type HighlightCheck } from '@/lib/rules';
 import { planMove, type MoveTarget } from '@/lib/tasks';
-import { birthdayFallsOn } from '@/lib/reminders';
+import { birthdaysToShow, type BirthdayDismissal } from '@/lib/reminders';
 import { linesToRemove, placeNewHabitLines } from '@/lib/resolutions';
 import type { Habit, HabitChoice, Task } from '@/lib/types';
 import { getDb, newId, nowIso } from './db';
@@ -546,17 +546,32 @@ export function setHighlight(id: string, on: boolean): HighlightCheck {
 
 // ---------- birthdays ----------
 
-export function birthdaysOn(date: string): string[] {
+export type DayBirthday = { id: string; name: string };
+
+/** Birthdays to show as boxes on this day (closed ones left out, see birthdaysToShow). */
+export function birthdaysOn(date: string): DayBirthday[] {
   const { day, month } = dayAndMonth(date);
+  const d = getDb();
   // 29 February also shows on 28 February in a year without it.
-  return getDb()
-    .getAllSync<{ name: string; day: number; month: number }>(
-      'SELECT name, day, month FROM birthday WHERE (day = ? AND month = ?) OR (day = 29 AND month = 2) ORDER BY name',
-      day,
-      month,
-    )
-    .filter((r) => birthdayFallsOn(r.day, r.month, date))
-    .map((r) => r.name);
+  const rows = d.getAllSync<{ id: string; name: string; day: number; month: number }>(
+    'SELECT id, name, day, month FROM birthday WHERE (day = ? AND month = ?) OR (day = 29 AND month = 2)',
+    day,
+    month,
+  );
+  const dismissals = d.getAllSync<BirthdayDismissal>(
+    'SELECT birthday_id, date FROM birthday_dismissal WHERE date = ?',
+    date,
+  );
+  return birthdaysToShow(rows, dismissals, date).map((r) => ({ id: r.id, name: r.name }));
+}
+
+/** "×" on a birthday box: taken care of, gone for this date only. */
+export function dismissBirthday(birthdayId: string, date: string) {
+  const now = nowIso();
+  getDb().runSync(
+    'INSERT OR IGNORE INTO birthday_dismissal (id, created_at, updated_at, birthday_id, date) VALUES (?, ?, ?, ?, ?)',
+    newId(), now, now, birthdayId, date,
+  );
 }
 
 // ---------- task sheet ----------

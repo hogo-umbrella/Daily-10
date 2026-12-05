@@ -1,5 +1,12 @@
 # Changelog
 
+## Owner changes — 5 Dec 2026
+- Tapping the Today tab always returns to today's card (also from another day on Today).
+- Today card lines are 60 high (was 52); scroll, reorder and "+ Add a task" maths follow (`layout.cardRow`).
+- The app starts empty: no development seeds on start. One-time migration (database version 4) wipes everything already on the phone and shows Welcome → Reminders again.
+- Birthdays: one box per birthday with "×" to close it for that day (new table `birthday_dismissal`, migration 3); rule `birthdaysToShow` with tests.
+- Menu → Repeating tasks: "Add a repeating task" (name, then the Repeat sheet; starts today); rule `ruleFromMenu` with tests.
+
 ## Phase 8 — 5 Dec 2026 (overnight)
 - Progress tab (Progress-Tab.png): Week · Month · Year switch that stays where it was left (also after closing the app). Week: habit-lines ring and tasks ring ("18 of 31"); Month and Year: tree rings (one ring per week, Thursday rule; Month equal bands with weeks to come dashed; Year bands growing outwards, circle growing with the year) and a tasks ring. Colours by the on-schedule rule, up to now only; every ring has a screen-reader label ("Habit lines, 18 of 31, on track").
 - Resolutions list: small strength circle in the trend colour (orange one week down, red two weeks down), level · strength with arrow, times in the chosen period; paused last, greyed, "Paused".

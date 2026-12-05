@@ -132,6 +132,29 @@ export function birthdayFallsOn(day: number, month: number, dateKey: string): bo
   return month === 2 && day === 29 && !leap && m === 2 && d === 28;
 }
 
+export type BirthdayDismissal = { birthday_id: string; date: string };
+
+/**
+ * The birthday boxes to show on a day (owner change, 5 Dec 2026): one per birthday that falls
+ * on that day, sorted by name, minus the ones closed with "×" on that same date. A close counts
+ * for that date only, so the birthday shows again next year.
+ */
+export function birthdaysToShow<T extends { id: string; name: string; day: number; month: number }>(
+  birthdays: T[],
+  dismissals: BirthdayDismissal[],
+  dateKey: string,
+): T[] {
+  const closed = new Set(dismissals.filter((x) => x.date === dateKey).map((x) => x.birthday_id));
+  return birthdays
+    .filter((b) => birthdayFallsOn(b.day, b.month, dateKey) && !closed.has(b.id))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** VoiceOver label of the "×" on a birthday box. */
+export function closeBirthdayLabel(name: string): string {
+  return `Close ${name}’s birthday`;
+}
+
 /** Birthdays in calendar order (as in App-Menu: 16 March, 17 March, 2 April …). */
 export function sortBirthdays<T extends { day: number; month: number; name: string }>(list: T[]): T[] {
   return [...list].sort((a, b) => a.month - b.month || a.day - b.day || a.name.localeCompare(b.name));

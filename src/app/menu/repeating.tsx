@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { EndLine, MenuHeader, MenuRow, SwipeLeftRow, menuStyles } from '@/components/MenuParts';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { PrimaryButton } from '@/components/Buttons';
+import { Field } from '@/components/Field';
+import { EndLine, FaintRow, MenuHeader, MenuRow, SwipeLeftRow, menuStyles } from '@/components/MenuParts';
 import { RepeatPanel } from '@/components/RepeatPanel';
 import { Screen } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
@@ -9,11 +11,15 @@ import { useReducedMotion } from '@/components/useReducedMotion';
 import { menu, notifyChanged, useDataVersion, useTodayKey } from '@/data';
 import type { RepeatingItem, StoppedRule } from '@/data/menuRepo';
 import { findMenuSection } from '@/lib/menu';
-import { colors, fonts } from '@/theme';
+import { colors, fonts, layout } from '@/theme';
 
 let undoSeq = 0;
 
-/** Menu → Repeating tasks: tap to change the rhythm, swipe left to stop (App-Menu sixth phone). */
+/**
+ * Menu → Repeating tasks: tap to change the rhythm, swipe left to stop (App-Menu sixth phone).
+ * Faint last line "Add a repeating task" (owner change, 5 Dec 2026): type the task, then the
+ * Repeat sheet; the rule starts today.
+ */
 export default function Repeating() {
   const today = useTodayKey();
   const version = useDataVersion();
@@ -26,6 +32,18 @@ export default function Repeating() {
   const [editing, setEditing] = useState<RepeatingItem | null>(null);
   const [undo, setUndo] = useState<{ key: number; message: string; stopped: StoppedRule } | null>(null);
   const clear = useCallback(() => setUndo(null), []);
+
+  // Adding: first the name (system keyboard, done saves), then the Repeat sheet.
+  const [naming, setNaming] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [rhythmFor, setRhythmFor] = useState<string | null>(null);
+  const saveName = () => {
+    const v = draft.trim();
+    if (!v) return;
+    setNaming(false);
+    // One sheet at a time: open the Repeat sheet once the name sheet has slid away.
+    setTimeout(() => setRhythmFor(v), 320);
+  };
 
   const stop = (item: RepeatingItem) => {
     const s = menu.stopRule(item.id, today);
@@ -57,6 +75,13 @@ export default function Repeating() {
           </SwipeLeftRow>
         ))}
         {list.length ? <EndLine /> : null}
+        <FaintRow
+          label="Add a repeating task"
+          onPress={() => {
+            setDraft('');
+            setNaming(true);
+          }}
+        />
       </ScrollView>
       {undo ? (
         <View style={styles.undo}>
@@ -86,6 +111,43 @@ export default function Repeating() {
           />
         ) : null}
       </Sheet>
+      <Sheet visible={naming} onClose={() => setNaming(false)} style={styles.sheet}>
+        <View style={styles.sheetHead}>
+          <Text style={styles.sheetTitle} accessibilityRole="header">
+            New repeating task
+          </Text>
+          <Pressable onPress={() => setNaming(false)} accessibilityRole="button" style={styles.side}>
+            <Text style={styles.close}>Close</Text>
+          </Pressable>
+        </View>
+        <Field
+          label="What is the task?"
+          value={draft}
+          onChangeText={setDraft}
+          autoFocus
+          autoCapitalize="sentences"
+          returnKeyType="done"
+          submitBehavior="blurAndSubmit"
+          onSubmitEditing={saveName}
+          keyboardType="default"
+        />
+        <PrimaryButton label="Repeat…" onPress={saveName} />
+      </Sheet>
+      <Sheet visible={!!rhythmFor} onClose={() => setRhythmFor(null)} accessibilityLabel="Repeat" style={styles.sheet}>
+        {rhythmFor ? (
+          <RepeatPanel
+            day={today}
+            rule={null}
+            onBack={() => setRhythmFor(null)}
+            onDone={(pattern) => {
+              // "Does not repeat" adds nothing here.
+              menu.addRepeatingTask(rhythmFor, pattern, today);
+              setRhythmFor(null);
+              notifyChanged();
+            }}
+          />
+        ) : null}
+      </Sheet>
     </Screen>
   );
 }
@@ -94,4 +156,8 @@ const styles = StyleSheet.create({
   empty: { fontFamily: fonts.ui400, fontSize: 15, color: colors.ink, paddingVertical: 12 },
   undo: { position: 'absolute', left: 20, right: 20, bottom: 34 },
   sheet: { paddingTop: 12, gap: 14 },
+  sheetHead: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  sheetTitle: { flexShrink: 1, fontFamily: fonts.serif500, fontSize: 22, color: colors.ink },
+  side: { minHeight: layout.touch, justifyContent: 'center' },
+  close: { fontFamily: fonts.ui400, fontSize: 14, color: colors.ink },
 });

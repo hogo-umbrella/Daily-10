@@ -268,6 +268,17 @@ export function newRule(p: RepeatPattern, text: string, startDate: string): Repe
   return { ...p, start_date: startDate, text, ended_on: null };
 }
 
+/**
+ * Menu → Repeating tasks → "Add a repeating task" (owner change, 5 Dec 2026): the typed text
+ * and the rhythm from the Repeat sheet become a rule that starts today. No text, or
+ * "Does not repeat", makes nothing.
+ */
+export function ruleFromMenu(text: string, pattern: RepeatPattern | null, today: string): RepeatRule | null {
+  const t = text.trim();
+  if (!t || !pattern) return null;
+  return newRule(pattern, t, today);
+}
+
 export type ReadyKey = 'none' | 'day' | 'weekday' | 'week' | 'month_day' | 'month_nth' | 'year';
 export type ReadyChoice = { key: ReadyKey; label: string; rule: RepeatPattern | null };
 

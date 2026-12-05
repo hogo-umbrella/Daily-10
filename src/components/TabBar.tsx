@@ -16,13 +16,19 @@ export function TabBarContainer({ children, style, ...rest }: ViewProps & { chil
 type TabButtonProps = PressableProps & {
   children: string;
   isFocused?: boolean;
+  /** Called on every tap, also when the tab is already active. */
+  onTap?: () => void;
 };
 
 /** One tab: the active tab is weight 600 with a 2 px ink line on top. */
-export function TabButton({ children, isFocused, ...props }: TabButtonProps) {
+export function TabButton({ children, isFocused, onTap, onPress, ...props }: TabButtonProps) {
   return (
     <Pressable
       {...props}
+      onPress={(e) => {
+        onPress?.(e);
+        onTap?.();
+      }}
       accessibilityRole="tab"
       accessibilityState={{ selected: !!isFocused }}
       accessibilityLabel={children}

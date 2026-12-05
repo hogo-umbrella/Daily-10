@@ -28,7 +28,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { BirthdayBox } from "@/components/BirthdayBox";
+import { BirthdayBoxes } from "@/components/BirthdayBox";
 import { MilestoneCard, MomentBar, type Moment } from "@/components/Moments";
 import { ChooseSheet } from "@/components/ChooseSheet";
 import { ReviewBar } from "@/components/ReviewBar";
@@ -44,6 +44,7 @@ import {
 import { Screen } from "@/components/Screen";
 import { TaskSheet } from "@/components/TaskSheet";
 import { TopBar } from "@/components/TopBar";
+import { onTodayTabPress } from "@/components/todayTab";
 import { UndoBar } from "@/components/UndoBar";
 import { useReducedMotion } from "@/components/useReducedMotion";
 import { notifyChanged, progress, repo, useDataVersion, useTodayKey } from "@/data";
@@ -276,8 +277,8 @@ export default function Today() {
         const target =
           cardY.current +
           (count < 10
-            ? (count + 1) * layout.row
-            : count * layout.row + layout.touch) +
+            ? (count + 1) * layout.cardRow
+            : count * layout.cardRow + layout.touch) +
           8;
         const visibleBottom = scroll.y.value + scroll.height.value;
         if (target > visibleBottom) {
@@ -384,6 +385,22 @@ export default function Today() {
     setDate(today);
   };
 
+  // Tapping the Today tab always comes back to today's card, at the top.
+  const todayRef = useRef(today);
+  useEffect(() => {
+    todayRef.current = today;
+  }, [today]);
+  useEffect(
+    () =>
+      onTodayTabPress(() => {
+        setUndo(null);
+        pageX.set(0);
+        setDate(todayRef.current);
+        scrollRef.current?.scrollTo({ y: 0, animated: false });
+      }),
+    [pageX, scrollRef],
+  );
+
   const chooseLine = chooseFor
     ? lines.find((l) => l.id === chooseFor)
     : undefined;
@@ -487,7 +504,13 @@ export default function Today() {
                       />
                     ) : null}
                     {date === today ? <ReviewBar reduced={reduced} /> : null}
-                    <BirthdayBox names={birthdays} />
+                    <BirthdayBoxes
+                      birthdays={birthdays}
+                      onClose={(id) => {
+                        repo.dismissBirthday(id, date);
+                        notifyChanged();
+                      }}
+                    />
                     <View
                       onLayout={(e) => {
                         cardY.current = e.nativeEvent.layout.y;

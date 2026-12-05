@@ -37,3 +37,11 @@ Build these exactly. Only item 18 still needs a check on a real phone.
 - Progress: Week · Month · Year; colours green / orange / red by the on-schedule rule; strength and levels per resolution.
 - Words: resolutions (Move, Eat healthy, Sleep, Reading), habits under them, habit lines, tasks.
 - English only for now.
+
+## Owner changes, 5 Dec 2026
+These override the spec where they differ.
+- 5 Dec 2026 — Today tab: tapping it always jumps back to today's card, also when Today is already the active tab and another day is shown.
+- 5 Dec 2026 — More room on the card: Today card lines are 60 high (was 52); circle and text stay vertically centred, tap areas at least 44. Other rows (Menu, Later) stay 52.
+- 5 Dec 2026 — No sample data: the app starts completely empty. The development seeds no longer run on start (only from the dev-only `/dev` route). A one-time migration (database version 4) empties everything already on the phone (resolutions, habits, tasks, repeating tasks, birthdays, projects, history, reminders and review settings back to defaults) and shows onboarding again (Welcome → Reminders). It runs once per phone; sign-in/sync state is left alone.
+- 5 Dec 2026 — Birthday boxes: one box per birthday, stacked 10 apart, each with a "×" (44 pt tap area, VoiceOver "Close <Name>'s birthday"). "×" = taken care of: gone for that day only, stored per birthday per date (table birthday_dismissal); it shows again next year. No Undo (nothing is deleted).
+- 5 Dec 2026 — Menu → Repeating tasks gets a faint last line "Add a repeating task": type the task (done saves), then the Repeat sheet; the rule starts today and lands on today's card when today matches. Choosing "Does not repeat" adds nothing.

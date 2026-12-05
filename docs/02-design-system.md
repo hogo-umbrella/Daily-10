@@ -38,18 +38,18 @@ No pure black, no gradients. Orange and red are used only in Progress and the we
 - Top bar 44 high: title or Back on the left, Menu on the right.
 - Tab bar 56 high: Today, Later, Progress; the active tab is weight 600 with a 2 px ink line on top.
 - Primary button: 52 high, radius 8, ink background, card-coloured text. Secondary: same with 1 px ink border.
-- Cards: radius 4, soft shadow (0 12 28 rgba(60,40,20,0.14)), rows 52 high on the Today card, circle 11 with 1.5 border.
+- Cards: radius 4, soft shadow (0 12 28 rgba(60,40,20,0.14)), rows 60 high on the Today card (owner change, 5 Dec 2026; was 52), circle 11 with 1.5 border.
 - Highlight row: same as any line, text weight 600. No coloured band.
 - Give cards room: at least 10 to 14 between blocks.
 
 ## Components
-- Card line (52 high): rest / done (struck, filled green circle) / highlight (bold) / typing (caret) / first empty line with faint "Add a task" (#787063) / repeating (short rhythm in 12 px muted text on the right).
+- Card line (60 high; circle and text vertically centred, tap areas at least 44): rest / done (struck, filled green circle) / highlight (bold) / typing (caret) / first empty line with faint "Add a task" (#787063) / repeating (short rhythm in 12 px muted text on the right).
 - Field: label 13 above; box 48 high, radius 8; focused = 2 px green border and green caret.
 - Segments: equal buttons 44 high, radius 8, selected = ink (navigation) or green (choices).
 - Switch-style choice: pill with Yes / No.
 - Sheet: slides up, radius 16 top, dimmed screen behind.
 - Undo bar: ink background, card-coloured text, "Undo" on the right, 5 seconds.
-- Birthday box (only rendered when there is a birthday that day; otherwise nothing, no reserved space): birthday colour, radius 8, 40 high, "<Name>'s birthday today".
+- Birthday box (only rendered when there is a birthday that day; otherwise nothing, no reserved space): birthday colour, radius 8, 40 high, "<Name>'s birthday today". One box per birthday, stacked 10 apart, each with a small "×" on the right (44 pt tap area, VoiceOver "Close <Name>'s birthday"): taken care of, gone for that day only (owner change, 5 Dec 2026).
 
 ## Keyboards
 Use the phone's own system keyboard everywhere. Do not build a custom keyboard. The drawn keyboards in the designs only show which type opens; their colours are not a spec.

@@ -1,5 +1,7 @@
 import {
   birthdayFallsOn,
+  birthdaysToShow,
+  closeBirthdayLabel,
   birthdayText,
   dayInput,
   isoWeekNumber,
@@ -120,5 +122,44 @@ describe('repeating tasks list', () => {
     expect(ruleIsActive(r, '2026-12-05')).toBe(true);
     expect(ruleIsActive({ ...r, ended_on: '2026-12-04' }, '2026-12-05')).toBe(false);
     expect(ruleIsActive({ ...r, ends_type: 'after_count', count: 1 }, '2026-12-05')).toBe(false);
+  });
+});
+
+describe('birthday boxes and "×" (owner change, 5 Dec 2026)', () => {
+  const lotte = { id: 'b1', name: 'Lotte', day: 5, month: 12 };
+  const anna = { id: 'b2', name: 'Anna', day: 5, month: 12 };
+  const tom = { id: 'b3', name: 'Tom', day: 6, month: 12 };
+  const leap = { id: 'b4', name: 'Mila', day: 29, month: 2 };
+  const all = [lotte, anna, tom, leap];
+
+  it('gives one box per birthday on the day, sorted by name', () => {
+    expect(birthdaysToShow(all, [], '2026-12-05').map((b) => b.name)).toEqual(['Anna', 'Lotte']);
+    expect(birthdaysToShow(all, [], '2026-12-07')).toEqual([]);
+  });
+
+  it('a closed box is gone for that date only, the other box stays', () => {
+    const dismissed = [{ birthday_id: 'b1', date: '2026-12-05' }];
+    expect(birthdaysToShow(all, dismissed, '2026-12-05').map((b) => b.name)).toEqual(['Anna']);
+  });
+
+  it('a close does not carry to another birthday on another day', () => {
+    const dismissed = [{ birthday_id: 'b1', date: '2026-12-05' }];
+    expect(birthdaysToShow(all, dismissed, '2026-12-06').map((b) => b.name)).toEqual(['Tom']);
+  });
+
+  it('shows again next year', () => {
+    const dismissed = [{ birthday_id: 'b1', date: '2026-12-05' }];
+    expect(birthdaysToShow(all, dismissed, '2027-12-05').map((b) => b.name)).toEqual(['Anna', 'Lotte']);
+  });
+
+  it('29 February closed on 28 February in a non-leap year, back on 29 February in a leap year', () => {
+    const dismissed = [{ birthday_id: 'b4', date: '2027-02-28' }];
+    expect(birthdaysToShow(all, [], '2027-02-28').map((b) => b.name)).toEqual(['Mila']);
+    expect(birthdaysToShow(all, dismissed, '2027-02-28')).toEqual([]);
+    expect(birthdaysToShow(all, dismissed, '2028-02-29').map((b) => b.name)).toEqual(['Mila']);
+  });
+
+  it('VoiceOver label on the ×', () => {
+    expect(closeBirthdayLabel('Lotte')).toBe('Close Lotte’s birthday');
   });
 });

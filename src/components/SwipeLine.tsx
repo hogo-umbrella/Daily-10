@@ -14,7 +14,7 @@ import { CardLine, type CardLineData } from "./CardLine";
 
 /** Width of the revealed Done / Delete button. */
 const ACTION_W = 104;
-const ROW = layout.row;
+const ROW = layout.cardRow;
 
 export type DragState = {
   /** Index of the lifted line, −1 when nothing is lifted. */

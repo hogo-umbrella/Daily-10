@@ -15,6 +15,7 @@ import {
   planRuleChange,
   readyChoices,
   ruleForUnit,
+  ruleFromMenu,
   shortRhythm,
   stopRepeating,
   type RepeatRule,
@@ -443,5 +444,50 @@ describe('ruleForUnit (Custom: the defaults when the unit changes)', () => {
     expect(ruleForUnit('month', THU_1_APRIL)).toMatchObject({ unit: 'month', month_mode: 'day_of_month', day_of_month: 1 });
     expect(ruleForUnit('year', THU_1_APRIL)).toMatchObject({ unit: 'year', month: 4, day_of_month: 1 });
     expect(year(ruleForUnit('day', THU_1_APRIL).start_date)).toBe(2027);
+  });
+});
+
+describe('Menu → Repeating tasks → Add a repeating task (owner change, 5 Dec 2026)', () => {
+  const today = '2026-12-05'; // a Saturday
+
+  it('makes a rule from the typed text and the chosen rhythm, starting today', () => {
+    const r = ruleFromMenu('  Water the plants ', ruleForUnit('day', today), today);
+    expect(r).not.toBeNull();
+    expect(r!.text).toBe('Water the plants');
+    expect(r!.start_date).toBe(today);
+    expect(r!.ended_on).toBeNull();
+    expect(shortRhythm(r!)).toBe('every day');
+  });
+
+  it('every ready choice that includes today puts a copy on today\'s card', () => {
+    // Today is a Saturday, so "Every weekday" is the one ready choice that skips today.
+    for (const c of readyChoices(today)) {
+      if (!c.rule || c.key === 'weekday') continue;
+      const r = ruleFromMenu('Task', { ...c.rule, start_date: today }, today)!;
+      const copies = copiesForDay([{ ...r, id: 'new' }], today, today, [], []);
+      expect(copies).toEqual([{ repeat_rule_id: 'new', text: 'Task', occurrence_date: today }]);
+    }
+  });
+
+  it('a rhythm that does not fall on today starts later, not today', () => {
+    const weekdays = readyChoices(today).find((c) => c.key === 'weekday')!.rule!;
+    const w = { ...ruleFromMenu('Stand-up', weekdays, today)!, id: 'w' };
+    expect(copiesForDay([w], today, today, [], [])).toEqual([]);
+    expect(firstOccurrenceOnOrAfter(w, today)).toBe('2026-12-07');
+    // Every week on Monday, made on a Saturday.
+    const monday = { ...ruleForUnit('week', today), weekdays: [1] };
+    const r = { ...ruleFromMenu('Bins out', monday, today)!, id: 'r' };
+    expect(copiesForDay([r], today, today, [], [])).toEqual([]);
+    expect(firstOccurrenceOnOrAfter(r, today)).toBe('2026-12-07');
+  });
+
+  it('the start date is today even when the sheet gives another day', () => {
+    const r = ruleFromMenu('Task', { ...ruleForUnit('day', '2026-01-01') }, today)!;
+    expect(r.start_date).toBe(today);
+  });
+
+  it('no text or "Does not repeat" makes nothing', () => {
+    expect(ruleFromMenu('   ', ruleForUnit('day', today), today)).toBeNull();
+    expect(ruleFromMenu('Task', null, today)).toBeNull();
   });
 });

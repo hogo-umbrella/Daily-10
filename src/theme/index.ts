@@ -35,6 +35,8 @@ export const layout = {
   ...tokens.layout,
   frameWidth: tokens.layout.frame[0],
   frameHeight: tokens.layout.frame[1],
+  /** A line on the Today card: 60 high (owner change, 5 Dec 2026; was 52). Other rows stay 52. */
+  cardRow: 60,
 };
 export const rules = tokens.rules;
 

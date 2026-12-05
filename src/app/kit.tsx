@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { BirthdayBox } from '@/components/BirthdayBox';
+import { BirthdayBoxes } from '@/components/BirthdayBox';
 import { PrimaryButton, SecondaryButton } from '@/components/Buttons';
 import { DayCard } from '@/components/DayCard';
 import { Field } from '@/components/Field';
@@ -25,7 +25,7 @@ export default function Kit() {
       <TopBar back={{ label: 'Back' }} title="Kit" right="none" />
       <ScrollView contentContainerStyle={styles.content} style={{ marginHorizontal: -20 }}>
         <Text style={styles.h}>Card lines: done, highlight, repeat rhythm, ten filled lines</Text>
-        <BirthdayBox names={['Lotte']} />
+        <BirthdayBoxes birthdays={[{ id: 'kit', name: 'Lotte' }]} onClose={() => {}} />
         <DayCard
           lines={[
             { id: '1', text: 'Kitchen quote', highlight: true, done: true },
