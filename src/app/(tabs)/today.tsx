@@ -1,3 +1,4 @@
+import { router, type Href } from "expo-router";
 import {
   useCallback,
   useEffect,
@@ -587,6 +588,13 @@ export default function Today() {
           );
         }}
         rhythmText={habit?.rhythm}
+        onRhythm={() => {
+          if (!sheetLine?.habit_id) return;
+          const habitId = sheetLine.habit_id;
+          closeSheet();
+          // The habit's edit screen in the Menu.
+          setTimeout(() => router.push(`/menu/habit?id=${habitId}&from=today` as Href), 280);
+        }}
       />
       <RepeatDeleteDialog
         ask={askDelete}

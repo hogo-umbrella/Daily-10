@@ -7,6 +7,7 @@ import { getDb } from './db';
 import { firstDay, runMidnight } from './repo';
 import { seedLaterSamples } from './dev';
 import { seedIfEmpty } from './seed';
+import { ensureSettings } from './menuRepo';
 
 let started = false;
 
@@ -16,6 +17,7 @@ export function startData() {
   getDb();
   const today = todayKey();
   firstDay(today);
+  ensureSettings();
   if (__DEV__) {
     seedIfEmpty(today);
     seedLaterSamples(today);
@@ -72,3 +74,4 @@ export function useTodayKey(): string {
 }
 
 export * as repo from './repo';
+export * as menu from './menuRepo';

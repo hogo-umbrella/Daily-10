@@ -1,5 +1,18 @@
 # Changelog
 
+## Phase 6 — 5 Dec 2026 (overnight)
+- Package (with `npx expo install`): expo-notifications (local scheduled notifications only; works in Expo Go on iOS).
+- Real Reminders onboarding: shows the morning and evening times; "Allow reminders" asks the system and plans the messages; "No reminders" turns them off.
+- Reminders: morning card and evening check are planned 7 days ahead as local notifications and re-planned when data changes or the app comes back. The evening check is skipped on a day with nothing open; the weekly review message is skipped for a week already reviewed.
+- Menu with real values (resolution count, repeating count, "N saved", "N on", review day and time).
+- Resolutions and habits (App-Menu, App-Resolution-Add, App-Resolution-Change): list of resolutions with their habits, Add a habit / Add a resolution, Change… sheet (Rename…, Pause / Resume, Not this year, Delete… with a confirmation), paused resolutions greyed at the bottom, "Not this year ›" list with Bring back.
+- Habit screen: name, How often (every day / times a week with a stepper / set days), Choose what it is each day with choices, card preview, Save / Add habit, Pause this habit, Delete… . Every change writes a habit_change row. A new habit starts tomorrow; edits, pause and resume apply from today, and today's and later opened cards are updated (untouched habit lines leave; returning habits come back in their place).
+- The habit sheet's "Rhythm…" on Today opens the habit screen.
+- Repeating tasks list: rhythm on the right, tap to change the rhythm (from today), swipe left to Stop with Undo.
+- Birthdays: list by date, add / change (name, day, month chips), swipe left to delete with Undo. 29 February shows on 28 February in other years.
+- Reminders, Weekly review (Remind me, day, time, Past weeks), Past weeks with a week detail, Account and data (Export my data as JSON through the share sheet, Delete everything… back to Welcome).
+- Pure rules with tests: `src/lib/resolutions.ts`, `src/lib/reminders.ts` (124 tests in all).
+
 ## Phase 5 — 5 Dec 2026 (overnight)
 - Repeating tasks. The rule maths is written in plain TypeScript in `src/lib/repeat.ts` (no new package), with 47 tests written first: every ready choice for two years, the 29th–31st on the month's last day, 29 February → 28 February, "last Friday", nth weekday, never / on a date / after n times, every 2 weeks / 3 days / 3 months / 2 years, Stop repeating, Only today's (exception), rename and changed rule from a day on (old rule ended, new rule), copies made only for the day that is opened or reached, and the midnight rule (every-day / weekday copies dropped, other rhythms to Next with their day).
 - Copies of a repeating task appear by themselves when a day is opened or reached (never ahead); they are never the highlight, so a highlight does not carry to the next copy.

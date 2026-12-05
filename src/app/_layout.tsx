@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { startData } from '@/data';
+import { useReminderScheduler } from '@/notifications';
 import { colors } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -20,6 +21,7 @@ SplashScreen.preventAutoHideAsync();
 startData();
 
 export default function RootLayout() {
+  useReminderScheduler();
   const [loaded, error] = useFonts({
     InstrumentSans_400Regular,
     InstrumentSans_500Medium,

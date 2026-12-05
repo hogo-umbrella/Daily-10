@@ -57,12 +57,7 @@ export function seedIfEmpty(today: string) {
       newId(), now, now, today,
     );
 
-    for (const [kind, time] of [['morning', '07:15'], ['evening', '21:00']]) {
-      d.runSync('INSERT INTO reminder (id, created_at, updated_at, kind, time, enabled) VALUES (?, ?, ?, ?, ?, 1)',
-        newId(), now, now, kind, time);
-    }
-    d.runSync(`INSERT INTO review_settings (id, created_at, updated_at, remind_me, weekday, time) VALUES (?, ?, ?, 1, 7, '10:00')`,
-      newId(), now, now);
+    // Reminders and review settings: the defaults from ensureSettings() (07:15, 21:00, Sunday 10:00).
 
     for (const name of ['Renovation', 'New York trip', 'Garden']) {
       d.runSync(`INSERT INTO project (id, created_at, updated_at, name, status) VALUES (?, ?, ?, ?, 'active')`,

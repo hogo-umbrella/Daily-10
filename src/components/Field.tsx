@@ -34,7 +34,7 @@ export function Field({ label, style, onFocus, onBlur, inputRef, ...rest }: Prop
 
 const styles = StyleSheet.create({
   wrap: { gap: 6 },
-  label: { fontFamily: fonts.ui400, fontSize: 13, color: colors.mutedStrong },
+  label: { fontFamily: fonts.ui500, fontSize: 13, color: colors.mutedStrong },
   box: {
     minHeight: layout.field,
     borderRadius: layout.radius,

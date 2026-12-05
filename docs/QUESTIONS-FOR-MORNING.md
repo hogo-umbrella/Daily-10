@@ -44,3 +44,23 @@
 - Ends "After a number of times" starts at 10; "On a date" starts one year after the task's day.
 - When a rule is custom, level 1 shows no radio on; Custom… is bold.
 - Choosing a weekly rule on a day it does not fall on (e.g. Mon/Thu chosen on a Tuesday): that day's task stays and is linked to the rule.
+
+## Phase 6
+- New habit starts tomorrow (as the design caption says); edits, pause and resume apply from today. OK?
+- Onboarding Reminders screen shows the times but they cannot be changed there (change them in Menu → Reminders).
+- "No reminders" in onboarding also turns off the weekly review "Remind me".
+- A paused habit is shown greyed with "paused ›"; Pause / Delete on the habit screen go back to the list.
+- Deleting a habit (or resolution) deletes its history too; the sheet says "This cannot be undone." Text chosen: "Its 2 habits and every week you ticked them are deleted too. This cannot be undone."
+- Habit choices are edited inline; emptying a choice removes it; a choice's usual time is kept but cannot be edited here.
+- Times a week uses a − / + stepper (1–7).
+- Birthday sheet: name, a Day field with the number pad, and twelve month chips (no date picker package).
+- Reminder time sheet: a number pad field, no ready chips.
+- Evening check is not sent on a day with nothing open; reminders are planned 7 days ahead and re-planned when things change or the app opens.
+- Menu row "Weekly review" shows "Off" when Remind me is off.
+- Repeating tasks: Stop has Undo (no question); a changed rhythm applies from today.
+- Past weeks and the week detail are my own design (no PNG): week rows with seven day dots and a score.
+- "Signed in as" shows "Not signed in · this phone only"; Sign out is hidden until there are accounts.
+- Export my data = all data as JSON through the share sheet (text).
+- Delete everything… asks first, then goes back to Welcome with an empty app (no sample data).
+- Field labels changed to weight 500 to match the habit screen design.
+- If notification permission is denied, Menu → Reminders shows: "Notifications for Daily 10 are off in the phone’s Settings, so nothing is sent."

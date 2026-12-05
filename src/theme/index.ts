@@ -63,3 +63,10 @@ export const type = {
   },
   link: { fontFamily: fonts.ui500, fontSize: 14, color: colors.ink },
 } as const;
+
+/** Ring colours by the on-schedule rule (Progress and the weekly review only). */
+export const scoreColours = {
+  green: colors.green,
+  orange: colors.progressOrange,
+  red: colors.progressRed,
+} as const;

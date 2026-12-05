@@ -16,6 +16,8 @@ import {
 } from '@/lib/repeat';
 import { checkHighlight, defaultDayOrder, planMidnight, type HighlightCheck } from '@/lib/rules';
 import { planMove, type MoveTarget } from '@/lib/tasks';
+import { birthdayFallsOn } from '@/lib/reminders';
+import { linesToRemove, placeNewHabitLines } from '@/lib/resolutions';
 import type { Habit, HabitChoice, Task } from '@/lib/types';
 import { getDb, newId, nowIso } from './db';
 
@@ -392,22 +394,24 @@ export function ensureDay(date: string, today: string) {
     }
 
     if (opened) {
-      // Times-a-week lines that are no longer due and were never touched leave the card.
-      for (const h of habits) {
-        const row = byHabit.get(h.id);
-        if (h.rhythm_type !== 'times_per_week' || !row || dueIds.has(h.id)) continue;
-        if (row.done || row.skipped || row.choice_text || row.is_highlight || row.deleted_at) continue;
-        d.runSync('DELETE FROM task WHERE id = ?', row.id);
-      }
+      // Habit lines that are no longer due (week's count reached, habit paused or set aside,
+      // rhythm changed) and were never touched leave the card.
+      const stale = linesToRemove(
+        existing.map((e) => ({ ...e, done: !!e.done, skipped: !!e.skipped, is_highlight: !!e.is_highlight })),
+        dueIds,
+      );
+      for (const id of stale) d.runSync('DELETE FROM task WHERE id = ?', id);
       if (added.length) {
-        // New habits (added since the day was opened) go after the existing habit lines,
-        // new repeat copies after the habits and the existing copies.
-        const lines = allDayTasks(date);
+        // New habits (added or resumed since the day was opened) go among the habit lines in
+        // their set order; new repeat copies after the habits and the existing copies.
+        const habitPos = new Map(habits.map((h) => [h.id, h.position]));
+        const lines = allDayTasks(date).map((t) => ({
+          ...t,
+          habitPosition: t.habit_id ? (habitPos.get(t.habit_id) ?? 0) : undefined,
+        }));
         const kept = lines.filter((t) => !added.includes(t.id));
         const newOnes = lines.filter((t) => added.includes(t.id));
-        const ordered = [...kept];
-        const lastHabit = kept.reduce((acc, t, i) => (t.habit_id ? i : acc), -1);
-        ordered.splice(lastHabit + 1, 0, ...newOnes.filter((t) => t.habit_id));
+        const ordered = placeNewHabitLines(kept, newOnes.filter((t) => t.habit_id));
         const lastFixed = ordered.reduce((acc, t, i) => (t.habit_id || t.repeat_rule_id ? i : acc), -1);
         ordered.splice(lastFixed + 1, 0, ...newOnes.filter((t) => !t.habit_id));
         writePositions(ordered.map((t) => t.id));
@@ -535,8 +539,14 @@ export function setHighlight(id: string, on: boolean): HighlightCheck {
 
 export function birthdaysOn(date: string): string[] {
   const { day, month } = dayAndMonth(date);
+  // 29 February also shows on 28 February in a year without it.
   return getDb()
-    .getAllSync<{ name: string }>('SELECT name FROM birthday WHERE day = ? AND month = ? ORDER BY name', day, month)
+    .getAllSync<{ name: string; day: number; month: number }>(
+      'SELECT name, day, month FROM birthday WHERE (day = ? AND month = ?) OR (day = 29 AND month = 2) ORDER BY name',
+      day,
+      month,
+    )
+    .filter((r) => birthdayFallsOn(r.day, r.month, date))
     .map((r) => r.name);
 }
 

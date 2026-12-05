@@ -1,4 +1,5 @@
 // The six Menu rows (docs/01-product-spec.md → Menu, App-Menu.png).
+import { firstOccurrenceOnOrAfter, type RepeatPattern } from './repeat';
 
 export type MenuSection = {
   slug: string;
@@ -39,4 +40,10 @@ export const MENU_SECTIONS: MenuSection[] = [
 
 export function findMenuSection(slug: string): MenuSection | undefined {
   return MENU_SECTIONS.find((s) => s.slug === slug);
+}
+
+/** A repeating task still running from `today` on (for Menu → Repeating tasks). */
+export function ruleIsActive(r: RepeatPattern & { ended_on?: string | null }, today: string): boolean {
+  if (r.ended_on && r.ended_on < today) return false;
+  return firstOccurrenceOnOrAfter(r, today) !== null;
 }

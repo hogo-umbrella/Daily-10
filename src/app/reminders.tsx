@@ -1,23 +1,44 @@
+import { useState } from 'react';
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton, TextButton } from '@/components/Buttons';
 import { Screen } from '@/components/Screen';
 import { TopBar } from '@/components/TopBar';
-import { repo } from '@/data';
+import { menu, repo } from '@/data';
+import { reviewShort } from '@/lib/reminders';
+import { requestPermission, rescheduleReminders } from '@/notifications';
 import { colors, fonts, layout } from '@/theme';
 
-// Placeholder for onboarding 2 of 2 (Flow-03-Rhythm.png). Times and the permission
-// request are built in Phase 6; for now both buttons lead to Today.
-const ROWS = [
-  { n: 'Morning', d: 'Your card for today', t: '07:15' },
-  { n: 'Evening check', d: 'What is still open today', t: '21:00' },
-  { n: 'Weekly review', d: 'Time to look back', t: 'Sun 10:00' },
-];
-
+/**
+ * Onboarding 2 of 2 (Flow-03-Rhythm.png): the three reminders with their default times
+ * (changed later in Menu → Reminders and Menu → Weekly review). One permission request.
+ */
 export default function Reminders() {
+  const [busy, setBusy] = useState(false);
+  const [rows] = useState(() => {
+    const r = menu.getReminders();
+    const time = (k: 'morning' | 'evening') => r.find((x) => x.kind === k)?.time ?? '';
+    return [
+      { n: 'Morning', d: 'Your card for today', t: time('morning') },
+      { n: 'Evening check', d: 'What is still open today', t: time('evening') },
+      { n: 'Weekly review', d: 'Time to look back', t: reviewShort(menu.getReview()) },
+    ];
+  });
   const toToday = () => {
     repo.onboarding.markSeen();
     router.replace('/today');
+  };
+  const allow = async () => {
+    if (busy) return;
+    setBusy(true);
+    menu.setAllReminders(true);
+    // The phone's own question, asked once.
+    if (await requestPermission()) await rescheduleReminders();
+    toToday();
+  };
+  const none = () => {
+    menu.setAllReminders(false);
+    toToday();
   };
   return (
     <Screen bottomInset style={styles.screen}>
@@ -26,8 +47,8 @@ export default function Reminders() {
         When do you want to hear from me?
       </Text>
       <View style={styles.card}>
-        {ROWS.map((r, i) => (
-          <View key={r.n} style={[styles.row, i < ROWS.length - 1 && styles.rowBorder]}>
+        {rows.map((r, i) => (
+          <View key={r.n} style={[styles.row, i < rows.length - 1 && styles.rowBorder]}>
             <View style={{ flex: 1 }}>
               <Text style={styles.name}>{r.n}</Text>
               <Text style={styles.desc}>{r.d}</Text>
@@ -40,8 +61,8 @@ export default function Reminders() {
       </View>
       <Text style={styles.note}>One message per moment. None if it is already done.</Text>
       <View style={styles.actions}>
-        <PrimaryButton label="Allow these three reminders" onPress={toToday} />
-        <TextButton label="No reminders, I will open the app myself" onPress={toToday} />
+        <PrimaryButton label="Allow these three reminders" onPress={allow} />
+        <TextButton label="No reminders, I will open the app myself" onPress={none} />
       </View>
     </Screen>
   );

@@ -2,7 +2,7 @@
 
 Overnight build started 4 Dec 2026, 23:55.
 
-Phase: 0 to 5 done (shell, design system, Today with data, task sheet, Later tab, repeating tasks). Next: Phase 6 (resolutions, habits, onboarding, Menu).
+Phase: 0 to 6 done (shell, design system, Today with data, task sheet, Later tab, repeating tasks, resolutions / habits / reminders / full Menu). Next: Phase 7 per the build plan.
 
 ## Done
 - Phase 0: Expo SDK 58 + Expo Router + TypeScript, fonts, Jest, ESLint, Welcome screen, Reminders placeholder.
@@ -11,7 +11,23 @@ Phase: 0 to 5 done (shell, design system, Today with data, task sheet, Later tab
 
 - Phase 3: the task sheet (ordinary task, habit, Later version), Move to with Undo, one-highlight rule in the sheet.
 - Phase 5: repeating tasks (rule maths in `src/lib/repeat.ts` with tests, copies made when a day is opened, Repeat sheet with ready choices and Custom, short rhythm on lines and rows, the delete question, rename / change from a day on, midnight rules).
+- Phase 6: real Reminders onboarding with local notifications (expo-notifications), the full Menu: Resolutions and habits (Change… sheet, Pause / Resume, Not this year / Bring back, Delete…, habit screen with habit_change rows), Repeating tasks, Birthdays, Reminders, Weekly review with Past weeks, Account and data. Habit sheet Rhythm… opens the habit screen.
 - Phase 4: the Later tab (Next with labels and the one-week bundle + Review, Someday, Projects, project card, step sheet, Pick a day, new project card, swipe rules with Undo, empty states, "Add a task").
+
+## Verified in Phase 6 (screenshots, iPhone 17 simulator)
+- Menu shows real values; Resolutions list matches App-Menu second phone; Change… sheet matches App-Resolution-Change.
+- New habit "Stretch" (set days Mon + Sun) under Reading: not on Sat 5 Dec, on Sun 6 Dec. Habit sheet Rhythm… opened its habit screen ("‹ Today"); Pause this habit took it off Sunday.
+- Pause Move: Move goes to the bottom greyed with Resume; its lines left today and every later opened day (checked in the database); Resume put them back in their old places. A habit_change row is written.
+- Not this year on Move: it leaves the list, "Not this year 1 ›" shows; the Not this year screen lists "2 habits · set aside 5 December"; Bring back returned it (and its lines to the cards).
+- Birthday Noor on 6 December added: listed by date, and "Noor's birthday today" shows above the Sun 6 December card.
+- Reminders, Weekly review, Repeating tasks, Birthdays and Account screens match their App-Menu frames.
+- `npx tsc --noEmit`, `npx expo lint`, `npx jest` (124 tests) pass.
+
+## Not verified in Phase 6
+- Actual notification delivery and the system permission dialog (Allow in onboarding): scheduling is built and the plan is unit-tested, not seen arriving.
+- Delete… of a resolution / habit and Delete everything…: built with confirmations, not tapped (to keep the sample data for the morning).
+- Past weeks with real weeks (the sample data has no finished week: "No weeks yet."), the week detail, Export share sheet, time sheets, the repeating rhythm sheet and Stop with Undo, birthday swipe delete: built, not seen in a screenshot.
+- The simulator database now also has Phase 6 test data: habit "Stretch" (paused) under Reading, birthday Noor on 6 December.
 
 ## Verified in Phase 5 (screenshots, iPhone 17 simulator)
 - Swiping ahead to Fri 1 January: "Send invoice" is on the card with "every month, 1st" on the right (copy made when the day was opened).
@@ -76,4 +92,4 @@ Metro is running in the background on port 8081, started from the project folder
 (macOS refused its `osascript` call), so start without `--ios` and open the URL instead.
 For the owner: `npx expo start` in the project folder, then scan the QR code with Expo Go on your phone.
 
-Last heartbeat: Sat 05 Dec 01:31
+Last heartbeat: Sat 05 Dec 01:52 (free disk 3.9 GB)

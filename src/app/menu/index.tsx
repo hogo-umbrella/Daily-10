@@ -2,27 +2,34 @@ import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Screen } from '@/components/Screen';
 import { TopBar } from '@/components/TopBar';
+import { useMemo } from 'react';
+import { menu, useDataVersion, useTodayKey } from '@/data';
 import { MENU_SECTIONS } from '@/lib/menu';
+import { remindersOnText, reviewSummary } from '@/lib/reminders';
+import { resolutionCountText } from '@/lib/resolutions';
 import { colors, fonts } from '@/theme';
-
-// Right-hand values are placeholders from the sample data until the data layer exists.
-const PLACEHOLDER_VALUES: Record<string, string> = {
-  resolutions: '4 resolutions',
-  repeating: '3',
-  birthdays: '5 saved',
-  reminders: '2 on',
-  'weekly-review': 'Sunday 10:00',
-  account: '',
-};
 
 /** Menu: six rows, each opens one screen (App-Menu.png, first phone). */
 export default function Menu() {
+  const today = useTodayKey();
+  const version = useDataVersion();
+  const values = useMemo<Record<string, string>>(() => {
+    void version;
+    return {
+      resolutions: resolutionCountText(menu.countShownResolutions()),
+      repeating: String(menu.listRepeating(today).length),
+      birthdays: `${menu.listBirthdays().length} saved`,
+      reminders: remindersOnText(menu.getReminders()),
+      'weekly-review': reviewSummary(menu.getReview()),
+      account: '',
+    };
+  }, [version, today]);
   return (
     <Screen>
       <TopBar title="Menu" right="close" />
       <View style={styles.list}>
         {MENU_SECTIONS.map((s) => {
-          const value = PLACEHOLDER_VALUES[s.slug];
+          const value = values[s.slug];
           return (
             <Pressable
               key={s.slug}
