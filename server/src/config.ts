@@ -1,0 +1,37 @@
+// Settings come from environment variables (set in the Render dashboard).
+
+export type Config = {
+  /** Public address of this service, e.g. https://daily-10.onrender.com (no trailing slash). */
+  publicUrl: string;
+  databaseUrl: string;
+  googleClientId: string;
+  googleClientSecret: string;
+  /** The one Google account that may sign in. */
+  ownerEmail: string;
+  /** The owner's time zone, for "today" and the past-date rule. */
+  ownerTz: string;
+  port: number;
+};
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const publicUrl = (env.PUBLIC_URL || env.RENDER_EXTERNAL_URL || `http://localhost:${env.PORT || 3000}`).replace(/\/+$/, '');
+  return {
+    publicUrl,
+    databaseUrl: env.DATABASE_URL || '',
+    googleClientId: env.GOOGLE_CLIENT_ID || '',
+    googleClientSecret: env.GOOGLE_CLIENT_SECRET || '',
+    ownerEmail: (env.OWNER_EMAIL || '').trim().toLowerCase(),
+    ownerTz: env.OWNER_TZ || 'Europe/Amsterdam',
+    port: Number(env.PORT || 3000),
+  };
+}
+
+/** What is still missing before sign-in can work (shown on the home page and in logs). */
+export function missingSettings(c: Config): string[] {
+  const out: string[] = [];
+  if (!c.databaseUrl) out.push('DATABASE_URL');
+  if (!c.googleClientId) out.push('GOOGLE_CLIENT_ID');
+  if (!c.googleClientSecret) out.push('GOOGLE_CLIENT_SECRET');
+  if (!c.ownerEmail) out.push('OWNER_EMAIL');
+  return out;
+}

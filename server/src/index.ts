@@ -1,0 +1,18 @@
+// Start the service (Render runs `npm start`).
+import { buildApp } from './app.js';
+import { loadConfig, missingSettings } from './config.js';
+import { migrate, pgDb } from './db.js';
+import { googleVerifier } from './oauth.js';
+
+const config = loadConfig();
+const missing = missingSettings(config);
+if (missing.length) console.warn(`Not set yet: ${missing.join(', ')}`);
+if (!config.databaseUrl) {
+  console.error('DATABASE_URL is required.');
+  process.exit(1);
+}
+const db = pgDb(config.databaseUrl);
+await migrate(db);
+buildApp(db, config, googleVerifier(config)).listen(config.port, () => {
+  console.log(`Daily 10 server on port ${config.port}, public address ${config.publicUrl}`);
+});
