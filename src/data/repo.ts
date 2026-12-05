@@ -2,6 +2,7 @@
 // The rules themselves live in src/lib (pure, tested); this file only applies them.
 import { addDays, dayAndMonth, daysFromUntil, weekStart } from '@/lib/dates';
 import { habitRhythmText, habitsForDay } from '@/lib/habits';
+import { canActivate, canAddStep, canPlanStep, MAX_STEPS, newProjectStatus } from '@/lib/later';
 import { checkHighlight, defaultDayOrder, planMidnight, type HighlightCheck } from '@/lib/rules';
 import { planMove, type MoveTarget } from '@/lib/tasks';
 import type { Habit, HabitChoice, RepeatRuleShape, Task } from '@/lib/types';
@@ -255,10 +256,14 @@ export function runMidnight(today: string) {
   const plan = planMidnight(open, today, (id) => rules.get(id));
   const now = nowIso();
   d.withTransactionSync(() => {
-    for (const m of plan.toNext) {
+    // Arrivals go to the end of Next, oldest day first.
+    let pos = endPosition('next', null);
+    const arrivals = [...plan.toNext].sort((a, b) => a.came_from_date.localeCompare(b.came_from_date));
+    for (const m of arrivals) {
       d.runSync(
-        `UPDATE task SET list = 'next', date = NULL, came_from_date = ?, is_highlight = 0, updated_at = ? WHERE id = ?`,
+        `UPDATE task SET list = 'next', date = NULL, came_from_date = ?, is_highlight = 0, position = ?, updated_at = ? WHERE id = ?`,
         m.came_from_date,
+        pos++,
         now,
         m.id,
       );
@@ -427,4 +432,216 @@ export function habitInfo(habitId: string): { resolutionName: string; rhythm: st
   if (!r) return null;
   const h = toHabit(r);
   return { resolutionName: r.r_name, rhythm: habitRhythmText(h) };
+}
+
+// ---------- Later: Next and Someday ----------
+
+/** Open tasks on Next or Someday, in their order. */
+export function listTasks(list: 'next' | 'someday'): Task[] {
+  return getDb()
+    .getAllSync<TaskRow>(
+      `SELECT * FROM task WHERE list = ? AND done = 0 AND deleted_at IS NULL ORDER BY position, created_at`,
+      list,
+    )
+    .map(toTask);
+}
+
+/** "Add a task" on Next or Someday: added by hand, so no "from" label; lands last. */
+export function addListTask(list: 'next' | 'someday', text: string): string {
+  return insertTask({ text: text.trim(), list, date: null, position: endPosition(list, null) });
+}
+
+// ---------- projects ----------
+
+export type Project = {
+  id: string;
+  name: string;
+  by_when: string | null;
+  status: 'active' | 'parked' | 'done';
+  stepCount: number;
+};
+
+export type ProjectStep = {
+  id: string;
+  project_id: string;
+  position: number;
+  text: string;
+  done: boolean;
+  planned_date: string | null;
+};
+
+type StepRow = Omit<ProjectStep, 'done'> & { done: number };
+const toStep = (r: StepRow): ProjectStep => ({ ...r, done: !!r.done });
+
+/** Every project card that is not done: active ones first, then parked, oldest first. */
+export function listProjects(): Project[] {
+  return getDb().getAllSync<Project>(
+    `SELECT p.id, p.name, p.by_when, p.status,
+       (SELECT COUNT(*) FROM project_step s WHERE s.project_id = p.id) AS stepCount
+     FROM project p WHERE p.status <> 'done'
+     ORDER BY CASE p.status WHEN 'active' THEN 0 ELSE 1 END, p.created_at`,
+  );
+}
+
+export function getProject(id: string): Project | null {
+  return listProjects().find((p) => p.id === id) ?? null;
+}
+
+export function activeProjectCount(): number {
+  return getDb().getFirstSync<{ n: number }>(`SELECT COUNT(*) AS n FROM project WHERE status = 'active'`)?.n ?? 0;
+}
+
+export function projectSteps(projectId: string): ProjectStep[] {
+  return getDb()
+    .getAllSync<StepRow>('SELECT * FROM project_step WHERE project_id = ? ORDER BY position, created_at', projectId)
+    .map(toStep);
+}
+
+function insertStep(projectId: string, text: string, position: number): string {
+  const id = newId();
+  const now = nowIso();
+  getDb().runSync(
+    `INSERT INTO project_step (id, created_at, updated_at, project_id, position, text, done) VALUES (?, ?, ?, ?, ?, ?, 0)`,
+    id, now, now, projectId, position, text.trim(),
+  );
+  return id;
+}
+
+/** New project card; it starts parked when three cards are already active. */
+export function createProject(name: string, byWhen: string | null, steps: string[]): string {
+  const id = newId();
+  const now = nowIso();
+  const status = newProjectStatus(activeProjectCount());
+  const d = getDb();
+  d.withTransactionSync(() => {
+    d.runSync(
+      'INSERT INTO project (id, created_at, updated_at, name, by_when, status) VALUES (?, ?, ?, ?, ?, ?)',
+      id, now, now, name.trim(), byWhen?.trim() || null, status,
+    );
+    steps.map((s) => s.trim()).filter(Boolean).slice(0, MAX_STEPS).forEach((s, i) => insertStep(id, s, i));
+  });
+  return id;
+}
+
+export function updateProject(id: string, name: string, byWhen: string | null) {
+  const n = name.trim();
+  if (!n) return;
+  getDb().runSync('UPDATE project SET name = ?, by_when = ?, updated_at = ? WHERE id = ?', n, byWhen?.trim() || null, nowIso(), id);
+}
+
+/** Park a card, or make it active again (refused when three are active). */
+export function setProjectStatus(id: string, status: 'active' | 'parked'): boolean {
+  if (status === 'active' && !canActivate(activeProjectCount())) return false;
+  getDb().runSync('UPDATE project SET status = ?, updated_at = ? WHERE id = ?', status, nowIso(), id);
+  return true;
+}
+
+/** Delete a project and its steps (asked first). Tasks already on a day stay there. */
+export function deleteProject(id: string) {
+  getDb().runSync('DELETE FROM project WHERE id = ?', id);
+}
+
+export function addStep(projectId: string, text: string): string | null {
+  const steps = projectSteps(projectId);
+  if (!canAddStep(steps.length) || !text.trim()) return null;
+  const max = steps.reduce((m, s) => Math.max(m, s.position), -1);
+  return insertStep(projectId, text, max + 1);
+}
+
+export function getStep(id: string): ProjectStep | null {
+  const r = getDb().getFirstSync<StepRow>('SELECT * FROM project_step WHERE id = ?', id);
+  return r ? toStep(r) : null;
+}
+
+/** Write a step back exactly as it was (Undo); re-inserts it if it was deleted. */
+export function restoreStep(s: ProjectStep) {
+  getDb().runSync(
+    `INSERT INTO project_step (id, created_at, updated_at, project_id, position, text, done, planned_date)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET position = excluded.position, text = excluded.text, done = excluded.done,
+       planned_date = excluded.planned_date, updated_at = excluded.updated_at`,
+    s.id, nowIso(), nowIso(), s.project_id, s.position, s.text, s.done ? 1 : 0, s.planned_date,
+  );
+}
+
+export function updateStepText(id: string, text: string) {
+  const v = text.trim();
+  if (!v) return;
+  const d = getDb();
+  d.runSync('UPDATE project_step SET text = ?, updated_at = ? WHERE id = ?', v, nowIso(), id);
+  // The copy on a day follows the step's name.
+  d.runSync('UPDATE task SET text = ?, updated_at = ? WHERE project_step_id = ? AND deleted_at IS NULL', v, nowIso(), id);
+}
+
+export function setStepDone(id: string, done: boolean) {
+  const now = nowIso();
+  const d = getDb();
+  d.runSync('UPDATE project_step SET done = ?, updated_at = ? WHERE id = ?', done ? 1 : 0, now, id);
+  d.runSync(
+    'UPDATE task SET done = ?, done_at = ?, updated_at = ? WHERE project_step_id = ? AND deleted_at IS NULL',
+    done ? 1 : 0, done ? now : null, now, id,
+  );
+}
+
+export function deleteStep(id: string) {
+  getDb().runSync('DELETE FROM project_step WHERE id = ?', id);
+}
+
+export function reorderSteps(orderedIds: string[]) {
+  const d = getDb();
+  const now = nowIso();
+  d.withTransactionSync(() =>
+    orderedIds.forEach((id, i) => d.runSync('UPDATE project_step SET position = ?, updated_at = ? WHERE id = ?', i, now, id)),
+  );
+}
+
+/**
+ * Put the project's next open step on a day ("To tomorrow's card", "Pick a day").
+ * Refused for any other step. A step already on a day moves to the new day.
+ * Returns what is needed to undo it.
+ */
+export function planStep(
+  stepId: string,
+  date: string,
+  today: string,
+): { step: ProjectStep; task: Task | null; taskId: string } | null {
+  const step = getStep(stepId);
+  if (!step) return null;
+  if (!canPlanStep(projectSteps(step.project_id), stepId)) return null;
+  const d = getDb();
+  const existing = d.getFirstSync<TaskRow>(
+    `SELECT * FROM task WHERE project_step_id = ? AND deleted_at IS NULL AND list = 'day' ORDER BY created_at DESC`,
+    stepId,
+  );
+  ensureDay(date, today);
+  let taskId: string;
+  if (existing) {
+    taskId = existing.id;
+    d.runSync(
+      `UPDATE task SET date = ?, position = ?, is_highlight = 0, updated_at = ? WHERE id = ?`,
+      date, endPosition('day', date), nowIso(), existing.id,
+    );
+  } else {
+    taskId = insertTask({ text: step.text, list: 'day', date, position: endPosition('day', date) });
+    d.runSync('UPDATE task SET project_step_id = ? WHERE id = ?', stepId, taskId);
+  }
+  d.runSync('UPDATE project_step SET planned_date = ?, updated_at = ? WHERE id = ?', date, nowIso(), stepId);
+  return { step, task: existing ? toTask(existing) : null, taskId };
+}
+
+/** Undo planStep: the step and its day copy go back to how they were. */
+export function unplanStep(r: { step: ProjectStep; task: Task | null; taskId: string }) {
+  if (r.task) restoreTaskSnapshot(r.task);
+  else getDb().runSync('DELETE FROM task WHERE id = ?', r.taskId);
+  restoreStep(r.step);
+}
+
+/** Someday → Project: the task becomes the last step of the card. */
+export function taskToProject(taskId: string, projectId: string): { before: Task; stepId: string } | null {
+  const before = getTask(taskId);
+  if (!before) return null;
+  const stepId = addStep(projectId, before.text);
+  if (!stepId) return null;
+  deleteTask(taskId);
+  return { before, stepId };
 }

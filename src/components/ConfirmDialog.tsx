@@ -1,0 +1,64 @@
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors, fonts, layout } from '@/theme';
+import { SecondaryButton } from './Buttons';
+
+type Props = {
+  visible: boolean;
+  title: string;
+  text: string;
+  confirmLabel: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+};
+
+/** Centred question that asks first (App-Later-Someday: "Delete this project?"). */
+export function ConfirmDialog({ visible, title, text, confirmLabel, onConfirm, onCancel }: Props) {
+  return (
+    <Modal transparent visible={visible} animationType="fade" onRequestClose={onCancel} statusBarTranslucent>
+      <View style={styles.dim}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} accessibilityLabel="Cancel" />
+        <View style={styles.card} accessibilityViewIsModal>
+          <Text style={styles.title} accessibilityRole="header">
+            {title}
+          </Text>
+          <Text style={styles.text}>{text}</Text>
+          <View style={styles.buttons}>
+            <Pressable
+              onPress={onConfirm}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.danger, pressed && { opacity: 0.8 }]}
+            >
+              <Text style={styles.dangerText}>{confirmLabel}</Text>
+            </Pressable>
+            <SecondaryButton label="Cancel" onPress={onCancel} />
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  dim: { flex: 1, backgroundColor: colors.dim, justifyContent: 'center', paddingHorizontal: 28 },
+  card: {
+    backgroundColor: colors.bg,
+    borderRadius: 14,
+    paddingTop: 22,
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+    gap: 10,
+  },
+  title: { fontFamily: fonts.serif500, fontSize: 22, color: colors.ink },
+  text: { fontFamily: fonts.ui400, fontSize: 14, lineHeight: 20, color: colors.mutedStrong },
+  buttons: { gap: 10, marginTop: 8 },
+  danger: {
+    minHeight: layout.button,
+    borderRadius: layout.radius,
+    backgroundColor: colors.delete,
+    borderWidth: 1,
+    borderColor: colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dangerText: { fontFamily: fonts.ui600, fontSize: 15, color: colors.card },
+});

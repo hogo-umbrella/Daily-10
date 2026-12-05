@@ -1,5 +1,15 @@
 # Changelog
 
+## Phase 4 — 5 Dec 2026 (overnight)
+- The Later tab with real data, as a small stack inside the tab (the tab bar stays): Next, Someday and Projects under the title.
+- Next: tasks that were not finished arrive at midnight labelled "from Mon 15" (oldest first, at the end of the list); tasks added by hand have no label. Tasks waiting over a week leave the list for one row on top, "3 tasks waiting over a week · Review"; Review shows them with how long each has waited ("2 weeks"), same swipes. Empty: "Nothing is waiting." with its line.
+- One swipe rule on every Later row: right moves forward (Next: To today; Someday: To Next, further: To Next or Project), left removes (Next: Someday or Delete; Someday and Projects: Delete). A swipe all the way acts at once; every action that acts at once shows Undo for 5 seconds. Faint "Add a task" last line adds by typing (done adds and keeps the keyboard open).
+- The Later task sheet: Rename…, "On Next, from Tue 16", To today, Repeat… (Never), Move to the other list, Delete.
+- Projects: names only, "New project" last; swipe left asks "Delete this project?" naming the project and its number of steps. The project card: up to ten steps, done steps struck through, the next open step tinted with "next"; tap a step to change or delete it (step sheet); press and hold then drag to reorder; "+ Add a step"; "Next step to tomorrow" and "Pick a day" (only the next open step can go to a day; it lands on that day's card and stays linked); rename / change the date; park the card or make it active (max three active).
+- New project card screen (no tab bar): What is it?, Done by (optional), first steps, and the note when three cards are already active (the new card then starts parked).
+- Pure rules in `src/lib/later.ts` with tests: labels, bundle, wait times, first open step, ten steps, three active cards, the delete question.
+- Development only: sample Later content, and a test link that pretends days have passed (`exp://127.0.0.1:8081/--/dev?pass=1&go=/later`).
+
 ## Phase 3 — 5 Dec 2026 (overnight)
 - The task sheet (App-Task-Sheet) replaces the placeholder: name with "Rename…" (keyboard opens with the name selected; done saves), "Mark as done" / "Mark as not done", "Today's highlight" switch (a second highlight on the same day is refused: the switch stays off and the sheet says "<Day> already has a highlight: <name>. One highlight a day."), "Repeat…" showing "Never" (does nothing until Phase 5), "Move to" Tomorrow / Next / Someday (acts at once, closes the sheet, 5-second Undo), "Delete" with Undo.
 - The shorter habit sheet: name, "A habit, from your resolution <name>", Mark as done, "Not today · Skip" (with Undo), "Rhythm… · <rhythm>" (no action until Phase 6).

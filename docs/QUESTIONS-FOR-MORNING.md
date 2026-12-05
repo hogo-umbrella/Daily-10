@@ -23,3 +23,13 @@
 - The highlight refusal text is shown in muted grey under the switch (red is reserved for Progress and Delete).
 - Habit sheet "Rhythm…" shows the habit's rhythm in words ("Every day", "3 times a week"); the design shows "Every morning". There is no time of day stored for a habit, so "Every day" is used.
 - "Mark as done" in the sheet closes the sheet; the highlight switch keeps it open.
+- Tapping the circle of a task on Next or Someday marks it done; it then leaves the list (with Undo). The design does not show this.
+- "Pick a day" (project step) is a sheet with day buttons for today and the next 13 days; no calendar picker was added (no new package).
+- A project card holds ten steps (data model: position 1 to 10), so six steps show "4 lines free". The design shows "3 lines free" for six steps.
+- In the step sheet, "To tomorrow's card" / "Pick a day" only appear for the next open step (the rule allows only that one). The design shows them on step 4.
+- Someday → "Project" asks "Which project?" (a short list with free lines per card); the task becomes the card's last step. Not in the designs.
+- New project screen: the first sentence of "Two or three steps are enough to start. A card holds ten." was left out (it reads as advice); only "A card holds ten." is shown.
+- "Done by (optional)" is free text ("June"), shown on the card as "by June".
+- Parked cards show "parked" on the right in the Projects list; on a parked card the link reads "Make this card active" (refused with "Three cards are already active. Park one of them first." when three are active). Not in the designs.
+- Deleting a project has no Undo (it asks first). Steps already put on a day stay on that day.
+- When a task arrives on Next it goes to the end of the list (oldest day first).

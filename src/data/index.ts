@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import { todayKey } from '@/lib/dates';
 import { getDb } from './db';
 import { firstDay, runMidnight } from './repo';
+import { seedLaterSamples } from './dev';
 import { seedIfEmpty } from './seed';
 
 let started = false;
@@ -15,7 +16,10 @@ export function startData() {
   getDb();
   const today = todayKey();
   firstDay(today);
-  if (__DEV__) seedIfEmpty(today);
+  if (__DEV__) {
+    seedIfEmpty(today);
+    seedLaterSamples(today);
+  }
   runMidnight(today);
   started = true;
 }
