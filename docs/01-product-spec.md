@@ -20,7 +20,7 @@
 - Swipe the page right for the previous day, left for the next day, without limit. Tapping the date returns to today. A swipe that starts on a filled line belongs to that line.
 - Birthday box above the card only on a day with a birthday. Otherwise no box and no empty slot (`App-Home`, fourth phone). One box per birthday (10 apart), each with "×": closes it for that day only; it shows again next year (owner change, 5 Dec 2026).
 - Tapping the Today tab always returns to today's card, also when Today is already open on another day (owner change, 5 Dec 2026).
-- The card always shows ten lines, each 60 high (owner change, 5 Dec 2026; was 52). Done lines are struck through with a filled green circle. The highlight is bold, no coloured band, on any line.
+- The card always shows ten lines, each 56 high (owner change, 5 Dec 2026; was 52). Done lines are struck through with a filled green circle. The highlight is bold, no coloured band, on any line.
 - Adding: tap any empty line and type in the bar above the keyboard; the task lands on the first free line. The first free line shows a faint "Add a task"; other empty lines are blank. Return key "done" adds the task and keeps the keyboard open; "done" on an empty bar closes it. Only when all ten lines are filled does a small text "+ Add a task" appear under the tenth line (plain muted text, 44 high tap area). Extra tasks become line 11 and further.
 - More than ten: the card scrolls between the fixed top bar and tab bar, with a soft fade where content continues and a thin scroll indicator (`App-Today-Long`).
 - Tap the circle or swipe right = done. Swipe left = Delete with Undo for 5 seconds. Tap the text = task sheet.

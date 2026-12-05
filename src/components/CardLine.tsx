@@ -33,7 +33,7 @@ type Props = {
   onAccessibilityAction?: (e: AccessibilityActionEvent) => void;
 };
 
-/** One 60-high line on a day card. */
+/** One 56-high line on a day card. */
 export function CardLine({
   line,
   first,
