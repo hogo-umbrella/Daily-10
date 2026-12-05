@@ -1,3 +1,27 @@
+# Good morning: Daily 10 overnight result
+
+**Built tonight (4 to 5 Dec, 23:55 to 02:35):** Phases 0 to 8 of the build plan. That is everything except Phase 9, which needs your accounts. All 212 rule tests pass. Every screen was checked against the design pictures in an iPhone simulator on the Mac.
+
+**What works:** the Welcome and Reminders screens; Today (habits fill the card, adding tasks, done, delete with Undo, reorder, swiping between days, the birthday box, Choose for Sport); the task sheet; Later (Next, Someday, Projects); repeating tasks; the Menu (resolutions and habits, repeating tasks, birthdays, reminders, weekly review settings, data); the weekly review; and Progress (rings, strength, levels, the short bar after ticking a habit).
+
+**Still to check on your real phone:**
+- swiping between days versus swiping a line (open question 18);
+- whether reminders arrive;
+- VoiceOver;
+- Android.
+
+**Open questions:** about 90 small choices were made where the spec was silent, each with what was chosen. See `docs/QUESTIONS-FOR-MORNING.md`. None of them blocks anything.
+
+**The blue gear button** at the top right in Expo Go belongs to Expo Go's developer tools, not to the app. It covers "Menu" while developing.
+
+## How to see it on your phone
+1. Install **Expo Go** from the App Store.
+2. Make sure your phone and the Mac are on the same Wi-Fi.
+3. In the Claude chat, say "show it on my phone". Claude will start the app on the Mac and show a QR code.
+4. Scan the QR code with the iPhone camera and tap the banner. The app opens in Expo Go.
+
+---
+
 # Build status
 
 Overnight build started 4 Dec 2026, 23:55.
