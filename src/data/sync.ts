@@ -130,13 +130,27 @@ async function api(path: string, body?: unknown): Promise<Response> {
 
 const randomUrlSafe = (bytes: number) => toBase64Url(btoa(String.fromCharCode(...Crypto.getRandomBytes(bytes))));
 
+/** Whether the server answers at all (it may not be online yet). Gives up after 10 seconds. */
+async function serverReady(base: string): Promise<boolean> {
+  const abort = new AbortController();
+  const t = setTimeout(() => abort.abort(), 10_000);
+  try {
+    const r = await fetch(`${base}/healthz`, { signal: abort.signal });
+    return r.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
 /**
  * Sign in with Google through the Daily 10 server (OAuth with PKCE in the system browser).
  * Returns null when signed in, or a short message to show.
  */
 export async function signIn(): Promise<string | null> {
   const base = serverUrl();
-  if (!base) return 'The server address is not set in this version of the app.';
+  if (!base || !(await serverReady(base))) return 'Sign-in is not available yet.';
   const verifier = randomUrlSafe(32);
   const challenge = toBase64Url(
     await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier, { encoding: Crypto.CryptoEncoding.BASE64 }),

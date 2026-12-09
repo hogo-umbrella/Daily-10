@@ -1,3 +1,4 @@
+import { Redirect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BirthdayBoxes } from '@/components/BirthdayBox';
@@ -15,7 +16,7 @@ import { colors, fonts } from '@/theme';
  * Developer-only component sheet (not linked from the app). Open it in Expo Go with
  * exp://127.0.0.1:8081/--/kit to check the shared components against the designs.
  */
-export default function Kit() {
+function KitScreen() {
   const [seg, setSeg] = useState<'Every day' | 'Times a week' | 'Set days'>('Every day');
   const [sheet, setSheet] = useState(false);
   const [undo, setUndo] = useState<string | null>(null);
@@ -67,3 +68,9 @@ const styles = StyleSheet.create({
   h: { fontFamily: fonts.ui600, fontSize: 13, color: colors.mutedStrong, paddingTop: 8 },
   sheetTitle: { fontFamily: fonts.ui600, fontSize: 17, color: colors.ink },
 });
+
+/** Only in development: a release build (TestFlight, App Store) goes to the first screen. */
+export default function Kit() {
+  if (!__DEV__) return <Redirect href="/" />;
+  return <KitScreen />;
+}

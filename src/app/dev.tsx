@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { Redirect, router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import { notifyChanged } from '@/data';
@@ -12,7 +12,7 @@ import { todayKey } from '@/lib/dates';
  * `reviews=reset` forgets review bars and finished reviews; `untick=n` unticks the n latest habit
  * lines of this week; `freshweek=1` makes this week look just begun. Does nothing in a release build.
  */
-export default function Dev() {
+function DevScreen() {
   const { pass, go, reset, reviews, untick, freshweek } = useLocalSearchParams<{
     pass?: string; go?: string; reset?: string; reviews?: string; untick?: string; freshweek?: string;
   }>();
@@ -30,4 +30,10 @@ export default function Dev() {
     router.replace((go && go.startsWith('/') ? go : '/today') as Href);
   }, [pass, go, reset, reviews, untick, freshweek]);
   return <View />;
+}
+
+/** Only in development: a release build (TestFlight, App Store) goes to the first screen. */
+export default function Dev() {
+  if (!__DEV__) return <Redirect href="/" />;
+  return <DevScreen />;
 }
