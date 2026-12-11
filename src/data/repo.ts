@@ -14,10 +14,11 @@ import {
   type RepeatPattern,
   type RepeatRule,
 } from '@/lib/repeat';
-import { checkHighlight, defaultDayOrder, planMidnight, type HighlightCheck } from '@/lib/rules';
+import { checkHighlight, planMidnight, type HighlightCheck } from '@/lib/rules';
 import { planMove, type MoveTarget } from '@/lib/tasks';
 import { birthdaysToShow, type BirthdayDismissal } from '@/lib/reminders';
-import { linesToRemove, placeNewHabitLines } from '@/lib/resolutions';
+import { linesToRemove } from '@/lib/resolutions';
+import { mergeOrder, orderDay, recurringFirst, recurringKey, recurringOrder, type RecurringTemplate } from '@/lib/recurring';
 import type { Habit, HabitChoice, Task } from '@/lib/types';
 import { getDb, newId, nowIso } from './db';
 
@@ -166,7 +167,9 @@ export function setTaskRepeat(taskId: string, pattern: RepeatPattern | null, tod
     } else if (plan.kind === 'split') {
       endRule(old.id!, plan.ended_on);
       removeLaterCopies(old.id!, day);
-      link(insertRule(plan.rule), occurrence);
+      const created = insertRule(plan.rule);
+      inheritCardOrder(created, old.id!);
+      link(created, occurrence);
     }
   });
 }
@@ -401,28 +404,11 @@ export function ensureDay(date: string, today: string) {
         dueIds,
       );
       for (const id of stale) d.runSync('DELETE FROM task WHERE id = ?', id);
-      if (added.length) {
-        // New habits (added or resumed since the day was opened) go among the habit lines in
-        // their set order; new repeat copies after the habits and the existing copies.
-        const habitPos = new Map(habits.map((h) => [h.id, h.position]));
-        const lines = allDayTasks(date).map((t) => ({
-          ...t,
-          habitPosition: t.habit_id ? (habitPos.get(t.habit_id) ?? 0) : undefined,
-        }));
-        const kept = lines.filter((t) => !added.includes(t.id));
-        const newOnes = lines.filter((t) => added.includes(t.id));
-        const ordered = placeNewHabitLines(kept, newOnes.filter((t) => t.habit_id));
-        const lastFixed = ordered.reduce((acc, t, i) => (t.habit_id || t.repeat_rule_id ? i : acc), -1);
-        ordered.splice(lastFixed + 1, 0, ...newOnes.filter((t) => !t.habit_id));
-        writePositions(ordered.map((t) => t.id));
-      }
+      // New habit lines and repeat copies take their place in the recurring order on top.
+      if (added.length) writePositions(orderDay(allDayTasks(date), recurringCardOrder()).map((t) => t.id));
     } else {
-      const habitPos = new Map(habits.map((h) => [h.id, h.position]));
-      const lines = allDayTasks(date).map((t) => ({
-        ...t,
-        habitPosition: t.habit_id ? habitPos.get(t.habit_id) ?? 0 : undefined,
-      }));
-      writePositions(defaultDayOrder(lines).map((t) => t.id));
+      // First time: recurring lines on top in their remembered order, then the other tasks.
+      writePositions(orderDay(allDayTasks(date), recurringCardOrder()).map((t) => t.id));
       d.runSync('INSERT OR IGNORE INTO opened_day (date, opened_at) VALUES (?, ?)', date, nowIso());
     }
   });
@@ -532,6 +518,62 @@ export function reorderDay(orderedIds: string[]) {
   getDb().withTransactionSync(() => writePositions(orderedIds));
 }
 
+// ---------- the order of recurring lines (feedback round 1, item 4) ----------
+
+/** Every habit and repeat rule, in the remembered card order. */
+export function recurringCardOrder(): string[] {
+  const d = getDb();
+  const habits = d.getAllSync<{ id: string; card_order: number | null; position: number; created_at: string }>(
+    'SELECT id, card_order, position, created_at FROM habit',
+  );
+  const rules = d.getAllSync<{ id: string; card_order: number | null; created_at: string }>(
+    'SELECT id, card_order, created_at FROM repeat_rule',
+  );
+  const t: RecurringTemplate[] = [
+    ...habits.map((h) => ({ key: `h:${h.id}`, cardOrder: h.card_order, kind: 'habit' as const, position: h.position, createdAt: h.created_at })),
+    ...rules.map((r) => ({ key: `r:${r.id}`, cardOrder: r.card_order, kind: 'rule' as const, position: 0, createdAt: r.created_at })),
+  ];
+  return recurringOrder(t);
+}
+
+/**
+ * A line was dragged on a day (`orderedIds` = the day's lines after the drag). Recurring lines stay
+ * on top (a one-off dropped above them snaps back below). When the recurring lines changed order,
+ * that order is remembered for every habit and repeat rule, and today and the later days that
+ * were already made follow it.
+ */
+export function dragDay(date: string, today: string, orderedIds: string[]) {
+  const d = getDb();
+  const byId = new Map(allDayTasks(date).map((t) => [t.id, t]));
+  const lines = orderedIds.map((id) => byId.get(id)).filter((t): t is Task => !!t);
+  const ordered = recurringFirst(lines);
+  const dayKeys = ordered.map(recurringKey).filter((k): k is string => !!k);
+  const full = recurringCardOrder();
+  const before = full.filter((k) => dayKeys.includes(k));
+  const changed = before.join() !== dayKeys.join();
+  d.withTransactionSync(() => {
+    writePositions(ordered.map((t) => t.id));
+    if (!changed) return;
+    const next = mergeOrder(full, dayKeys);
+    const now = nowIso();
+    next.forEach((k, i) => {
+      const [kind, id] = [k.slice(0, 1), k.slice(2)];
+      d.runSync(`UPDATE ${kind === 'h' ? 'habit' : 'repeat_rule'} SET card_order = ?, updated_at = ? WHERE id = ?`, i, now, id);
+    });
+    const days = d.getAllSync<{ date: string }>('SELECT date FROM opened_day WHERE date >= ? AND date != ?', today, date);
+    for (const { date: other } of days) {
+      const current = allDayTasks(other);
+      const re = orderDay(current, next);
+      if (re.some((t, i) => t.id !== current[i].id)) writePositions(re.map((t) => t.id));
+    }
+  });
+}
+
+/** A rule that replaces another from a day on keeps the old one's place in the order. */
+function inheritCardOrder(newRuleId: string, oldRuleId: string) {
+  getDb().runSync('UPDATE repeat_rule SET card_order = (SELECT card_order FROM repeat_rule WHERE id = ?) WHERE id = ?', oldRuleId, newRuleId);
+}
+
 /** Today's highlight (the switch itself comes with the task sheet in Phase 3). */
 export function setHighlight(id: string, on: boolean): HighlightCheck {
   const t = getDb().getFirstSync<TaskRow>('SELECT * FROM task WHERE id = ?', id);
@@ -627,7 +669,9 @@ export function renameTask(id: string, text: string, today?: string) {
         } else if (plan.kind === 'split') {
           endRule(old.id!, plan.ended_on);
           removeLaterCopies(old.id!, day);
-          getDb().runSync('UPDATE task SET repeat_rule_id = ?, updated_at = ? WHERE id = ?', insertRule(plan.rule), nowIso(), id);
+          const created = insertRule(plan.rule);
+          inheritCardOrder(created, old.id!);
+          getDb().runSync('UPDATE task SET repeat_rule_id = ?, updated_at = ? WHERE id = ?', created, nowIso(), id);
         } else if (plan.kind === 'end') {
           endRule(old.id!, plan.ended_on);
           removeLaterCopies(old.id!, day);

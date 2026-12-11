@@ -4,6 +4,7 @@
 - Item 1: Rename… puts the cursor after the task name; nothing is selected.
 - Item 2: "Add a task" (Today, Next, Someday): one ✓ saves and closes the keyboard; ✓ on an empty field only closes it; a quick second ✓ is ignored; text left by tapping outside stays for next time.
 - Item 3: Later (Next, Someday, Projects) uses one spacing set, `LATER_SPACING` in `src/theme`: title → tabs 24, tabs 44 high with 8 between, tabs → field 24, field 52 high, field → list or empty state 32, empty heading → text 8. The add field now sits on top of each tab as its own field (Projects: "Add a project", opens the New project card); the list card shows only when it has rows.
+- Item 4: Habit lines and repeating tasks ("recurring lines") always sit at the top of a day, in one order. Dragging them into a new order on any day remembers it (new `card_order` on habits and repeat rules, migration 5); today and later days already made follow it, and so does every new day. A one-off task dropped above them snaps back below; a recurring line dropped among the one-offs goes back to the group. Before the first drag the order is the old one (habits in Menu order, then repeating tasks); something new goes last. Rules in `src/lib/recurring.ts` with tests.
 
 ## Owner changes — 5 Dec 2026
 - Tapping the Today tab always returns to today's card (also from another day on Today).

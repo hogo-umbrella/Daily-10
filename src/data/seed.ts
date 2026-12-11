@@ -2,7 +2,7 @@
 // the designs"), so the app shows the designs' content. Runs once, only in development.
 import { dayAndMonth } from '@/lib/dates';
 import { getDb, newId, nowIso } from './db';
-import { addTask, countResolutions, dayLines, ensureDay, firstDay, getMeta, reorderDay, setMeta } from './repo';
+import { addTask, countResolutions, ensureDay, firstDay, getMeta, setMeta } from './repo';
 
 export function seedIfEmpty(today: string) {
   if (getMeta('seeded') || countResolutions() > 0) return;
@@ -72,11 +72,10 @@ export function seedIfEmpty(today: string) {
     }
   });
 
-  // Today's card from App-Home: the highlight "Kitchen quote" on the first line, then the habits.
+  // Today's card: the habits on top (recurring lines come first, feedback 1 item 4), then the
+  // highlight "Kitchen quote".
   ensureDay(today, today);
   const kitchen = addTask(today, 'Kitchen quote');
   d.runSync('UPDATE task SET is_highlight = 1 WHERE id = ?', kitchen);
-  const ids = dayLines(today).map((l) => l.id).filter((id) => id !== kitchen);
-  reorderDay([kitchen, ...ids]);
   setMeta('seeded', '1');
 }

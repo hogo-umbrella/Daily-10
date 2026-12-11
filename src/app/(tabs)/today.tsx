@@ -203,7 +203,8 @@ export default function Today() {
     const ids = lines.map((l) => l.id);
     const target = Math.max(0, Math.min(ids.length - 1, to));
     if (target === from) return;
-    repo.reorderDay(moveItem(ids, from, target));
+    // Recurring lines stay on top in their remembered order (feedback 1, item 4).
+    repo.dragDay(date, today, moveItem(ids, from, target));
     notifyChanged();
   };
 

@@ -226,5 +226,14 @@ DELETE FROM opened_day;
 DELETE FROM app_meta;
 `;
 
+/**
+ * Migration 5 (feedback round 1, item 4): one remembered order for recurring lines (habit lines
+ * and repeating tasks) at the top of a day. NULL = not set yet (the old order, new ones last).
+ */
+export const MIGRATION_5 = `
+ALTER TABLE habit ADD COLUMN card_order INTEGER;
+ALTER TABLE repeat_rule ADD COLUMN card_order INTEGER;
+`;
+
 /** Ordered migrations; index + 1 is the user_version after running it. */
-export const MIGRATIONS = [MIGRATION_1, MIGRATION_2, MIGRATION_3, MIGRATION_4];
+export const MIGRATIONS = [MIGRATION_1, MIGRATION_2, MIGRATION_3, MIGRATION_4, MIGRATION_5];
