@@ -56,7 +56,7 @@
       "typedRoutes": true
     },
     "extra": {
-      "serverUrl": "https://daily-10.onrender.com",
+      "serverUrl": "https://daily-10-kg7j.onrender.com",
       "eas": {
         "projectId": "a63dfac4-3535-41c7-b158-527c4b5d9b24"
       }
