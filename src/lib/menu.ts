@@ -1,4 +1,4 @@
-// The six Menu rows (docs/01-product-spec.md → Menu, App-Menu.png).
+// The Menu rows (docs/01-product-spec.md → Menu, App-Menu.png).
 import { firstOccurrenceOnOrAfter, type RepeatPattern } from './repeat';
 
 export type MenuSection = {
@@ -24,6 +24,11 @@ export const MENU_SECTIONS: MenuSection[] = [
     slug: 'birthdays',
     title: 'Birthdays',
     description: 'On the day, a birthday shows in a box above your card. It never takes a line.',
+  },
+  {
+    slug: 'good-to-know',
+    title: 'Good to know',
+    description: 'On the days you pick, it shows in a box above your card. It never takes a line. Tap × to hide it for the day.',
   },
   {
     slug: 'reminders',

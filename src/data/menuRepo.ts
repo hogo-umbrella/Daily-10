@@ -2,6 +2,7 @@
 // repeating tasks, birthdays, reminders, weekly review settings, export and delete.
 // The rules live in src/lib (resolutions.ts, reminders.ts, repeat.ts); this file applies them.
 import { addDays } from '@/lib/dates';
+import { isVisibleOn, rollForward, sortForDay, type GoodToKnow } from '@/lib/goodToKnow';
 import type { HabitReviewRow } from '@/lib/review';
 import { ruleIsActive } from '@/lib/menu';
 import {
@@ -464,11 +465,99 @@ export function weekDetail(monday: string, today: string): { habits: WeekHabitRo
   return { habits: habitRows(monday, today), tasksDone, tasksToNext, reviewedAt: rev?.completed_at ?? null };
 }
 
+// ---------- good to know (feedback round 1, item 6) ----------
+
+type GoodToKnowRow = {
+  id: string;
+  text: string;
+  from_date: string;
+  until_date: string;
+  repeats_yearly: number;
+  hidden_on: string | null;
+  created_at: string;
+};
+
+const toGoodToKnow = (r: GoodToKnowRow): GoodToKnow => ({
+  id: r.id,
+  text: r.text,
+  fromDate: r.from_date,
+  untilDate: r.until_date,
+  repeatsYearly: !!r.repeats_yearly,
+  hiddenOn: r.hidden_on,
+  createdAt: r.created_at,
+});
+
+/** Every note; yearly ones whose range has passed move on to next year first. */
+export function listGoodToKnow(today: string): GoodToKnow[] {
+  const d = getDb();
+  const list = d.getAllSync<GoodToKnowRow>('SELECT * FROM good_to_know').map(toGoodToKnow);
+  return list.map((n) => {
+    const next = rollForward(n, today);
+    if (!next) return n;
+    d.runSync('UPDATE good_to_know SET from_date = ?, until_date = ?, hidden_on = NULL, updated_at = ? WHERE id = ?', next.fromDate, next.untilDate, nowIso(), n.id);
+    return { ...n, ...next, hiddenOn: null };
+  });
+}
+
+export function getGoodToKnow(id: string, today: string): GoodToKnow | null {
+  return listGoodToKnow(today).find((n) => n.id === id) ?? null;
+}
+
+/** The boxes on a day: in range, not hidden that day, soonest last day first. */
+export function goodToKnowOn(date: string, today: string): GoodToKnow[] {
+  return sortForDay(listGoodToKnow(today).filter((n) => isVisibleOn(n, date)));
+}
+
+export function addGoodToKnow(n: { text: string; fromDate: string; untilDate: string; repeatsYearly: boolean }): string {
+  const id = newId();
+  const now = nowIso();
+  getDb().runSync(
+    'INSERT INTO good_to_know (id, created_at, updated_at, text, from_date, until_date, repeats_yearly) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    id, now, now, n.text.trim(), n.fromDate, n.untilDate, n.repeatsYearly ? 1 : 0,
+  );
+  return id;
+}
+
+export function updateGoodToKnow(id: string, patch: Partial<Pick<GoodToKnow, 'text' | 'fromDate' | 'untilDate' | 'repeatsYearly' | 'hiddenOn'>>) {
+  const cols: [string, unknown][] = [];
+  if (patch.text !== undefined) cols.push(['text', patch.text.trim()]);
+  if (patch.fromDate !== undefined) cols.push(['from_date', patch.fromDate]);
+  if (patch.untilDate !== undefined) cols.push(['until_date', patch.untilDate]);
+  if (patch.repeatsYearly !== undefined) cols.push(['repeats_yearly', patch.repeatsYearly ? 1 : 0]);
+  if (patch.hiddenOn !== undefined) cols.push(['hidden_on', patch.hiddenOn]);
+  if (!cols.length) return;
+  getDb().runSync(
+    `UPDATE good_to_know SET ${cols.map(([c]) => `${c} = ?`).join(', ')}, updated_at = ? WHERE id = ?`,
+    ...(cols.map(([, v]) => v) as (string | number | null)[]),
+    nowIso(),
+    id,
+  );
+}
+
+/** × on Today or "Hide for today". */
+export function hideGoodToKnow(id: string, date: string) {
+  updateGoodToKnow(id, { hiddenOn: date });
+}
+
+export function deleteGoodToKnow(id: string): GoodToKnow | null {
+  const r = getDb().getFirstSync<GoodToKnowRow>('SELECT * FROM good_to_know WHERE id = ?', id);
+  getDb().runSync('DELETE FROM good_to_know WHERE id = ?', id);
+  return r ? toGoodToKnow(r) : null;
+}
+
+/** Undo after Delete. */
+export function restoreGoodToKnow(n: GoodToKnow) {
+  getDb().runSync(
+    'INSERT OR REPLACE INTO good_to_know (id, created_at, updated_at, text, from_date, until_date, repeats_yearly, hidden_on) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    n.id, n.createdAt, nowIso(), n.text, n.fromDate, n.untilDate, n.repeatsYearly ? 1 : 0, n.hiddenOn,
+  );
+}
+
 // ---------- account and data ----------
 
 const TABLES = [
   'resolution', 'habit', 'habit_change', 'repeat_rule', 'repeat_exception', 'project', 'project_step', 'task',
-  'birthday', 'birthday_dismissal', 'reminder', 'review_settings', 'weekly_review', 'review_bar', 'milestone',
+  'birthday', 'birthday_dismissal', 'good_to_know', 'reminder', 'review_settings', 'weekly_review', 'review_bar', 'milestone',
 ] as const;
 
 /** Everything in the database as one JSON text (Export my data…). */

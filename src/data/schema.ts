@@ -235,5 +235,20 @@ ALTER TABLE habit ADD COLUMN card_order INTEGER;
 ALTER TABLE repeat_rule ADD COLUMN card_order INTEGER;
 `;
 
+/**
+ * Migration 6 (feedback round 1, item 6): "Good to know" notes, stored on the phone like
+ * birthdays. hidden_on: the one day × / "Hide for today" hid it.
+ */
+export const MIGRATION_6 = `
+CREATE TABLE IF NOT EXISTS good_to_know (
+  ${COMMON},
+  text TEXT NOT NULL,
+  from_date TEXT NOT NULL,
+  until_date TEXT NOT NULL,
+  repeats_yearly INTEGER NOT NULL DEFAULT 0,
+  hidden_on TEXT
+);
+`;
+
 /** Ordered migrations; index + 1 is the user_version after running it. */
-export const MIGRATIONS = [MIGRATION_1, MIGRATION_2, MIGRATION_3, MIGRATION_4, MIGRATION_5];
+export const MIGRATIONS = [MIGRATION_1, MIGRATION_2, MIGRATION_3, MIGRATION_4, MIGRATION_5, MIGRATION_6];

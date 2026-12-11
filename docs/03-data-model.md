@@ -35,3 +35,5 @@ Not stored, always computed from tasks: strength, level, on-schedule scores, rin
 
 ## Rules to test
 At most one highlight per day. Only the first open step of a project can be put on a day. Tasks on Next with came_from_date more than 7 days ago are in the bundle. Every repeat choice gives the right dates for two years, including the 29th to 31st, leap years, "last Friday", and the three ways of ending. Undo restores exactly the previous state. Progress: strength formula, levels, on-schedule colours at the start of a period (green), week squares, current and best run, tree-ring week assignment.
+
+- **good_to_know** (feedback round 1, item 6): text, from_date, until_date, repeats_yearly, hidden_on (the one day × / Hide for today hid it). Shown on day D when from_date ≤ D ≤ until_date and hidden_on ≠ D. Yearly ones move on a year once until_date has passed. Separate from reminders.

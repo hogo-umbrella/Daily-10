@@ -29,6 +29,7 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { BirthdayBoxes } from "@/components/BirthdayBox";
+import { GoodToKnowSheet, type GoodToKnowOpen } from "@/components/GoodToKnowSheet";
 import { MilestoneCard, MomentBar, type Moment } from "@/components/Moments";
 import { ChooseSheet } from "@/components/ChooseSheet";
 import { ReviewBar } from "@/components/ReviewBar";
@@ -47,7 +48,7 @@ import { TopBar } from "@/components/TopBar";
 import { onTodayTabPress } from "@/components/todayTab";
 import { UndoBar } from "@/components/UndoBar";
 import { useReducedMotion } from "@/components/useReducedMotion";
-import { notifyChanged, progress, repo, useDataVersion, useTodayKey } from "@/data";
+import { menu, notifyChanged, progress, repo, useDataVersion, useTodayKey } from "@/data";
 import { addDays, formatDayTitle, fromDateKey } from "@/lib/dates";
 import { milestoneText, momentText, shouldShowMoment } from "@/lib/progress";
 import { rowNote } from "@/lib/later";
@@ -98,6 +99,12 @@ export default function Today() {
     void version;
     return repo.birthdaysOn(date);
   }, [date, version]);
+  // "Good to know" notes above the card (feedback round 1, item 6).
+  const notes = useMemo(() => {
+    void version;
+    return menu.goodToKnowOn(date, today);
+  }, [date, today, version]);
+  const [noteOpen, setNoteOpen] = useState<GoodToKnowOpen>(null);
   const rhythms = useMemo(() => {
     void version;
     return repo.ruleRhythms();
@@ -510,10 +517,17 @@ export default function Today() {
                     {date === today ? <ReviewBar reduced={reduced} /> : null}
                     <BirthdayBoxes
                       birthdays={birthdays}
+                      notes={notes}
+                      today={today}
                       onClose={(id) => {
                         repo.dismissBirthday(id, date);
                         notifyChanged();
                       }}
+                      onCloseNote={(id) => {
+                        menu.hideGoodToKnow(id, date);
+                        notifyChanged();
+                      }}
+                      onOpenNote={(id) => setNoteOpen({ kind: 'note', id })}
                     />
                     <View
                       onLayout={(e) => {
@@ -605,6 +619,18 @@ export default function Today() {
           notifyChanged();
           setChooseFor(null);
         }}
+      />
+      <GoodToKnowSheet
+        open={noteOpen}
+        today={today}
+        onClose={() => setNoteOpen(null)}
+        onDeleted={(n) =>
+          setUndo({
+            key: nextUndoKey(),
+            message: `${n.text} deleted`,
+            restore: () => menu.restoreGoodToKnow(n),
+          })
+        }
       />
       <TaskSheet
         visible={!!sheetLine}

@@ -17,7 +17,9 @@ Calm, tactile, paper and warm neutrals. The day card is the most prominent thing
 | next | #EFE6D2 | Next card |
 | someday | #C9A77E | Someday card |
 | project | #E4E7DA | project card |
-| birthday | #F3E7C9 | birthday box |
+| birthday | #F3DED4 | birthday box (soft clay, cake icon; feedback round 1) |
+| goodToKnow | #DDE6DD | "Good to know" box, band between two picked days in the range picker |
+| pickGreen | #2F4A3A | picked day in a calendar, (i) icon of a "Good to know" |
 | delete | #9B4B3B | swipe-left Delete only |
 | progress-orange | #C27A2C | Progress: a bit behind / strength down one week |
 | progress-red | #A63D32 | Progress: behind / strength down two weeks |

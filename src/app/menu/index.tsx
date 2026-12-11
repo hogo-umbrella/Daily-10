@@ -19,6 +19,7 @@ export default function Menu() {
       resolutions: resolutionCountText(menu.countShownResolutions()),
       repeating: String(menu.listRepeating(today).length),
       birthdays: `${menu.listBirthdays().length} saved`,
+      'good-to-know': `${menu.listGoodToKnow(today).length} saved`,
       reminders: remindersOnText(menu.getReminders()),
       'weekly-review': reviewSummary(menu.getReview()),
       account: '',
