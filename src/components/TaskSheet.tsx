@@ -92,8 +92,12 @@ export function TaskSheet(props: Props) {
             }}
             autoFocus
             onFocus={() => {
-              // Rename opens the keyboard with the name selected.
-              setTimeout(() => inputRef.current?.setSelection(0, name.length), 60);
+              // Rename opens the keyboard with the cursor after the name, nothing selected
+              // (feedback round 1, item 1), so typing adds to the end.
+              setTimeout(() => {
+                const end = draft.current.length;
+                inputRef.current?.setSelection(end, end);
+              }, 60);
             }}
             returnKeyType="done"
             submitBehavior="blurAndSubmit"

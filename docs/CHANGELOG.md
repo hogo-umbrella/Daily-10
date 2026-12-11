@@ -1,5 +1,8 @@
 # Changelog
 
+## Feedback round 1 — 11 Dec 2026
+- Item 1: Rename… puts the cursor after the task name; nothing is selected.
+
 ## Owner changes — 5 Dec 2026
 - Tapping the Today tab always returns to today's card (also from another day on Today).
 - Today card lines are 56 high (was 52; briefly 60); scroll, reorder and "+ Add a task" maths follow (`layout.cardRow`).
