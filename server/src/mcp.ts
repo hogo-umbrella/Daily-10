@@ -1,9 +1,20 @@
-// The MCP server Claude connects to. Three small tools; Claude can read and add, nothing else.
+// The MCP server Claude connects to. Claude can read and add (tasks, birthdays, "Good to know"
+// notes), nothing else: it cannot tick off, change or delete anything.
 import { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod';
 import type { Db } from './db.js';
-import { addDays, todayIn, type TaskRow } from './rules.js';
-import { addClaudeTask, listDay, listNext } from './store.js';
+import { addDays, dayMonthText, todayIn, type BirthdayRow, type NoteRow, type TaskRow } from './rules.js';
+import {
+  addClaudeBirthday,
+  addClaudeNote,
+  addClaudeTask,
+  birthdaysOn,
+  listBirthdays,
+  listDay,
+  listNext,
+  notesOn,
+  type DayBirthday,
+} from './store.js';
 
 function line(t: TaskRow, i: number): string {
   const bits = [`${i + 1}. [${t.done ? 'x' : ' '}] ${t.text}`];
@@ -24,16 +35,52 @@ const brief = (t: TaskRow) => ({
   ...(t.date ? { date: t.date } : {}),
 });
 
+const birthdayBrief = (b: BirthdayRow) => ({
+  name: b.name,
+  day: b.day,
+  month: b.month,
+  birth_year: b.birth_year,
+  from_claude: b.source === 'claude',
+});
+
+const noteBrief = (n: NoteRow) => ({
+  text: n.text,
+  from_date: n.from_date,
+  until_date: n.until_date,
+  repeats_yearly: !!n.repeats_yearly,
+  from_claude: n.source === 'claude',
+});
+
+const birthdayLine = (b: DayBirthday) =>
+  `- Birthday: ${b.name}${b.age !== null ? ` (turns ${b.age})` : ''}${b.source === 'claude' ? ' (from Claude)' : ''}`;
+
+const noteLine = (n: NoteRow, date: string) => {
+  const bits = [`- Good to know: ${n.text}`];
+  if (n.from_date !== n.until_date) bits.push(`(${n.from_date} to ${n.until_date})`);
+  if (n.repeats_yearly) bits.push('(every year)');
+  if (n.hidden_on === date) bits.push('(hidden by the owner for this day)');
+  if (n.source === 'claude') bits.push('(from Claude)');
+  return bits.join(' ');
+};
+
+const bad = (text: string) => ({ content: [{ type: 'text' as const, text }], isError: true });
+
 export function buildMcpServer(db: Db, tz: string): McpServer {
   const server = new McpServer(
-    { name: 'daily-10', version: '1.0.0' },
+    { name: 'daily-10', version: '1.1.0' },
     {
       instructions:
         `Daily 10 is the owner's to-do app: each day is a card with ten lines (ten is the standard, not a limit), ` +
-        `and unfinished tasks wait in a list called Next. Dates are in the owner's time zone (${tz}). ` +
-        `Add a task with a date only when it clearly belongs to that day (a meeting to prepare, a deadline); ` +
-        `otherwise leave the date out so it goes to Next. Look at the day or Next first to avoid repeats. ` +
-        `Tasks you add are marked "from Claude". You cannot tick off, change or delete tasks.`,
+        `and unfinished tasks wait in a list called Next. Dates are in the owner's time zone (${tz}).\n` +
+        `Three kinds of things can be added, and each has its own place:\n` +
+        `- A task (add_task) is something to do. It takes a line on the card and moves to Next if it is not done. ` +
+        `Give a date only when it clearly belongs to that day (a meeting to prepare, a deadline); otherwise leave the date out so it goes to Next.\n` +
+        `- A birthday (add_birthday) is someone's birthday. It repeats every year by itself and shows in a birthday box above the card on that day, ` +
+        `with the age when the birth year is known. Never add a birthday as a task (no "X jarig" lines), and add it once, not per year.\n` +
+        `- A good-to-know (add_good_to_know) is something to know on a day, not to do: a school holiday, someone away, a bin day, a reminder of context. ` +
+        `It shows as a note above the card, has no checkbox, does not take one of the ten lines and does not move to Next.\n` +
+        `Look first to avoid repeats: list_day shows a day's tasks, birthdays and good-to-knows; list_birthdays shows all birthdays; list_next shows Next. ` +
+        `Everything you add is marked "from Claude". You cannot tick off, change or delete anything; if something needs changing, ask the owner to do it in the app.`,
     },
   );
 
@@ -42,22 +89,30 @@ export function buildMcpServer(db: Db, tz: string): McpServer {
     {
       title: 'List a day',
       description:
-        `What is on one day's card, in order: the owner's tasks, habit lines and tasks from Claude, with done marks. ` +
+        `What is on one day: the card's lines in order (the owner's tasks, habit lines and tasks from Claude, with done marks), ` +
+        `plus that day's birthdays (with the age turned, when the birth year is known) and good-to-know notes, each labelled. ` +
         `Habit lines show up once the owner's phone has opened that day. Date as YYYY-MM-DD (owner's time zone: ${tz}).`,
       inputSchema: z.object({ date: z.string().describe('The day, as YYYY-MM-DD.') }),
       annotations: { readOnlyHint: true },
     },
     async ({ date }) => {
       const today = todayIn(tz);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-        return { content: [{ type: 'text', text: 'The date must look like 2026-12-31.' }], isError: true };
-      }
-      const tasks = await listDay(db, date);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return bad('The date must look like 2026-12-31.');
+      const [tasks, birthdays, notes] = [await listDay(db, date), await birthdaysOn(db, date), await notesOn(db, date)];
       const head = `${date}${date === today ? ' (today)' : date === addDays(today, 1) ? ' (tomorrow)' : ''}. Today is ${today}.`;
-      const body = tasks.length ? tasks.map(line).join('\n') : 'Nothing on this card yet.';
+      const above = [...birthdays.map(birthdayLine), ...notes.map((n) => noteLine(n, date))];
+      const parts = [head];
+      if (above.length) parts.push(`Above the card:\n${above.join('\n')}`);
+      parts.push(tasks.length ? `Card:\n${tasks.map(line).join('\n')}` : 'Nothing on this card yet.');
       return {
-        content: [{ type: 'text', text: `${head}\n${body}` }],
-        structuredContent: { date, today, tasks: tasks.map(brief) },
+        content: [{ type: 'text', text: parts.join('\n') }],
+        structuredContent: {
+          date,
+          today,
+          tasks: tasks.map(brief),
+          birthdays: birthdays.map((b) => ({ ...birthdayBrief(b), age: b.age })),
+          good_to_know: notes.map(noteBrief),
+        },
       };
     },
   );
@@ -82,13 +137,35 @@ export function buildMcpServer(db: Db, tz: string): McpServer {
   );
 
   server.registerTool(
+    'list_birthdays',
+    {
+      title: 'List birthdays',
+      description: 'Every stored birthday in calendar order: name, day, month and birth year (when known).',
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      const all = await listBirthdays(db);
+      const body = all.length
+        ? all
+            .map((b) => `- ${dayMonthText(b.day, b.month)}: ${b.name}${b.birth_year ? ` (born ${b.birth_year})` : ''}${b.source === 'claude' ? ' (from Claude)' : ''}`)
+            .join('\n')
+        : 'No birthdays stored yet.';
+      return {
+        content: [{ type: 'text', text: `Birthdays (${all.length}):\n${body}` }],
+        structuredContent: { birthdays: all.map(birthdayBrief) },
+      };
+    },
+  );
+
+  server.registerTool(
     'add_task',
     {
       title: 'Add a task',
       description:
-        `Add one task. With a date (YYYY-MM-DD, today or later, owner's time zone ${tz}) it goes on that day's card; ` +
+        `Add one task (something to do). With a date (YYYY-MM-DD, today or later, owner's time zone ${tz}) it goes on that day's card; ` +
         `without a date it goes to Next. It is marked "from Claude". The same open task in the same place is not added twice. ` +
-        `Keep the text short, like a line on a paper card (under 200 characters).`,
+        `Keep the text short, like a line on a paper card (under 200 characters). Birthdays and things to know are not tasks: use add_birthday or add_good_to_know.`,
       inputSchema: z.object({
         text: z.string().describe('The task, short, in the owner\'s words.'),
         date: z.string().optional().describe('Optional day for the card, YYYY-MM-DD. Leave out for Next.'),
@@ -97,10 +174,68 @@ export function buildMcpServer(db: Db, tz: string): McpServer {
     },
     async ({ text, date }) => {
       const r = await addClaudeTask(db, text, date, todayIn(tz));
-      if (!r.ok) return { content: [{ type: 'text', text: r.error }], isError: true };
+      if (!r.ok) return bad(r.error);
       const where = r.task.list === 'day' ? `the card of ${r.task.date}` : 'Next';
       const msg = r.created ? `Added "${r.task.text}" to ${where}.` : `"${r.task.text}" is already on ${where}; not added again.`;
       return { content: [{ type: 'text', text: msg }], structuredContent: { created: r.created, task: brief(r.task) } };
+    },
+  );
+
+  server.registerTool(
+    'add_birthday',
+    {
+      title: 'Add a birthday',
+      description:
+        `Add someone's birthday. It repeats every year by itself and shows in the birthday box above the card on that day ` +
+        `(not as a task). With a birth year the app shows the age they turn, worked out each year. Add it once, not per year. ` +
+        `The same name on the same day and month is not added twice (check list_birthdays first). It is marked "from Claude".`,
+      inputSchema: z.object({
+        name: z.string().describe('Who it is, as the owner calls them (under 100 characters).'),
+        day: z.number().int().describe('Day of the month, 1–31.'),
+        month: z.number().int().describe('Month, 1–12.'),
+        birth_year: z.number().int().optional().describe('Optional year of birth, for the age. Leave out when unknown.'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    async ({ name, day, month, birth_year }) => {
+      const today = todayIn(tz);
+      const r = await addClaudeBirthday(db, { name, day, month, birthYear: birth_year }, today);
+      if (!r.ok) return bad(r.error);
+      const b = r.birthday;
+      const when = dayMonthText(b.day, b.month);
+      const year = b.birth_year ? ` (born ${b.birth_year})` : '';
+      const msg = r.created
+        ? `Added ${b.name}'s birthday on ${when}${year}. It shows every year in the birthday box.`
+        : `${b.name}'s birthday on ${when} is already stored${year}; not added again.`;
+      return { content: [{ type: 'text', text: msg }], structuredContent: { created: r.created, birthday: birthdayBrief(b) } };
+    },
+  );
+
+  server.registerTool(
+    'add_good_to_know',
+    {
+      title: 'Add a good-to-know',
+      description:
+        `Add something to know on a day, not to do: it shows as a note above that day's card, has no checkbox, ` +
+        `does not take one of the ten lines and does not move to Next. Date YYYY-MM-DD, today or later (owner's time zone ${tz}). ` +
+        `Set repeat_yearly for things that come back every year on that date. The same text on the same day is not added twice. ` +
+        `Keep it short (under 200 characters). It is marked "from Claude".`,
+      inputSchema: z.object({
+        text: z.string().describe('What to know, short.'),
+        date: z.string().describe('The day, YYYY-MM-DD.'),
+        repeat_yearly: z.boolean().optional().describe('Show it on this date every year. Default: no.'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    async ({ text, date, repeat_yearly }) => {
+      const r = await addClaudeNote(db, { text, date, yearly: repeat_yearly }, todayIn(tz));
+      if (!r.ok) return bad(r.error);
+      const n = r.note;
+      const yearly = n.repeats_yearly ? ', every year' : '';
+      const msg = r.created
+        ? `Added "${n.text}" as good to know on ${n.from_date}${yearly}.`
+        : `"${n.text}" is already a good-to-know on ${date}; not added again.`;
+      return { content: [{ type: 'text', text: msg }], structuredContent: { created: r.created, good_to_know: noteBrief(n) } };
     },
   );
 

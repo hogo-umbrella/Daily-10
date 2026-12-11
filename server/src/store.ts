@@ -1,7 +1,26 @@
-// Task storage on the server: what Claude may read and add, and the phone's sync.
+// Storage on the server: what Claude may read and add (tasks, birthdays, "Good to know" notes),
+// and the phone's sync.
 import { randomUUID } from 'node:crypto';
 import type { Db } from './db.js';
-import { isDuplicate, parseChange, planAddTask, TASK_COLUMNS, type TaskRow } from './rules.js';
+import {
+  ageOn,
+  BIRTHDAY_COLUMNS,
+  birthdayFallsOn,
+  isDuplicate,
+  isDuplicateBirthday,
+  isDuplicateNote,
+  NOTE_COLUMNS,
+  noteOccursOn,
+  parseAnyChange,
+  planAddBirthday,
+  planAddNote,
+  planAddTask,
+  TASK_COLUMNS,
+  type BirthdayRow,
+  type NoteRow,
+  type PushChange,
+  type TaskRow,
+} from './rules.js';
 
 const fromDb = (r: Record<string, unknown>): TaskRow & { rev: number } => ({ ...(r as TaskRow), rev: Number(r.rev) });
 
@@ -49,44 +68,149 @@ export async function addClaudeTask(db: Db, text: unknown, date: unknown, today:
   return { ok: true, created: true, task: fromDb(rows[0]) };
 }
 
-const COLS = TASK_COLUMNS.join(', ');
-const VALS = TASK_COLUMNS.map((_, i) => `$${i + 1}`).join(', ');
-const UPDATES = TASK_COLUMNS.filter((c) => c !== 'id' && c !== 'created_at')
-  .map((c) => `${c} = EXCLUDED.${c}`)
-  .join(', ');
+// ---------- birthdays and notes ----------
+
+const birthdayFromDb = (r: Record<string, unknown>): BirthdayRow & { rev: number } => ({
+  ...(r as BirthdayRow),
+  day: Number(r.day),
+  month: Number(r.month),
+  birth_year: r.birth_year === null || r.birth_year === undefined ? null : Number(r.birth_year),
+  rev: Number(r.rev),
+});
+const noteFromDb = (r: Record<string, unknown>): NoteRow & { rev: number } => ({
+  ...(r as NoteRow),
+  repeats_yearly: Number(r.repeats_yearly),
+  rev: Number(r.rev),
+});
+const strip = <T extends { rev: number }>({ rev: _rev, ...r }: T) => r;
+
+export type DayBirthday = BirthdayRow & { age: number | null };
+
+/** Every stored birthday (not deleted), in calendar order. */
+export async function listBirthdays(db: Db): Promise<BirthdayRow[]> {
+  const { rows } = await db.query(`SELECT * FROM birthday WHERE deleted_at IS NULL ORDER BY month, day, name`);
+  return rows.map((r) => strip(birthdayFromDb(r)));
+}
+
+/** The birthdays on a day (29 February also on 28 February in a year without it), with the age turned that year. */
+export async function birthdaysOn(db: Db, date: string): Promise<DayBirthday[]> {
+  return (await listBirthdays(db))
+    .filter((b) => birthdayFallsOn(b.day, b.month, date))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((b) => ({ ...b, age: ageOn(b.birth_year, date) }));
+}
+
+/** The "Good to know" notes that show on a day (yearly ones in every later year too). */
+export async function notesOn(db: Db, date: string): Promise<NoteRow[]> {
+  const { rows } = await db.query(`SELECT * FROM good_to_know WHERE deleted_at IS NULL ORDER BY until_date, created_at`);
+  return rows.map((r) => strip(noteFromDb(r))).filter((n) => noteOccursOn(n, date));
+}
+
+export type AddBirthdayResult = { ok: true; created: boolean; birthday: BirthdayRow } | { ok: false; error: string };
+
+/** add_birthday: source = claude; the same name on the same day and month is not stored twice. */
+export async function addClaudeBirthday(
+  db: Db,
+  input: { name: unknown; day: unknown; month: unknown; birthYear?: unknown },
+  today: string,
+  now = new Date(),
+): Promise<AddBirthdayResult> {
+  const plan = planAddBirthday(input.name, input.day, input.month, input.birthYear, today);
+  if (!plan.ok) return plan;
+  const existing = await listBirthdays(db);
+  if (isDuplicateBirthday(plan, existing)) {
+    const same = existing.find(
+      (e) => e.day === plan.day && e.month === plan.month && e.name.trim().toLowerCase() === plan.name.toLowerCase(),
+    )!;
+    return { ok: true, created: false, birthday: same };
+  }
+  const iso = now.toISOString();
+  const { rows } = await db.query(
+    `INSERT INTO birthday (id, created_at, updated_at, name, day, month, birth_year, source, rev)
+     VALUES ($1, $2, $2, $3, $4, $5, $6, 'claude', nextval('task_rev')) RETURNING *`,
+    [randomUUID(), iso, plan.name, plan.day, plan.month, plan.birthYear],
+  );
+  return { ok: true, created: true, birthday: strip(birthdayFromDb(rows[0])) };
+}
+
+export type AddNoteResult = { ok: true; created: boolean; note: NoteRow } | { ok: false; error: string };
+
+/** add_good_to_know: a note for one day (from = until), source = claude; the same text on that day is not stored twice. */
+export async function addClaudeNote(
+  db: Db,
+  input: { text: unknown; date: unknown; yearly?: unknown },
+  today: string,
+  now = new Date(),
+): Promise<AddNoteResult> {
+  const plan = planAddNote(input.text, input.date, input.yearly, today);
+  if (!plan.ok) return plan;
+  const here = await notesOn(db, plan.date);
+  if (isDuplicateNote(plan.text, here)) {
+    const same = here.find((n) => n.text.trim().toLowerCase() === plan.text.toLowerCase())!;
+    return { ok: true, created: false, note: same };
+  }
+  const iso = now.toISOString();
+  const { rows } = await db.query(
+    `INSERT INTO good_to_know (id, created_at, updated_at, text, from_date, until_date, repeats_yearly, source, rev)
+     VALUES ($1, $2, $2, $3, $4, $4, $5, 'claude', nextval('task_rev')) RETURNING *`,
+    [randomUUID(), iso, plan.text, plan.date, plan.yearly ? 1 : 0],
+  );
+  return { ok: true, created: true, note: strip(noteFromDb(rows[0])) };
+}
+
+// ---------- sync ----------
+
+type SyncTable = 'task' | 'birthday' | 'good_to_know';
+
+function upsertSql(table: SyncTable, columns: readonly string[]) {
+  const cols = columns.join(', ');
+  const vals = columns.map((_, i) => `$${i + 1}`).join(', ');
+  const updates = columns
+    .filter((c) => c !== 'id' && c !== 'created_at')
+    .map((c) => `${c} = EXCLUDED.${c}`)
+    .join(', ');
+  // source is left out of the insert (defaults to 'owner') and of the update (never changes).
+  return `INSERT INTO ${table} (${cols}, rev) VALUES (${vals}, nextval('task_rev'))
+       ON CONFLICT (id) DO UPDATE SET ${updates}, rev = nextval('task_rev')
+       WHERE ${table}.updated_at <= EXCLUDED.updated_at`;
+}
+const TASK_UPSERT = upsertSql('task', TASK_COLUMNS);
+const BIRTHDAY_UPSERT = upsertSql('birthday', BIRTHDAY_COLUMNS);
+const NOTE_UPSERT = upsertSql('good_to_know', NOTE_COLUMNS);
+
+async function markGone(db: Db, table: SyncTable, id: string, updatedAt: string) {
+  await db.query(
+    `UPDATE ${table} SET deleted_at = COALESCE(deleted_at, $2), updated_at = $2, rev = nextval('task_rev')
+     WHERE id = $1 AND updated_at <= $2`,
+    [id, updatedAt],
+  );
+}
+
+async function pushTask(db: Db, c: PushChange) {
+  if (c.kind === 'gone') return markGone(db, 'task', c.id, c.updated_at);
+  await db.query(TASK_UPSERT, TASK_COLUMNS.map((k) => c.row[k]));
+}
 
 /**
- * Store the phone's changes. Each row is written only if it is at least as new as the server's
- * copy (last write wins). A new row from the phone is the owner's; the source of an existing
- * row is never changed. A "gone" change (deleted for good on the phone) marks the row deleted.
- * Returns how many changes were accepted and how many were refused as malformed.
+ * Store the phone's changes (tasks, birthdays and notes). Each row is written only if it is at
+ * least as new as the server's copy (last write wins). A new row from the phone is the owner's;
+ * the source of an existing row is never changed. A "gone" change (deleted for good on the
+ * phone) marks the row deleted. Returns how many changes were accepted and how many were
+ * refused as malformed.
  */
 export async function pushChanges(db: Db, changes: unknown[]): Promise<{ accepted: number; refused: number }> {
   let accepted = 0;
   let refused = 0;
   for (const raw of changes) {
-    const c = parseChange(raw);
+    const c = parseAnyChange(raw);
     if (!c) {
       refused++;
       continue;
     }
-    if (c.kind === 'gone') {
-      await db.query(
-        `UPDATE task SET deleted_at = COALESCE(deleted_at, $2), updated_at = $2, rev = nextval('task_rev')
-         WHERE id = $1 AND updated_at <= $2`,
-        [c.id, c.updated_at],
-      );
-      accepted++;
-      continue;
-    }
-    const values = TASK_COLUMNS.map((k) => c.row[k]);
-    // source is left out of the insert (defaults to 'owner') and of the update (never changes).
-    await db.query(
-      `INSERT INTO task (${COLS}, rev) VALUES (${VALS}, nextval('task_rev'))
-       ON CONFLICT (id) DO UPDATE SET ${UPDATES}, rev = nextval('task_rev')
-       WHERE task.updated_at <= EXCLUDED.updated_at`,
-      values,
-    );
+    if (c.table === 'task') await pushTask(db, c.change);
+    else if (c.kind === 'gone') await markGone(db, c.table, c.id, c.updated_at);
+    else if (c.table === 'birthday') await db.query(BIRTHDAY_UPSERT, BIRTHDAY_COLUMNS.map((k) => c.row[k]));
+    else await db.query(NOTE_UPSERT, NOTE_COLUMNS.map((k) => c.row[k]));
     accepted++;
   }
   return { accepted, refused };
@@ -94,12 +218,29 @@ export async function pushChanges(db: Db, changes: unknown[]): Promise<{ accepte
 
 export const PULL_LIMIT = 500;
 
-/** Every row changed after `cursor`, oldest change first, and the new cursor. */
-export async function pullSince(db: Db, cursor: number): Promise<{ rows: TaskRow[]; cursor: number; more: boolean }> {
-  const { rows } = await db.query(`SELECT * FROM task WHERE rev > $1 ORDER BY rev LIMIT $2`, [cursor, PULL_LIMIT + 1]);
-  const list = rows.map(fromDb);
-  const more = list.length > PULL_LIMIT;
-  const page = list.slice(0, PULL_LIMIT);
-  const next = page.length ? page[page.length - 1].rev : cursor;
-  return { rows: page.map(({ rev: _rev, ...r }) => r), cursor: next, more };
+export type Pulled = { rows: TaskRow[]; birthdays: BirthdayRow[]; notes: NoteRow[]; cursor: number; more: boolean };
+
+/**
+ * Every row changed after `cursor` (tasks, birthdays, notes), oldest change first, at most
+ * PULL_LIMIT in all, and the new cursor. Tasks stay in `rows`, so a phone that only knows tasks
+ * keeps working (it skips the rest).
+ */
+export async function pullSince(db: Db, cursor: number): Promise<Pulled> {
+  const get = async (table: SyncTable) =>
+    (await db.query(`SELECT * FROM ${table} WHERE rev > $1 ORDER BY rev LIMIT $2`, [cursor, PULL_LIMIT + 1])).rows;
+  const all = [
+    ...(await get('task')).map((r) => ({ t: 'task' as const, r: fromDb(r) })),
+    ...(await get('birthday')).map((r) => ({ t: 'birthday' as const, r: birthdayFromDb(r) })),
+    ...(await get('good_to_know')).map((r) => ({ t: 'note' as const, r: noteFromDb(r) })),
+  ].sort((a, b) => a.r.rev - b.r.rev);
+  const more = all.length > PULL_LIMIT;
+  const page = all.slice(0, PULL_LIMIT);
+  const next = page.length ? page[page.length - 1].r.rev : cursor;
+  return {
+    rows: page.filter((x) => x.t === 'task').map((x) => strip(x.r) as TaskRow),
+    birthdays: page.filter((x) => x.t === 'birthday').map((x) => strip(x.r) as BirthdayRow),
+    notes: page.filter((x) => x.t === 'note').map((x) => strip(x.r) as NoteRow),
+    cursor: next,
+    more,
+  };
 }

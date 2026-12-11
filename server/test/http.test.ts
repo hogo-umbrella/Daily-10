@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import type { Db } from '../src/db.js';
 import { APP_CLIENT_ID, type GoogleIdentity } from '../src/oauth.js';
+import { addDays, todayIn } from '../src/rules.js';
 import { config, pkce, row, testDb } from './helpers.js';
 
 let db: Db;
@@ -145,7 +146,7 @@ describe('MCP tools and sync end to end', () => {
 
     const list = await mcpCall(claude.access_token, 'tools/list');
     expect(list.status).toBe(200);
-    expect(list.body.result.tools.map((t: { name: string }) => t.name).sort()).toEqual(['add_task', 'list_day', 'list_next']);
+    expect(list.body.result.tools.map((t: { name: string }) => t.name).sort()).toEqual(['add_birthday', 'add_good_to_know', 'add_task', 'list_birthdays', 'list_day', 'list_next']);
 
     const add = await mcpCall(claude.access_token, 'tools/call', { name: 'add_task', arguments: { text: 'Book dentist' } });
     expect(add.body.result.content[0].text).toBe('Added "Book dentist" to Next.');
@@ -161,6 +162,67 @@ describe('MCP tools and sync end to end', () => {
 
     const day = await mcpCall(claude.access_token, 'tools/call', { name: 'list_day', arguments: { date: '2026-12-05' } });
     expect(day.body.result.content[0].text).toContain('Own task');
+  });
+  it('Claude adds a birthday and a good-to-know; list_day shows both, also a year later; the phone pulls them', async () => {
+    const id = await register();
+    const claude = await tokens(id, CLAUDE_CB, 'https://d10.test/mcp');
+    const phone = await tokens(APP_CLIENT_ID, 'daily10://auth', 'https://d10.test/api');
+    const call = (name: string, args: Record<string, unknown>) => mcpCall(claude.access_token, 'tools/call', { name, arguments: args });
+    const today = todayIn(config.ownerTz);
+    const day = addDays(today, 3);
+    const [y, m, d] = day.split('-').map(Number);
+    const nextYear = `${y + 1}${day.slice(4)}`;
+
+    const b = await call('add_birthday', { name: 'Test Person', day: d, month: m, birth_year: 1990 });
+    expect(b.body.result.isError).toBeFalsy();
+    expect(b.body.result.structuredContent).toMatchObject({ created: true, birthday: { name: 'Test Person', birth_year: 1990, from_claude: true } });
+    const again = await call('add_birthday', { name: 'test person', day: d, month: m });
+    expect(again.body.result.structuredContent.created).toBe(false);
+
+    const n = await call('add_good_to_know', { text: 'School holiday starts', date: day, repeat_yearly: true });
+    expect(n.body.result.structuredContent).toMatchObject({ created: true, good_to_know: { from_date: day, until_date: day, repeats_yearly: true, from_claude: true } });
+    expect((await call('add_good_to_know', { text: 'school holiday starts', date: day })).body.result.structuredContent.created).toBe(false);
+
+    const shown = await call('list_day', { date: day });
+    const text = shown.body.result.content[0].text as string;
+    expect(text).toContain(`- Birthday: Test Person (turns ${y - 1990}) (from Claude)`);
+    expect(text).toContain('- Good to know: School holiday starts (every year) (from Claude)');
+    expect(shown.body.result.structuredContent.tasks).toEqual([]);
+    expect(shown.body.result.structuredContent.birthdays[0]).toMatchObject({ name: 'Test Person', age: y - 1990 });
+
+    const later = (await call('list_day', { date: nextYear })).body.result;
+    expect(later.content[0].text).toContain(`Test Person (turns ${y + 1 - 1990})`);
+    expect(later.content[0].text).toContain('School holiday starts');
+    expect((await call('list_day', { date: addDays(day, 1) })).body.result.content[0].text).not.toContain('Above the card');
+
+    const all = (await call('list_birthdays', {})).body.result;
+    expect(all.structuredContent.birthdays).toEqual([{ name: 'Test Person', day: d, month: m, birth_year: 1990, from_claude: true }]);
+
+    const pull = await request(app).post('/api/sync').set('Authorization', `Bearer ${phone.access_token}`).send({ cursor: 0, changes: [] });
+    expect(pull.body.rows).toEqual([]);
+    expect(pull.body.birthdays).toHaveLength(1);
+    expect(pull.body.birthdays[0]).toMatchObject({ name: 'Test Person', birth_year: 1990, source: 'claude', deleted_at: null });
+    expect(pull.body.notes[0]).toMatchObject({ text: 'School holiday starts', source: 'claude', repeats_yearly: 1 });
+
+    // The owner deletes both on the phone: Claude no longer sees them.
+    const at = new Date(Date.now() + 1000).toISOString();
+    const gone = await request(app).post('/api/sync').set('Authorization', `Bearer ${phone.access_token}`).send({
+      cursor: pull.body.cursor,
+      changes: [
+        { table: 'birthday', id: pull.body.birthdays[0].id, updated_at: at, gone: true },
+        { table: 'good_to_know', id: pull.body.notes[0].id, updated_at: at, gone: true },
+      ],
+    });
+    expect(gone.body).toMatchObject({ accepted: 2, refused: 0 });
+    expect(gone.body.birthdays[0].deleted_at).toBe(at);
+    expect((await call('list_day', { date: day })).body.result.content[0].text).not.toContain('Above the card');
+  });
+  it('bad birthday and note input comes back as a tool error', async () => {
+    const id = await register();
+    const claude = await tokens(id, CLAUDE_CB, 'https://d10.test/mcp');
+    const call = (name: string, args: Record<string, unknown>) => mcpCall(claude.access_token, 'tools/call', { name, arguments: args });
+    expect((await call('add_birthday', { name: 'X', day: 31, month: 4 })).body.result.isError).toBe(true);
+    expect((await call('add_good_to_know', { text: 'x', date: '2020-01-01' })).body.result.isError).toBe(true);
   });
   it('a passed date comes back as a tool error', async () => {
     const id = await register();

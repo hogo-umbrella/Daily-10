@@ -24,6 +24,7 @@ export function pgDb(url: string): Db {
  * "YYYY-MM-DD", timestamps as ISO text) plus:
  *  - source: 'owner' or 'claude', set when the task is first stored, never changed;
  *  - rev: a number that goes up on every change, so the phone can ask "what changed since N".
+ * birthday and good_to_know mirror the phone's tables the same way.
  */
 export const SCHEMA = `
 CREATE SEQUENCE IF NOT EXISTS task_rev;
@@ -52,6 +53,37 @@ CREATE TABLE IF NOT EXISTS task (
 );
 CREATE INDEX IF NOT EXISTS task_rev_idx ON task(rev);
 CREATE INDEX IF NOT EXISTS task_day_idx ON task(list, date);
+
+-- Birthdays and "Good to know" notes (synced like tasks, same rev sequence, so one cursor
+-- covers all three). deleted_at marks a deletion, so the phone can follow it.
+CREATE TABLE IF NOT EXISTS birthday (
+  id TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  name TEXT NOT NULL,
+  day INTEGER NOT NULL,
+  month INTEGER NOT NULL,
+  birth_year INTEGER,
+  deleted_at TEXT,
+  source TEXT NOT NULL DEFAULT 'owner',
+  rev BIGINT NOT NULL DEFAULT nextval('task_rev')
+);
+CREATE INDEX IF NOT EXISTS birthday_rev_idx ON birthday(rev);
+
+CREATE TABLE IF NOT EXISTS good_to_know (
+  id TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  text TEXT NOT NULL,
+  from_date TEXT NOT NULL,
+  until_date TEXT NOT NULL,
+  repeats_yearly INTEGER NOT NULL DEFAULT 0,
+  hidden_on TEXT,
+  deleted_at TEXT,
+  source TEXT NOT NULL DEFAULT 'owner',
+  rev BIGINT NOT NULL DEFAULT nextval('task_rev')
+);
+CREATE INDEX IF NOT EXISTS good_to_know_rev_idx ON good_to_know(rev);
 
 CREATE TABLE IF NOT EXISTS server_secret (
   key TEXT PRIMARY KEY,

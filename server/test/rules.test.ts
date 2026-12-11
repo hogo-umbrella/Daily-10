@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { incomingWins, isDuplicate, parseChange, planAddTask, sourceAfterPush, todayIn } from '../src/rules.js';
+import {
+  ageOn,
+  incomingWins,
+  isDuplicate,
+  noteOccursOn,
+  parseAnyChange,
+  parseChange,
+  planAddBirthday,
+  planAddNote,
+  planAddTask,
+  shiftYears,
+  sourceAfterPush,
+  todayIn,
+} from '../src/rules.js';
 import { row } from './helpers.js';
 
 describe('add_task: where a task lands', () => {
@@ -63,5 +76,55 @@ describe('sync rules', () => {
     const lateUtc = new Date('2026-12-05T23:30:00Z');
     expect(todayIn('Europe/Amsterdam', lateUtc)).toBe('2026-12-06');
     expect(todayIn('UTC', lateUtc)).toBe('2026-12-05');
+  });
+});
+
+describe('birthdays', () => {
+  it('checks name, day, month and birth year', () => {
+    expect(planAddBirthday(' Lotte  de Vries ', 16, 3, 1986, '2026-12-11')).toEqual({ ok: true, name: 'Lotte de Vries', day: 16, month: 3, birthYear: 1986 });
+    expect(planAddBirthday('Lotte', 16, 3, undefined, '2026-12-11')).toMatchObject({ ok: true, birthYear: null });
+    expect(planAddBirthday('', 16, 3, null, '2026-12-11').ok).toBe(false);
+    expect(planAddBirthday('Lotte', 31, 4, null, '2026-12-11').ok).toBe(false);
+    expect(planAddBirthday('Lotte', 29, 2, null, '2026-12-11').ok).toBe(true);
+    expect(planAddBirthday('Lotte', 29, 2, 1987, '2026-12-11').ok).toBe(false);
+    expect(planAddBirthday('Lotte', 1, 1, 2027, '2026-12-11').ok).toBe(false);
+  });
+  it('the age is worked out for the year of the day', () => {
+    expect(ageOn(1986, '2027-03-16')).toBe(41);
+    expect(ageOn(1986, '2028-03-16')).toBe(42);
+    expect(ageOn(null, '2027-03-16')).toBeNull();
+  });
+});
+
+describe('good to know', () => {
+  it('a note is one day, today or later', () => {
+    expect(planAddNote('Bin day', '2026-12-12', undefined, '2026-12-11')).toEqual({ ok: true, text: 'Bin day', date: '2026-12-12', yearly: false });
+    expect(planAddNote('Bin day', '2026-12-10', true, '2026-12-11').ok).toBe(false);
+    expect(planAddNote('x'.repeat(201), '2026-12-12', true, '2026-12-11').ok).toBe(false);
+  });
+  it('a yearly note shows in later years too, also across the new year', () => {
+    const once = { from_date: '2026-12-20', until_date: '2026-12-20', repeats_yearly: 0 };
+    const yearly = { ...once, repeats_yearly: 1 };
+    expect(noteOccursOn(once, '2026-12-20')).toBe(true);
+    expect(noteOccursOn(once, '2027-12-20')).toBe(false);
+    expect(noteOccursOn(yearly, '2027-12-20')).toBe(true);
+    expect(noteOccursOn(yearly, '2028-12-20')).toBe(true);
+    expect(noteOccursOn(yearly, '2025-12-20')).toBe(false);
+    const span = { from_date: '2026-12-28', until_date: '2027-01-03', repeats_yearly: 1 };
+    expect(noteOccursOn(span, '2028-01-02')).toBe(true);
+    expect(noteOccursOn(span, '2027-12-27')).toBe(false);
+    expect(shiftYears('2028-02-29', 1)).toBe('2029-02-28');
+  });
+});
+
+describe('sync changes for every table', () => {
+  it('without a table it is a task; birthdays and notes are checked', () => {
+    expect(parseAnyChange({ id: 'a', updated_at: 'x', gone: true })).toMatchObject({ table: 'task' });
+    expect(parseAnyChange({ table: 'birthday', id: 'b', created_at: 'c', updated_at: 'u', name: 'Sam', day: 2, month: 4 }))
+      .toMatchObject({ table: 'birthday', kind: 'row', row: { birth_year: null, deleted_at: null } });
+    expect(parseAnyChange({ table: 'birthday', id: 'b', created_at: 'c', updated_at: 'u', name: 'Sam', day: 31, month: 4 })).toBeNull();
+    expect(parseAnyChange({ table: 'good_to_know', id: 'n', created_at: 'c', updated_at: 'u', text: 'Hi', from_date: '2026-12-01', until_date: '2026-12-02', repeats_yearly: 1 }))
+      .toMatchObject({ table: 'good_to_know', kind: 'row', row: { hidden_on: null } });
+    expect(parseAnyChange({ table: 'other', id: 'x', updated_at: 'u' })).toBeNull();
   });
 });
