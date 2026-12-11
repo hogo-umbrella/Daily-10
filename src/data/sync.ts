@@ -1,6 +1,6 @@
 // Sync with the Daily 10 server (docs/08-claude-integration.md). Local-first: the phone's
 // SQLite stays the source for the screens; this sends what changed and brings in what changed
-// on the server (tasks Claude added). Without a connection nothing breaks: it tries again later.
+// on the server (tasks, birthdays and good-to-knows Claude added). Without a connection nothing breaks: it tries again later.
 import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import * as Linking from 'expo-linking';
@@ -9,7 +9,19 @@ import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { todayKey } from '@/lib/dates';
-import { planApply, SYNC_COLUMNS, toBase64Url, type SyncRow } from '@/lib/sync';
+import {
+  BIRTHDAY_SYNC_COLUMNS,
+  NOTE_SYNC_COLUMNS,
+  outgoingChange,
+  planApply,
+  planApplySimple,
+  SYNC_COLUMNS,
+  toBase64Url,
+  type BirthdaySyncRow,
+  type NoteSyncRow,
+  type OutboxKind,
+  type SyncRow,
+} from '@/lib/sync';
 import { getDb, nowIso } from './db';
 import { notifyChanged, onDataChanged } from './index';
 import { carryOver } from './repo';
@@ -196,7 +208,9 @@ export async function signIn(): Promise<string | null> {
     setState('cursor', '0');
     setState('last_error', null);
     // Everything on the phone goes up once.
-    d.runSync('INSERT OR REPLACE INTO sync_outbox (task_id, gone) SELECT id, 0 FROM task');
+    d.runSync("INSERT OR REPLACE INTO sync_outbox (kind, row_id, gone) SELECT 'task', id, 0 FROM task");
+    d.runSync("INSERT OR REPLACE INTO sync_outbox (kind, row_id, gone) SELECT 'birthday', id, 0 FROM birthday");
+    d.runSync("INSERT OR REPLACE INTO sync_outbox (kind, row_id, gone) SELECT 'good_to_know', id, 0 FROM good_to_know");
   });
   emit();
   void syncNow();
@@ -234,24 +248,26 @@ export function syncNow(): Promise<void> {
   return running;
 }
 
-type OutboxRow = { seq: number; task_id: string; gone: number };
+type OutboxRow = { seq: number; kind: OutboxKind; row_id: string; gone: number };
+
+const TABLE_OF: Record<OutboxKind, string> = { task: 'task', birthday: 'birthday', good_to_know: 'good_to_know' };
 
 async function runSync() {
   const d = getDb();
   let changedHere = false;
   try {
     for (let round = 0; round < 50; round++) {
-      const outbox = d.getAllSync<OutboxRow>('SELECT seq, task_id, gone FROM sync_outbox ORDER BY seq LIMIT ?', BATCH);
+      const outbox = d.getAllSync<OutboxRow>('SELECT seq, kind, row_id, gone FROM sync_outbox ORDER BY seq LIMIT ?', BATCH);
       const now = nowIso();
       const changes = outbox.map((o) => {
-        const row = o.gone ? null : d.getFirstSync<Record<string, unknown>>('SELECT * FROM task WHERE id = ?', o.task_id);
-        return row ?? { id: o.task_id, updated_at: now, gone: true };
+        const row = o.gone ? null : d.getFirstSync<Record<string, unknown>>(`SELECT * FROM ${TABLE_OF[o.kind]} WHERE id = ?`, o.row_id);
+        return outgoingChange(o.kind, o.row_id, row, now);
       });
       const cursor = Number(getState('cursor') ?? 0);
       const r = await api('/sync', { cursor, changes });
-      const j = (await r.json()) as { rows: SyncRow[]; cursor: number; more: boolean };
+      const j = (await r.json()) as { rows: SyncRow[]; birthdays?: BirthdaySyncRow[]; notes?: NoteSyncRow[]; cursor: number; more: boolean };
       const maxSeq = outbox.length ? outbox[outbox.length - 1].seq : 0;
-      if (applyRows(j.rows, maxSeq, j.cursor)) changedHere = true;
+      if (applyRows(j.rows, j.birthdays ?? [], j.notes ?? [], maxSeq, j.cursor)) changedHere = true;
       if (!j.more && outbox.length < BATCH) break;
     }
     setState('last_sync', nowIso());
@@ -273,15 +289,44 @@ async function runSync() {
   }
 }
 
+/** Write birthday or note rows from the server (phone columns only). */
+function applySimple<R extends { id: string; updated_at: string; deleted_at: string | null; source: string }>(
+  table: 'birthday' | 'good_to_know',
+  columns: readonly string[],
+  rows: R[],
+  pending: Set<string>,
+): boolean {
+  const d = getDb();
+  const actions = planApplySimple(rows, {
+    updatedAt: (id) => d.getFirstSync<{ updated_at: string }>(`SELECT updated_at FROM ${table} WHERE id = ?`, id)?.updated_at,
+    pending,
+  });
+  const cols = columns.join(', ');
+  const marks = columns.map(() => '?').join(', ');
+  const sets = columns.filter((c) => c !== 'id').map((c) => `${c} = ?`).join(', ');
+  for (const a of actions) {
+    if (a.kind === 'delete') {
+      d.runSync(`DELETE FROM ${table} WHERE id = ?`, a.id);
+      continue;
+    }
+    const v = (c: string) => (a.row as unknown as Record<string, string | number | null>)[c] ?? null;
+    if (a.kind === 'insert') d.runSync(`INSERT INTO ${table} (${cols}) VALUES (${marks})`, ...columns.map(v));
+    else d.runSync(`UPDATE ${table} SET ${sets} WHERE id = ?`, ...columns.filter((c) => c !== 'id').map(v), a.row.id);
+  }
+  return actions.length > 0;
+}
+
 /** Apply server rows in one transaction, with the triggers off. Returns whether anything changed. */
-function applyRows(rows: SyncRow[], sentUpTo: number, cursor: number): boolean {
+function applyRows(rows: SyncRow[], birthdays: BirthdaySyncRow[], notes: NoteSyncRow[], sentUpTo: number, cursor: number): boolean {
   const d = getDb();
   let changed = false;
   d.withTransactionSync(() => {
     d.runSync('DELETE FROM sync_outbox WHERE seq <= ?', sentUpTo);
     setState('applying', '1');
     const ids = (sql: string) => new Set(d.getAllSync<{ id: string }>(sql).map((r) => r.id));
-    const pending = new Set(d.getAllSync<{ task_id: string }>('SELECT task_id FROM sync_outbox').map((r) => r.task_id));
+    const waiting = (kind: OutboxKind) =>
+      new Set(d.getAllSync<{ row_id: string }>('SELECT row_id FROM sync_outbox WHERE kind = ?', kind).map((r) => r.row_id));
+    const pending = waiting('task');
     const actions = planApply(rows, {
       updatedAt: (id) => d.getFirstSync<{ updated_at: string }>('SELECT updated_at FROM task WHERE id = ?', id)?.updated_at,
       pending,
@@ -298,6 +343,8 @@ function applyRows(rows: SyncRow[], sentUpTo: number, cursor: number): boolean {
       else d.runSync(`UPDATE task SET ${sets} WHERE id = ?`, ...SYNC_COLUMNS.filter((c) => c !== 'id').map(v), a.row.id);
       changed = true;
     }
+    if (applySimple('birthday', BIRTHDAY_SYNC_COLUMNS, birthdays, waiting('birthday'))) changed = true;
+    if (applySimple('good_to_know', NOTE_SYNC_COLUMNS, notes, waiting('good_to_know'))) changed = true;
     setState('applying', null);
     setState('cursor', String(cursor));
   });

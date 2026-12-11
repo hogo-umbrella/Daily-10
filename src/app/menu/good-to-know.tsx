@@ -67,7 +67,7 @@ export default function GoodToKnowPage() {
 }
 
 function NoteRow({ note, dim, onPress }: { note: GoodToKnow; dim?: boolean; onPress: () => void }) {
-  const range = rangeText(note.fromDate, note.untilDate, note.repeatsYearly);
+  const range = rangeText(note.fromDate, note.untilDate, note.repeatsYearly) + (note.fromClaude ? ' · from Claude' : '');
   return (
     <Pressable
       onPress={onPress}

@@ -119,6 +119,37 @@ export function birthdayText(day: number, month: number): string {
   return `${day} ${MONTHS[month - 1]}`;
 }
 
+/** The age someone turns in the year of `dateKey` (null without a birth year, or before birth). */
+export function ageOn(birthYear: number | null | undefined, dateKey: string): number | null {
+  if (!birthYear) return null;
+  const age = Number(dateKey.slice(0, 4)) - birthYear;
+  return age >= 0 ? age : null;
+}
+
+/** The birthday box: "Lotte turns 40 today", or "Lotte’s birthday today" without a birth year. */
+export function birthdayBoxText(name: string, age: number | null): string {
+  return age !== null && age > 0 ? `${name} turns ${age} today` : `${name}’s birthday today`;
+}
+
+/** "Year" field: digits only, at most four. */
+export function yearInput(raw: string): string {
+  return raw.replace(/\D/g, '').slice(0, 4);
+}
+
+/**
+ * The optional birth year: empty is fine (no age); otherwise 1900 up to this year, and a 29
+ * February only in a leap year. Returns the year, null for empty, or a message.
+ */
+export function checkBirthYear(raw: string, day: number, month: number, today: string): number | null | string {
+  if (!raw.trim()) return null;
+  const y = Number(raw);
+  const now = Number(today.slice(0, 4));
+  if (!Number.isInteger(y) || y < 1900 || y > now) return `Year: 1900 to ${now}, or leave it empty.`;
+  const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  if (month === 2 && day === 29 && !leap) return `${y} had no 29 February.`;
+  return y;
+}
+
 /** Is day/month a date that exists in some year (29 February counts)? */
 export function validBirthday(day: number, month: number): boolean {
   return Number.isInteger(day) && Number.isInteger(month) && month >= 1 && month <= 12 && day >= 1 && day <= MONTH_DAYS[month - 1];

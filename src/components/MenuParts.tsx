@@ -33,6 +33,7 @@ export function MenuHeader({
 /** A Menu row: 52 high, line on top, title 16/600 on the left, value and › on the right. */
 export function MenuRow({
   title,
+  subtitle,
   value,
   onPress,
   color,
@@ -41,6 +42,8 @@ export function MenuRow({
   borderTop = true,
 }: {
   title: string;
+  /** A small grey line under the title (e.g. "from Claude"). */
+  subtitle?: string;
   value?: string;
   onPress?: () => void;
   color?: string;
@@ -54,10 +57,17 @@ export function MenuRow({
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : 'text'}
-      accessibilityLabel={value ? `${title}, ${value}` : title}
+      accessibilityLabel={[title, subtitle, value].filter(Boolean).join(', ')}
       style={({ pressed }) => [styles.row, borderTop && styles.rowBorder, pressed && { opacity: 0.6 }, style]}
     >
-      <Text style={[styles.rowTitle, color ? { color } : null]}>{title}</Text>
+      {subtitle ? (
+        <View style={styles.rowTitles}>
+          <Text style={[styles.rowTitle, color ? { color } : null]}>{title}</Text>
+          <Text style={styles.rowSubtitle}>{subtitle}</Text>
+        </View>
+      ) : (
+        <Text style={[styles.rowTitle, color ? { color } : null]}>{title}</Text>
+      )}
       {right ? <Text style={styles.rowValue}>{right}</Text> : null}
     </Pressable>
   );
@@ -303,6 +313,8 @@ const styles = StyleSheet.create({
   },
   rowBorder: { borderTopWidth: 1, borderTopColor: colors.hairline },
   rowTitle: { flexShrink: 1, fontFamily: fonts.ui600, fontSize: 16, color: colors.ink },
+  rowTitles: { flexShrink: 1, gap: 2, paddingVertical: 8 },
+  rowSubtitle: { fontFamily: fonts.ui400, fontSize: 13, color: colors.mutedStrong },
   rowValue: { fontFamily: fonts.ui400, fontSize: 14, color: colors.mutedStrong, textAlign: 'right' },
   faint: { justifyContent: 'center' },
   faintText: { fontFamily: fonts.ui400, fontSize: 15, color: colors.placeholder },

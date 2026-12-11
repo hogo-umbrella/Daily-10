@@ -86,3 +86,81 @@ export function syncNote(lastSync: string | null, lastError: string | null, now:
 export function toBase64Url(b64: string): string {
   return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+
+// ---------- birthdays and "Good to know" notes ----------
+
+/** A birthday as it travels between phone and server. */
+export type BirthdaySyncRow = {
+  id: string;
+  created_at: string;
+  updated_at: string;
+  name: string;
+  day: number;
+  month: number;
+  birth_year: number | null;
+  deleted_at: string | null;
+  source: 'owner' | 'claude';
+};
+
+/** A "Good to know" note as it travels between phone and server. */
+export type NoteSyncRow = {
+  id: string;
+  created_at: string;
+  updated_at: string;
+  text: string;
+  from_date: string;
+  until_date: string;
+  repeats_yearly: number;
+  hidden_on: string | null;
+  deleted_at: string | null;
+  source: 'owner' | 'claude';
+};
+
+/** The phone's columns (the phone has no deleted_at: a deletion removes the row). */
+export const BIRTHDAY_SYNC_COLUMNS = ['id', 'created_at', 'updated_at', 'name', 'day', 'month', 'birth_year', 'source'] as const;
+export const NOTE_SYNC_COLUMNS = [
+  'id', 'created_at', 'updated_at', 'text', 'from_date', 'until_date', 'repeats_yearly', 'hidden_on', 'source',
+] as const;
+
+/** Which table a change in the outbox belongs to. */
+export type OutboxKind = 'task' | 'birthday' | 'good_to_know';
+
+export type RowAction<R> = { kind: 'insert'; row: R } | { kind: 'update'; row: R } | { kind: 'delete'; id: string };
+
+/**
+ * Birthdays and notes from the server, like tasks: a row with a change still waiting to be sent
+ * is left alone; a known row is replaced when the server's copy is at least as new; an unknown
+ * row is added unless it was deleted; a deletion removes the row here.
+ */
+export function planApplySimple<R extends { id: string; updated_at: string; deleted_at: string | null; source: string }>(
+  rows: R[],
+  local: Pick<LocalView, 'updatedAt' | 'pending'>,
+): RowAction<R>[] {
+  const out: RowAction<R>[] = [];
+  for (const raw of rows) {
+    if (local.pending.has(raw.id)) continue;
+    const row = { ...raw, source: raw.source === 'claude' ? 'claude' : 'owner' };
+    const mine = local.updatedAt(row.id);
+    if (row.deleted_at) {
+      if (mine !== undefined && row.updated_at >= mine) out.push({ kind: 'delete', id: row.id });
+    } else if (mine === undefined) {
+      out.push({ kind: 'insert', row });
+    } else if (row.updated_at >= mine) {
+      out.push({ kind: 'update', row });
+    }
+  }
+  return out;
+}
+
+/** A change for the server: the phone's row with its table (and deleted_at: null), or a deletion. */
+export function outgoingChange(
+  kind: OutboxKind,
+  id: string,
+  row: Record<string, unknown> | null,
+  now: string,
+): Record<string, unknown> {
+  if (!row) return { table: kind, id, updated_at: now, gone: true };
+  if (kind === 'task') return { ...row, table: 'task' };
+  const { source: _source, ...rest } = row;
+  return { ...rest, table: kind, deleted_at: null };
+}

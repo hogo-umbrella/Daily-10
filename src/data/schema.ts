@@ -250,5 +250,49 @@ CREATE TABLE IF NOT EXISTS good_to_know (
 );
 `;
 
+/**
+ * Migration 7 (Claude adds birthdays and good-to-knows, 11 Dec 2026): birthdays and "Good to
+ * know" notes sync with the server like tasks.
+ * - birthday.birth_year (optional, for the age) and source on both ('owner' or 'claude');
+ * - sync_outbox gets a kind ('task', 'birthday', 'good_to_know'): it is rebuilt, the waiting
+ *   task changes are kept, and the task triggers are made again for the new shape;
+ * - when already signed in: send every birthday and note up once, and pull everything again
+ *   (cursor 0), so birthdays and notes already on the server come down.
+ * birthday_dismissal stays on the phone only.
+ */
+const OUTBOX_TRIGGERS = (table: string, kind: string) => `
+CREATE TRIGGER IF NOT EXISTS ${table}_sync_insert AFTER INSERT ON ${table} WHEN ${SYNC_WHEN}
+BEGIN INSERT OR REPLACE INTO sync_outbox (kind, row_id, gone) VALUES ('${kind}', NEW.id, 0); END;
+CREATE TRIGGER IF NOT EXISTS ${table}_sync_update AFTER UPDATE ON ${table} WHEN ${SYNC_WHEN}
+BEGIN INSERT OR REPLACE INTO sync_outbox (kind, row_id, gone) VALUES ('${kind}', NEW.id, 0); END;
+CREATE TRIGGER IF NOT EXISTS ${table}_sync_delete AFTER DELETE ON ${table} WHEN ${SYNC_WHEN}
+BEGIN INSERT OR REPLACE INTO sync_outbox (kind, row_id, gone) VALUES ('${kind}', OLD.id, 1); END;
+`;
+const SIGNED_IN = `(SELECT value FROM sync_state WHERE key = 'on') = '1'`;
+export const MIGRATION_7 = `
+ALTER TABLE birthday ADD COLUMN birth_year INTEGER;
+ALTER TABLE birthday ADD COLUMN source TEXT NOT NULL DEFAULT 'owner';
+ALTER TABLE good_to_know ADD COLUMN source TEXT NOT NULL DEFAULT 'owner';
+DROP TRIGGER IF EXISTS task_sync_insert;
+DROP TRIGGER IF EXISTS task_sync_update;
+DROP TRIGGER IF EXISTS task_sync_delete;
+CREATE TABLE sync_outbox_new (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL DEFAULT 'task',
+  row_id TEXT NOT NULL,
+  gone INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (kind, row_id)
+);
+INSERT INTO sync_outbox_new (seq, kind, row_id, gone) SELECT seq, 'task', task_id, gone FROM sync_outbox;
+DROP TABLE sync_outbox;
+ALTER TABLE sync_outbox_new RENAME TO sync_outbox;
+${OUTBOX_TRIGGERS('task', 'task')}
+${OUTBOX_TRIGGERS('birthday', 'birthday')}
+${OUTBOX_TRIGGERS('good_to_know', 'good_to_know')}
+INSERT OR REPLACE INTO sync_outbox (kind, row_id, gone) SELECT 'birthday', id, 0 FROM birthday WHERE ${SIGNED_IN};
+INSERT OR REPLACE INTO sync_outbox (kind, row_id, gone) SELECT 'good_to_know', id, 0 FROM good_to_know WHERE ${SIGNED_IN};
+UPDATE sync_state SET value = '0' WHERE key = 'cursor';
+`;
+
 /** Ordered migrations; index + 1 is the user_version after running it. */
-export const MIGRATIONS = [MIGRATION_1, MIGRATION_2, MIGRATION_3, MIGRATION_4, MIGRATION_5, MIGRATION_6];
+export const MIGRATIONS = [MIGRATION_1, MIGRATION_2, MIGRATION_3, MIGRATION_4, MIGRATION_5, MIGRATION_6, MIGRATION_7];

@@ -10,13 +10,17 @@ import { useReducedMotion } from '@/components/useReducedMotion';
 import { menu, notifyChanged, useDataVersion } from '@/data';
 import type { Birthday } from '@/data/menuRepo';
 import { findMenuSection } from '@/lib/menu';
-import { birthdayText, dayInput, MONTH_CHIPS, validBirthday } from '@/lib/reminders';
+import { todayKey } from '@/lib/dates';
+import { birthdayText, checkBirthYear, dayInput, MONTH_CHIPS, validBirthday, yearInput } from '@/lib/reminders';
 import { colors, fonts, layout } from '@/theme';
 
 let undoSeq = 0;
-type Edit = { id?: string; name: string; day: string; month: number | null };
+type Edit = { id?: string; name: string; day: string; month: number | null; year: string };
 
-/** Menu → Birthdays: name and date; tap to change; swipe left to delete (App-Menu seventh phone). */
+/**
+ * Menu → Birthdays: name and date (and an optional birth year, for the age); tap to change; swipe
+ * left to delete (App-Menu seventh phone). Birthdays Claude added say "from Claude".
+ */
 export default function Birthdays() {
   const version = useDataVersion();
   const reduced = useReducedMotion();
@@ -43,7 +47,9 @@ export default function Birthdays() {
     if (!name) return setProblem('Write a name.');
     if (!edit.month) return setProblem('Pick a month.');
     if (!validBirthday(day, edit.month)) return setProblem(`${MONTH_CHIPS[edit.month - 1]} has no day ${edit.day || '0'}.`);
-    menu.saveBirthday({ id: edit.id, name, day, month: edit.month });
+    const year = checkBirthYear(edit.year, day, edit.month, todayKey());
+    if (typeof year === 'string') return setProblem(year);
+    menu.saveBirthday({ id: edit.id, name, day, month: edit.month, birthYear: year });
     setEdit(null);
     notifyChanged();
   };
@@ -71,14 +77,19 @@ export default function Birthdays() {
           >
             <MenuRow
               title={b.name}
-              value={birthdayText(b.day, b.month)}
+              subtitle={b.fromClaude ? 'from Claude' : undefined}
+              value={b.birthYear ? `${birthdayText(b.day, b.month)} ${b.birthYear}` : birthdayText(b.day, b.month)}
               chevron={false}
-              onPress={() => (openId ? setOpenId(null) : open({ id: b.id, name: b.name, day: String(b.day), month: b.month }))}
+              onPress={() =>
+                openId
+                  ? setOpenId(null)
+                  : open({ id: b.id, name: b.name, day: String(b.day), month: b.month, year: b.birthYear ? String(b.birthYear) : '' })
+              }
             />
           </SwipeLeftRow>
         ))}
         {list.length ? <EndLine /> : null}
-        <FaintRow label="Add a birthday" onPress={() => open({ name: '', day: '', month: null })} />
+        <FaintRow label="Add a birthday" onPress={() => open({ name: '', day: '', month: null, year: '' })} />
       </ScrollView>
       {undo ? (
         <View style={styles.undo}>
@@ -128,6 +139,17 @@ export default function Birthdays() {
                   onBlur={() => setDayFocused(false)}
                 />
               </View>
+              <View style={{ width: 150 }}>
+                <Field
+                  label="Year (optional)"
+                  value={edit.year}
+                  onChangeText={(t) => setEdit({ ...edit, year: yearInput(t) })}
+                  keyboardType="number-pad"
+                  maxLength={4}
+                  onFocus={() => setDayFocused(true)}
+                  onBlur={() => setDayFocused(false)}
+                />
+              </View>
             </View>
             <View>
               <GroupLabel>Month</GroupLabel>
@@ -165,7 +187,7 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.serif500, fontSize: 22, color: colors.ink },
   side: { minHeight: layout.touch, justifyContent: 'center' },
   close: { fontFamily: fonts.ui400, fontSize: 14, color: colors.ink },
-  dayRow: { flexDirection: 'row' },
+  dayRow: { flexDirection: 'row', gap: 12 },
   months: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   month: {
     width: '14.6%',

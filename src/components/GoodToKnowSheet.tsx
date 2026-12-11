@@ -215,7 +215,10 @@ export function GoodToKnowSheet({ open, today, onClose, onDeleted }: Props) {
             </Pressable>
           ) : null}
         </View>
-        <Text style={styles.sub}>{note.untilDate < today ? `Ended · ${rangeText(note.fromDate, note.untilDate)}` : inDaysText(note.untilDate, today)}</Text>
+        <Text style={styles.sub}>
+          {(note.untilDate < today ? `Ended · ${rangeText(note.fromDate, note.untilDate)}` : inDaysText(note.untilDate, today)) +
+            (note.fromClaude ? ' · from Claude' : '')}
+        </Text>
         {inRange ? (
           <View style={styles.hideWrap}>
             <PrimaryButton

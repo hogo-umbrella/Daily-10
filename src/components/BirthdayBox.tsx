@@ -1,11 +1,12 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { countdownText } from '@/lib/goodToKnow';
-import { closeBirthdayLabel } from '@/lib/reminders';
+import { birthdayBoxText, closeBirthdayLabel } from '@/lib/reminders';
 import { colors, fonts, layout } from '@/theme';
 import { CakeIcon, InfoIcon } from './Icons';
 
 type Props = {
-  birthdays: { id: string; name: string }[];
+  /** age: what they turn that year (shown as "Lotte turns 40 today"), null without a birth year. */
+  birthdays: { id: string; name: string; age?: number | null }[];
   /** "Good to know" notes for this day (feedback round 1, item 6), soonest last day first. */
   notes?: { id: string; text: string; untilDate: string }[];
   /** The real today, for the countdown. */
@@ -31,7 +32,7 @@ export function BirthdayBoxes({ birthdays, notes = [], today, onClose, onCloseNo
         <View key={b.id} style={[styles.box, styles.birthday]}>
           <View style={styles.main}>
             <CakeIcon color={colors.delete} />
-            <Text style={styles.text} numberOfLines={1} accessibilityRole="text">{`${b.name}’s birthday today`}</Text>
+            <Text style={styles.text} numberOfLines={1} accessibilityRole="text">{birthdayBoxText(b.name, b.age ?? null)}</Text>
           </View>
           {onClose ? <CloseButton label={closeBirthdayLabel(b.name)} onPress={() => onClose(b.id)} /> : null}
         </View>

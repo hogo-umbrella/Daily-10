@@ -12,20 +12,41 @@ export type GoodToKnow = {
   /** × or "Hide for today": hidden on this one day. */
   hiddenOn: string | null;
   createdAt: string;
+  /** Added by Claude (shown as "from Claude" in the Menu list and the note sheet). */
+  fromClaude?: boolean;
 };
 
-/** Shown on `day`: inside the range (both ends included) and not hidden that day. */
-export function isVisibleOn(n: Pick<GoodToKnow, 'fromDate' | 'untilDate' | 'hiddenOn'>, day: string): boolean {
-  return n.fromDate <= day && day <= n.untilDate && n.hiddenOn !== day;
+/**
+ * Shown on `day`: inside the range (both ends included), or for a yearly note inside the same
+ * range in a later year (so it also shows when you look a year ahead), and not hidden that day.
+ */
+export function isVisibleOn(
+  n: Pick<GoodToKnow, 'fromDate' | 'untilDate' | 'hiddenOn'> & { repeatsYearly?: boolean },
+  day: string,
+): boolean {
+  if (n.hiddenOn === day) return false;
+  if (n.fromDate <= day && day <= n.untilDate) return true;
+  if (!n.repeatsYearly || day < n.fromDate) return false;
+  const years = Number(day.slice(0, 4)) - Number(n.fromDate.slice(0, 4));
+  for (const k of [years - 1, years]) {
+    if (k < 1) continue;
+    if (shiftYears(n.fromDate, k) <= day && day <= shiftYears(n.untilDate, k)) return true;
+  }
+  return false;
 }
 
-/** The same date one year later; 29 February becomes 28 February. */
-export function nextYear(key: string): string {
-  const y = Number(key.slice(0, 4)) + 1;
+/** The same date `n` years later; 29 February becomes 28 February in a year without it. */
+export function shiftYears(key: string, n: number): string {
+  const y = Number(key.slice(0, 4)) + n;
   let md = key.slice(5);
   const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
   if (md === '02-29' && !leap) md = '02-28';
   return `${y}-${md}`;
+}
+
+/** The same date one year later; 29 February becomes 28 February. */
+export function nextYear(key: string): string {
+  return shiftYears(key, 1);
 }
 
 /**

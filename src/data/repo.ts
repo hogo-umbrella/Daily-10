@@ -16,7 +16,7 @@ import {
 } from '@/lib/repeat';
 import { checkHighlight, planMidnight, type HighlightCheck } from '@/lib/rules';
 import { planMove, type MoveTarget } from '@/lib/tasks';
-import { birthdaysToShow, type BirthdayDismissal } from '@/lib/reminders';
+import { ageOn, birthdaysToShow, type BirthdayDismissal } from '@/lib/reminders';
 import { linesToRemove } from '@/lib/resolutions';
 import { mergeOrder, orderDay, recurringFirst, recurringKey, recurringOrder, type RecurringTemplate } from '@/lib/recurring';
 import type { Habit, HabitChoice, Task } from '@/lib/types';
@@ -598,15 +598,16 @@ export function setHighlight(id: string, on: boolean): HighlightCheck {
 
 // ---------- birthdays ----------
 
-export type DayBirthday = { id: string; name: string };
+/** age: what they turn in this day's year, null without a birth year. */
+export type DayBirthday = { id: string; name: string; age: number | null };
 
 /** Birthdays to show as boxes on this day (closed ones left out, see birthdaysToShow). */
 export function birthdaysOn(date: string): DayBirthday[] {
   const { day, month } = dayAndMonth(date);
   const d = getDb();
   // 29 February also shows on 28 February in a year without it.
-  const rows = d.getAllSync<{ id: string; name: string; day: number; month: number }>(
-    'SELECT id, name, day, month FROM birthday WHERE (day = ? AND month = ?) OR (day = 29 AND month = 2)',
+  const rows = d.getAllSync<{ id: string; name: string; day: number; month: number; birth_year: number | null }>(
+    'SELECT id, name, day, month, birth_year FROM birthday WHERE (day = ? AND month = ?) OR (day = 29 AND month = 2)',
     day,
     month,
   );
@@ -614,7 +615,7 @@ export function birthdaysOn(date: string): DayBirthday[] {
     'SELECT birthday_id, date FROM birthday_dismissal WHERE date = ?',
     date,
   );
-  return birthdaysToShow(rows, dismissals, date).map((r) => ({ id: r.id, name: r.name }));
+  return birthdaysToShow(rows, dismissals, date).map((r) => ({ id: r.id, name: r.name, age: ageOn(r.birth_year, date) }));
 }
 
 /** "×" on a birthday box: taken care of, gone for this date only. */

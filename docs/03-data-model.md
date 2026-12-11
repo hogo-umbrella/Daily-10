@@ -10,7 +10,7 @@ Local SQLite first. Every row has `id`, `created_at`, `updated_at` so sync can b
 - **repeat_exception**: repeat_rule_id, occurrence_date, kind (deleted / moved). Stops a copy that was deleted or moved from being created again.
 - **project**: name, by_when, status (active / parked / done). Max 3 active.
 - **project_step**: project_id, position (1 to 10), text, done, planned_date.
-- **birthday**: name, day, month.
+- **birthday**: name, day, month, birth_year (optional, for the age; 11 Dec 2026), source (owner / claude).
 - **birthday_dismissal**: birthday_id, date. The birthday box was closed ("×") on that date only (owner change, 5 Dec 2026).
 - **reminder**: kind (morning / evening), time, enabled.
 - **review_settings**: remind_me (bool), weekday (default Sunday), time (default 10:00).
@@ -36,4 +36,4 @@ Not stored, always computed from tasks: strength, level, on-schedule scores, rin
 ## Rules to test
 At most one highlight per day. Only the first open step of a project can be put on a day. Tasks on Next with came_from_date more than 7 days ago are in the bundle. Every repeat choice gives the right dates for two years, including the 29th to 31st, leap years, "last Friday", and the three ways of ending. Undo restores exactly the previous state. Progress: strength formula, levels, on-schedule colours at the start of a period (green), week squares, current and best run, tree-ring week assignment.
 
-- **good_to_know** (feedback round 1, item 6): text, from_date, until_date, repeats_yearly, hidden_on (the one day × / Hide for today hid it). Shown on day D when from_date ≤ D ≤ until_date and hidden_on ≠ D. Yearly ones move on a year once until_date has passed. Separate from reminders.
+- **good_to_know** (feedback round 1, item 6): text, from_date, until_date, repeats_yearly, hidden_on (the one day × / Hide for today hid it), source (owner / claude; 11 Dec 2026). Shown on day D when from_date ≤ D ≤ until_date (a yearly one also in the same range in later years) and hidden_on ≠ D. Yearly ones move on a year once until_date has passed. Separate from reminders.

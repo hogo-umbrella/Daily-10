@@ -1,5 +1,12 @@
 # Changelog
 
+## Claude adds birthdays and good-to-knows — 11 Dec 2026
+- Claude connector: new `add_birthday` (name, day, month, optional birth year; repeats every year, shows in the birthday box), `add_good_to_know` (text, a day today or later, optional every year) and `list_birthdays`. `list_day` also lists the day's birthdays (with the age) and good-to-knows. No duplicates (same name and day/month; same text on the same day). The connector's description explains when to use a task, a birthday or a good-to-know. Claude still cannot tick off, change or delete anything.
+- Birthdays and Good to know notes now sync with the server like tasks (migration 7 on the phone; new server tables). Older app builds keep syncing tasks.
+- Birthday box: "Lotte turns 41 today" when the birth year is known, worked out each year. New birthday form: optional Year (1900 up to this year; 29 Feb only in a leap year).
+- "from Claude" under birthdays and good-to-knows Claude added, in Menu → Birthdays / Good to know and in the note sheet (not on the day boxes).
+- A yearly good-to-know also shows when you look at that day in a later year.
+
 ## Feedback round 1 — 11 Dec 2026
 - Item 1: Rename… puts the cursor after the task name; nothing is selected.
 - Item 2: "Add a task" (Today, Next, Someday): one ✓ saves and closes the keyboard; ✓ on an empty field only closes it; a quick second ✓ is ignored; text left by tapping outside stays for next time.

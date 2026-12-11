@@ -317,33 +317,54 @@ export function undoStopRule(s: StoppedRule) {
 
 // ---------- birthdays ----------
 
-export type Birthday = { id: string; name: string; day: number; month: number };
+/** birthYear: optional, for the age. fromClaude: added by Claude (shown in the list). */
+export type Birthday = { id: string; name: string; day: number; month: number; birthYear: number | null; fromClaude: boolean; createdAt: string };
+
+type BirthdayRow = { id: string; name: string; day: number; month: number; birth_year: number | null; source: string; created_at: string };
+const toBirthday = (r: BirthdayRow): Birthday => ({
+  id: r.id,
+  name: r.name,
+  day: r.day,
+  month: r.month,
+  birthYear: r.birth_year ?? null,
+  fromClaude: r.source === 'claude',
+  createdAt: r.created_at,
+});
 
 export function listBirthdays(): Birthday[] {
-  return sortBirthdays(getDb().getAllSync<Birthday>('SELECT id, name, day, month FROM birthday'));
+  return sortBirthdays(getDb().getAllSync<BirthdayRow>('SELECT id, name, day, month, birth_year, source, created_at FROM birthday').map(toBirthday));
 }
 
-export function saveBirthday(b: { id?: string; name: string; day: number; month: number }): string {
+export function saveBirthday(b: { id?: string; name: string; day: number; month: number; birthYear: number | null }): string {
   const d = getDb();
   const now = nowIso();
   if (b.id) {
-    d.runSync('UPDATE birthday SET name = ?, day = ?, month = ?, updated_at = ? WHERE id = ?', b.name.trim(), b.day, b.month, now, b.id);
+    d.runSync(
+      'UPDATE birthday SET name = ?, day = ?, month = ?, birth_year = ?, updated_at = ? WHERE id = ?',
+      b.name.trim(), b.day, b.month, b.birthYear, now, b.id,
+    );
     return b.id;
   }
   const id = newId();
-  d.runSync('INSERT INTO birthday (id, created_at, updated_at, name, day, month) VALUES (?, ?, ?, ?, ?, ?)', id, now, now, b.name.trim(), b.day, b.month);
+  d.runSync(
+    'INSERT INTO birthday (id, created_at, updated_at, name, day, month, birth_year) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    id, now, now, b.name.trim(), b.day, b.month, b.birthYear,
+  );
   return id;
 }
 
 export function deleteBirthday(id: string): Birthday | null {
-  const b = getDb().getFirstSync<Birthday>('SELECT id, name, day, month FROM birthday WHERE id = ?', id);
+  const r = getDb().getFirstSync<BirthdayRow>('SELECT id, name, day, month, birth_year, source, created_at FROM birthday WHERE id = ?', id);
   getDb().runSync('DELETE FROM birthday WHERE id = ?', id);
-  return b;
+  return r ? toBirthday(r) : null;
 }
 
+/** Undo a delete: the same birthday back (same id, year and source). */
 export function restoreBirthday(b: Birthday) {
-  const now = nowIso();
-  getDb().runSync('INSERT OR REPLACE INTO birthday (id, created_at, updated_at, name, day, month) VALUES (?, ?, ?, ?, ?, ?)', b.id, now, now, b.name, b.day, b.month);
+  getDb().runSync(
+    'INSERT OR REPLACE INTO birthday (id, created_at, updated_at, name, day, month, birth_year, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    b.id, b.createdAt, nowIso(), b.name, b.day, b.month, b.birthYear, b.fromClaude ? 'claude' : 'owner',
+  );
 }
 
 // ---------- reminders and weekly review settings ----------
@@ -475,6 +496,7 @@ type GoodToKnowRow = {
   repeats_yearly: number;
   hidden_on: string | null;
   created_at: string;
+  source?: string;
 };
 
 const toGoodToKnow = (r: GoodToKnowRow): GoodToKnow => ({
@@ -485,6 +507,7 @@ const toGoodToKnow = (r: GoodToKnowRow): GoodToKnow => ({
   repeatsYearly: !!r.repeats_yearly,
   hiddenOn: r.hidden_on,
   createdAt: r.created_at,
+  fromClaude: r.source === 'claude',
 });
 
 /** Every note; yearly ones whose range has passed move on to next year first. */
@@ -548,8 +571,8 @@ export function deleteGoodToKnow(id: string): GoodToKnow | null {
 /** Undo after Delete. */
 export function restoreGoodToKnow(n: GoodToKnow) {
   getDb().runSync(
-    'INSERT OR REPLACE INTO good_to_know (id, created_at, updated_at, text, from_date, until_date, repeats_yearly, hidden_on) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    n.id, n.createdAt, nowIso(), n.text, n.fromDate, n.untilDate, n.repeatsYearly ? 1 : 0, n.hiddenOn,
+    'INSERT OR REPLACE INTO good_to_know (id, created_at, updated_at, text, from_date, until_date, repeats_yearly, hidden_on, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    n.id, n.createdAt, nowIso(), n.text, n.fromDate, n.untilDate, n.repeatsYearly ? 1 : 0, n.hiddenOn, n.fromClaude ? 'claude' : 'owner',
   );
 }
 
