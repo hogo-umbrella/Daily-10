@@ -99,3 +99,19 @@ describe('sync', () => {
     expect((await pullSince(db, page.cursor)).rows).toHaveLength(1);
   });
 });
+
+describe('one-time clean-up of the jarig tasks', () => {
+  it('marks only those ids from Claude deleted, once', async () => {
+    const { JARIG_TASK_IDS, removeJarigTasks } = await import('../src/cleanup.js');
+    await db.query(`INSERT INTO task (id, created_at, updated_at, text, list, date, source) VALUES ($1, 'a', 'a', 'Papa jarig (78)', 'day', '2027-06-05', 'claude')`, [JARIG_TASK_IDS[10]]);
+    await db.query(`INSERT INTO task (id, created_at, updated_at, text, list, date, source) VALUES ($1, 'a', 'a', 'Tess jarig (40)', 'day', '2027-06-19', 'owner')`, [JARIG_TASK_IDS[13]]);
+    await db.query(`INSERT INTO task (id, created_at, updated_at, text, list, date, source) VALUES ('other', 'a', 'a', 'Ivo jarig', 'day', '2027-11-07', 'claude')`);
+    expect(await removeJarigTasks(db)).toBe(1);
+    expect(await removeJarigTasks(db)).toBe(0);
+    expect((await listDay(db, '2027-06-05'))).toHaveLength(0);
+    expect((await listDay(db, '2027-06-19'))).toHaveLength(1);
+    expect((await listDay(db, '2027-11-07'))).toHaveLength(1);
+    const pulled = await pullSince(db, 0);
+    expect(pulled.rows.find((r) => r.id === JARIG_TASK_IDS[10])?.deleted_at).toBeTruthy();
+  });
+});
