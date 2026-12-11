@@ -307,13 +307,16 @@ export default function Today() {
   const startAdd = () => {
     inputRef.current?.focus();
   };
+  // One ✓ saves the task and closes the keyboard (feedback round 1, item 2); ✓ on an empty
+  // field only closes it. A second ✓ within half a second is ignored, so nothing is saved twice.
+  const lastSubmit = useRef(0);
   const submit = () => {
+    const now = Date.now();
+    if (now - lastSubmit.current < 500) return;
+    lastSubmit.current = now;
     const t = draftRef.current.trim();
-    if (!t) {
-      // "done" on an empty bar closes the keyboard.
-      inputRef.current?.blur();
-      return;
-    }
+    inputRef.current?.blur();
+    if (!t) return;
     repo.addTask(date, t);
     notifyChanged();
     draftRef.current = "";
@@ -451,7 +454,7 @@ export default function Today() {
             }}
             onSubmitEditing={submit}
             returnKeyType="done"
-            submitBehavior="submit"
+            submitBehavior="blurAndSubmit"
             autoCapitalize="sentences"
             autoCorrect
             keyboardType="default"

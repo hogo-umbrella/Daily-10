@@ -39,21 +39,22 @@ export function LaterTaskCard({
   const [openId, setOpenId] = useState<string | null>(null);
   const [typing, setTyping] = useState(false);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  // Text typed and left (tap outside, swipe down) is kept for the next time the field opens.
   const draft = useRef("");
+  const [kept, setKept] = useState("");
+  const lastSubmit = useRef(0);
 
-  // Done adds the task and keeps the keyboard open; done on an empty field closes it.
+  // One ✓ saves the task and closes the keyboard; ✓ on an empty field only closes it
+  // (feedback round 1, item 2). A second ✓ within half a second is ignored.
   const submit = () => {
+    const now = Date.now();
+    if (now - lastSubmit.current < 500) return;
+    lastSubmit.current = now;
     const t = draft.current.trim();
-    if (!t) {
-      inputRef.current?.blur();
-      return;
-    }
-    onAdd?.(t);
+    if (t) onAdd?.(t);
     draft.current = "";
-    inputRef.current?.clear();
-    setTimeout(() => {
-      if (!draft.current) inputRef.current?.clear();
-    }, 0);
+    setKept("");
+    inputRef.current?.blur();
   };
 
   return (
@@ -94,19 +95,19 @@ export function LaterTaskCard({
               <TextInput
                 ref={inputRef}
                 autoFocus
-                defaultValue=""
+                defaultValue={kept}
                 onChangeText={(t) => {
                   draft.current = t;
                 }}
                 onSubmitEditing={submit}
                 onBlur={() => {
-                  draft.current = "";
+                  setKept(draft.current);
                   setTyping(false);
                 }}
                 placeholder="Add a task"
                 placeholderTextColor={colors.placeholder}
                 returnKeyType="done"
-                submitBehavior="submit"
+                submitBehavior="blurAndSubmit"
                 autoCapitalize="sentences"
                 selectionColor={colors.green}
                 cursorColor={colors.green}

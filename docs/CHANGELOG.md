@@ -2,6 +2,7 @@
 
 ## Feedback round 1 — 11 Dec 2026
 - Item 1: Rename… puts the cursor after the task name; nothing is selected.
+- Item 2: "Add a task" (Today, Next, Someday): one ✓ saves and closes the keyboard; ✓ on an empty field only closes it; a quick second ✓ is ignored; text left by tapping outside stays for next time.
 
 ## Owner changes — 5 Dec 2026
 - Tapping the Today tab always returns to today's card (also from another day on Today).
