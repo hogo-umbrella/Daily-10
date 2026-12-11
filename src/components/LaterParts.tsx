@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fonts } from '@/theme';
+import { colors, fonts, LATER_SPACING } from '@/theme';
 import type { RowAction } from './LaterRow';
 
 export const LATER_BORDER = {
@@ -26,7 +26,7 @@ export function Empty({ title, text }: { title: string; text: string }) {
 }
 
 const styles = StyleSheet.create({
-  empty: { paddingTop: 4, gap: 6 },
+  empty: { gap: LATER_SPACING.emptyHeadingToBody },
   emptyTitle: { fontFamily: fonts.serif400, fontSize: 20, color: colors.ink },
   emptyText: { fontFamily: fonts.ui400, fontSize: 14, lineHeight: 20, color: colors.mutedStrong },
 });

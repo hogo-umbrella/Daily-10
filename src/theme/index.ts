@@ -40,6 +40,20 @@ export const layout = {
 };
 export const rules = tokens.rules;
 
+/**
+ * Later screen spacing (feedback round 1, item 3): one set for Next, Someday and Projects,
+ * on an 8-point grid. titleToTabs is measured from the bottom of the word "Later".
+ */
+export const LATER_SPACING = {
+  titleToTabs: 24,
+  tabsToAdd: 24,
+  addToContent: 32,
+  emptyHeadingToBody: 8,
+  tabHeight: 44,
+  tabGap: 8,
+  addHeight: 52,
+} as const;
+
 /** Soft card shadow: 0 12 28 rgba(60,40,20,0.14). */
 export const cardShadow = {
   shadowColor: 'rgb(60,40,20)',

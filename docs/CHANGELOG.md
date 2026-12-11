@@ -3,6 +3,7 @@
 ## Feedback round 1 — 11 Dec 2026
 - Item 1: Rename… puts the cursor after the task name; nothing is selected.
 - Item 2: "Add a task" (Today, Next, Someday): one ✓ saves and closes the keyboard; ✓ on an empty field only closes it; a quick second ✓ is ignored; text left by tapping outside stays for next time.
+- Item 3: Later (Next, Someday, Projects) uses one spacing set, `LATER_SPACING` in `src/theme`: title → tabs 24, tabs 44 high with 8 between, tabs → field 24, field 52 high, field → list or empty state 32, empty heading → text 8. The add field now sits on top of each tab as its own field (Projects: "Add a project", opens the New project card); the list card shows only when it has rows.
 
 ## Owner changes — 5 Dec 2026
 - Tapping the Today tab always returns to today's card (also from another day on Today).

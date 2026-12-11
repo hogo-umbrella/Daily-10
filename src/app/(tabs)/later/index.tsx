@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { LaterTaskCard } from '@/components/LaterTaskCard';
-import { FaintLine, LaterRow } from '@/components/LaterRow';
+import { LaterAddField } from '@/components/LaterAddField';
+import { LaterRow } from '@/components/LaterRow';
 import { DELETE, DELETE_WIDE, Empty, LATER_BORDER, TO_NEXT, TO_PROJECT, TO_SOMEDAY, TO_TODAY } from '@/components/LaterParts';
 import { Screen } from '@/components/Screen';
 import { Segments } from '@/components/Segments';
@@ -17,7 +18,7 @@ import { useReducedMotion } from '@/components/useReducedMotion';
 import { notifyChanged, repo, useDataVersion, useTodayKey } from '@/data';
 import { bundleLabel, deleteProjectText, fromLabel, laterPlaceText, rowNote } from '@/lib/later';
 import { splitNext } from '@/lib/rules';
-import { colors, fonts, layout } from '@/theme';
+import { colors, fonts, layout, LATER_SPACING } from '@/theme';
 
 const LISTS = ['Next', 'Someday', 'Projects'] as const;
 type List = (typeof LISTS)[number];
@@ -79,6 +80,7 @@ export default function Later() {
             setList(l);
           }}
           accessibilityLabel="Lists"
+          gap={LATER_SPACING.tabGap}
         />
       </View>
       <ScrollView
@@ -88,6 +90,21 @@ export default function Later() {
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
       >
+        <View style={styles.addWrap}>
+          {list === 'Projects' ? (
+            <LaterAddField key="Projects" label="Add a project" background={colors.project} onPress={() => router.push('/project-new')} />
+          ) : (
+            <LaterAddField
+              key={list}
+              label="Add a task"
+              background={list === 'Next' ? colors.next : colors.someday}
+              onAdd={(text) => {
+                repo.addListTask(list === 'Next' ? 'next' : 'someday', text);
+                notifyChanged();
+              }}
+            />
+          )}
+        </View>
         {list === 'Next' ? (
           <>
             {data.next.bundle.length ? (
@@ -115,10 +132,6 @@ export default function Later() {
               onAction={onTaskAction}
               onPress={setSheetFor}
               onToggle={u.done}
-              onAdd={(text) => {
-                repo.addListTask('next', text);
-                notifyChanged();
-              }}
               reduced={reduced}
             />
             {emptyNext ? (
@@ -141,10 +154,6 @@ export default function Later() {
               onAction={onTaskAction}
               onPress={setSheetFor}
               onToggle={u.done}
-              onAdd={(text) => {
-                repo.addListTask('someday', text);
-                notifyChanged();
-              }}
               reduced={reduced}
             />
             {data.someday.length === 0 ? (
@@ -274,6 +283,7 @@ function ProjectList({
   onDelete: (id: string) => void;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
+  if (projects.length === 0) return null;
   return (
     <View style={styles.projectShadow}>
       <View style={styles.projectClip}>
@@ -296,26 +306,18 @@ function ProjectList({
             reduced={reduced}
           />
         ))}
-        <FaintLine
-          label="New project"
-          first={projects.length === 0}
-          borderColor={LATER_BORDER.project}
-          circle={false}
-          color="#5A6658"
-          onPress={() => {
-            setOpenId(null);
-            router.push('/project-new');
-          }}
-        />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  head: { gap: 10 },
+  // The title bar has 16 of its own room under the word "Later" (44-high bar, 24-point title).
+  head: { gap: LATER_SPACING.titleToTabs - 16 },
   scroll: { flex: 1, marginHorizontal: -layout.padX },
-  content: { paddingHorizontal: layout.padX, paddingTop: 10, paddingBottom: 96, gap: 14 },
+  content: { paddingHorizontal: layout.padX, paddingTop: LATER_SPACING.tabsToAdd, paddingBottom: 96, gap: 14 },
+  // The gap below the field replaces the list gap (14) once: 32 to the list or empty state.
+  addWrap: { marginBottom: LATER_SPACING.addToContent - 14 },
   bundle: {
     minHeight: layout.row,
     borderWidth: 1,

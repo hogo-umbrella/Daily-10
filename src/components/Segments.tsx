@@ -13,6 +13,8 @@ type Props<T extends string> = {
    */
   variant?: 'buttons' | 'switch';
   accessibilityLabel?: string;
+  /** Space between the buttons (buttons variant); default 6. */
+  gap?: number;
 };
 
 /** Equal buttons 44 high, radius 8; the selected one is filled. */
@@ -23,6 +25,7 @@ export function Segments<T extends string>({
   tone = 'ink',
   variant = 'buttons',
   accessibilityLabel,
+  gap,
 }: Props<T>) {
   const fill = tone === 'green' ? colors.green : colors.ink;
   const isSwitch = variant === 'switch';
@@ -30,7 +33,7 @@ export function Segments<T extends string>({
     <View
       accessibilityRole="tablist"
       accessibilityLabel={accessibilityLabel}
-      style={isSwitch ? styles.switchWrap : styles.buttonsWrap}
+      style={isSwitch ? styles.switchWrap : [styles.buttonsWrap, gap !== undefined && { gap }]}
     >
       {options.map((opt) => {
         const selected = opt === value;
