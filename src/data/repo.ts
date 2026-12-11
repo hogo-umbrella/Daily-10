@@ -518,6 +518,16 @@ export function reorderDay(orderedIds: string[]) {
   getDb().withTransactionSync(() => writePositions(orderedIds));
 }
 
+/** Days between `from` and `until` (inclusive) that have tasks: the dots in "Move to a date". */
+export function daysWithTasks(from: string, until: string): Set<string> {
+  const rows = getDb().getAllSync<{ date: string }>(
+    `SELECT DISTINCT date FROM task WHERE list = 'day' AND deleted_at IS NULL AND skipped = 0 AND date BETWEEN ? AND ?`,
+    from,
+    until,
+  );
+  return new Set(rows.map((r) => r.date));
+}
+
 // ---------- the order of recurring lines (feedback round 1, item 4) ----------
 
 /** Every habit and repeat rule, in the remembered card order. */
@@ -701,11 +711,16 @@ function endPosition(list: 'day' | 'next' | 'someday', date: string | null): num
  * Move a task (task sheet "Move to", Later swipes). Returns the task as it was, for Undo,
  * and the day it landed on (for the message).
  */
-export function moveTask(id: string, target: MoveTarget, today: string): { before: Task; landedOn: string | null } | null {
+export function moveTask(
+  id: string,
+  target: MoveTarget,
+  today: string,
+  date?: string,
+): { before: Task; landedOn: string | null } | null {
   const before = getTask(id);
   if (!before) return null;
-  const probe = planMove(before, target, { today, endPosition: 0 });
-  const patch = planMove(before, target, { today, endPosition: endPosition(probe.list ?? 'day', probe.date ?? null) });
+  const probe = planMove(before, target, { today, endPosition: 0, date });
+  const patch = planMove(before, target, { today, endPosition: endPosition(probe.list ?? 'day', probe.date ?? null), date });
   if (patch.list === 'day' && patch.date) ensureDay(patch.date, today);
   // A copy of a repeating task that leaves its day: only this copy moves; the exception
   // keeps the rule from making it again on that day.

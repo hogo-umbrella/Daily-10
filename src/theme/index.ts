@@ -14,6 +14,10 @@ export const colors = {
   handInkDone: '#6B7388',
   /** Background behind the stacked boards in the design files; used for dimming. */
   dim: 'rgba(37,34,29,0.45)',
+  /** Feedback round 1: picked day in a calendar, and the (i) of a "Good to know". */
+  pickGreen: '#2F4A3A',
+  /** Feedback round 1: "Good to know" box and the band between two picked days. */
+  goodToKnow: '#DDE6DD',
 } as const;
 
 /**

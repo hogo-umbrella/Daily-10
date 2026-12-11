@@ -4,6 +4,7 @@ import type { RepeatPattern } from '@/lib/repeat';
 import type { MoveTarget } from '@/lib/tasks';
 import { colors, fonts, layout } from '@/theme';
 import { PrimaryButton } from './Buttons';
+import { MoveDatePanel } from './MoveDatePanel';
 import { RepeatPanel } from './RepeatPanel';
 import { Sheet } from './Sheet';
 import { Switch } from './Switch';
@@ -32,7 +33,12 @@ type Props = {
   repeatRule?: RepeatPattern | null;
   onRepeatDone?: (rule: RepeatPattern | null) => void;
   moveTargets?: { key: MoveTarget; label: string }[];
-  onMove?: (target: MoveTarget) => void;
+  /** `date` is set for 'date' (Date…, picked in the "Move to a date" panel). */
+  onMove?: (target: MoveTarget, date?: string) => void;
+  /** For Date…: today, the day the task is on now, and which days have tasks (the dots). */
+  today?: string;
+  currentDay?: string | null;
+  daysWithTasks?: (from: string, until: string) => Set<string>;
   onDelete?: () => void;
   /** Habit sheet: "Not today · Skip" and "Rhythm… · <rhythm>". */
   onSkip?: () => void;
@@ -52,6 +58,7 @@ export function TaskSheet(props: Props) {
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [shownFor, setShownFor] = useState<string | null>(null);
   const [repeatOpen, setRepeatOpen] = useState(false);
+  const [dateOpen, setDateOpen] = useState(false);
 
   // Start fresh each time the sheet opens for a task.
   const key = visible ? name : null;
@@ -59,6 +66,7 @@ export function TaskSheet(props: Props) {
     setShownFor(key);
     setEditing(false);
     setRepeatOpen(false);
+    setDateOpen(false);
   }
 
   const saveRename = () => {
@@ -69,8 +77,22 @@ export function TaskSheet(props: Props) {
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} accessibilityLabel={repeatOpen ? 'Repeat' : name} style={[styles.sheet, repeatOpen && styles.repeatSheet]}>
-      {repeatOpen && props.repeatDay ? (
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      accessibilityLabel={repeatOpen ? 'Repeat' : dateOpen ? 'Move to a date' : name}
+      style={[styles.sheet, (repeatOpen || dateOpen) && styles.repeatSheet]}
+    >
+      {dateOpen && props.today ? (
+        <MoveDatePanel
+          name={name}
+          today={props.today}
+          currentDay={props.currentDay ?? null}
+          daysWithTasks={props.daysWithTasks}
+          onCancel={() => setDateOpen(false)}
+          onMove={(day) => props.onMove?.('date', day)}
+        />
+      ) : repeatOpen && props.repeatDay ? (
         <RepeatPanel
           day={props.repeatDay}
           rule={props.repeatRule ?? null}
@@ -173,7 +195,7 @@ export function TaskSheet(props: Props) {
             {props.moveTargets.map((m) => (
               <Pressable
                 key={m.key}
-                onPress={() => props.onMove?.(m.key)}
+                onPress={() => (m.key === 'date' ? setDateOpen(true) : props.onMove?.(m.key))}
                 accessibilityRole="button"
                 accessibilityLabel={`Move to ${m.label}`}
                 style={({ pressed }) => [styles.chip, pressed && styles.pressed]}

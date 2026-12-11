@@ -6,16 +6,20 @@ type ButtonProps = {
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
   accessibilityHint?: string;
+  /** Greyed out and not tappable (e.g. "Move to …" before a day is picked). */
+  disabled?: boolean;
 };
 
 /** Primary button: 52 high, radius 8, ink background, card-coloured text. */
-export function PrimaryButton({ label, onPress, style, accessibilityHint }: ButtonProps) {
+export function PrimaryButton({ label, onPress, style, accessibilityHint, disabled }: ButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.base, styles.primary, pressed && styles.pressed, style]}
+      style={({ pressed }) => [styles.base, styles.primary, pressed && styles.pressed, disabled && styles.disabled, style]}
     >
       <Text style={[styles.label, { color: colors.card }]} maxFontSizeMultiplier={1.6}>
         {label}
@@ -64,6 +68,7 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: colors.ink },
   secondary: { borderWidth: 1, borderColor: colors.ink, backgroundColor: 'transparent' },
   pressed: { opacity: 0.8 },
+  disabled: { opacity: 0.3 },
   label: { fontFamily: fonts.ui600, fontSize: 15 },
   text: { minHeight: layout.touch, alignItems: 'center', justifyContent: 'center' },
   textLabel: { fontFamily: fonts.ui400, fontSize: 14, color: colors.ink },

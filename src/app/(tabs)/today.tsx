@@ -418,12 +418,12 @@ export default function Today() {
     setSheetFor(null);
     setHighlightError(null);
   };
-  const sheetMove = (target: MoveTarget) => {
+  const sheetMove = (target: MoveTarget, day?: string) => {
     if (!sheetLine) return;
     const name = displayText(sheetLine);
     closeSheet();
     const before = repo.getTask(sheetLine.id);
-    const r = repo.moveTask(sheetLine.id, target, today);
+    const r = repo.moveTask(sheetLine.id, target, today, day);
     if (!r || !before) return;
     notifyChanged();
     setUndo({
@@ -644,9 +644,12 @@ export default function Today() {
         moveTargets={[
           { key: "tomorrow", label: "Tomorrow" },
           { key: "next", label: "Next" },
-          { key: "someday", label: "Someday" },
+          { key: "date", label: "Date…" },
         ]}
         onMove={sheetMove}
+        today={today}
+        currentDay={date}
+        daysWithTasks={repo.daysWithTasks}
         onDelete={() => {
           if (!sheetLine) return;
           const l = sheetLine;

@@ -1,4 +1,5 @@
-import { applyPatch, moveMessage, planMove, undoPatch } from '../tasks';
+import { formatDayMonth, shiftMonth } from '../dates';
+import { applyPatch, canMoveToDay, moveMessage, planMove, undoPatch } from '../tasks';
 import { habitRhythmText } from '../habits';
 import type { Task } from '../types';
 
@@ -80,5 +81,33 @@ describe('habit rhythm text', () => {
     expect(habitRhythmText({ rhythm_type: 'times_per_week', times_per_week: 3, weekdays: [] })).toBe('3 times a week');
     expect(habitRhythmText({ rhythm_type: 'set_days', times_per_week: null, weekdays: [5, 1, 2, 3, 4] })).toBe('Weekdays');
     expect(habitRhythmText({ rhythm_type: 'set_days', times_per_week: null, weekdays: [1, 4] })).toBe('Mon, Thu');
+  });
+});
+
+describe('move to a date (feedback 1, item 5)', () => {
+  it('puts the task on the picked day, last, without highlight or "from" label', () => {
+    const before = { ...task({ came_from_date: '2026-12-01' }), is_highlight: true };
+    expect(planMove(before, 'date', { today: '2026-12-11', endPosition: 4, date: '2026-12-15' })).toMatchObject({
+      list: 'day', date: '2026-12-15', position: 4, is_highlight: false, came_from_date: null,
+    });
+  });
+
+  it('the toast names the day', () => {
+    expect(moveMessage('X', 'date', '2026-12-15')).toBe('Moved to Tue 15 Dec');
+    expect(formatDayMonth('2027-01-01')).toBe('Fri 1 Jan');
+  });
+
+  it('past days and the current day cannot be picked; today can, unless the task is on today', () => {
+    expect(canMoveToDay('2026-12-10', '2026-12-11', '2026-12-14')).toBe(false);
+    expect(canMoveToDay('2026-12-14', '2026-12-11', '2026-12-14')).toBe(false);
+    expect(canMoveToDay('2026-12-11', '2026-12-11', '2026-12-14')).toBe(true);
+    expect(canMoveToDay('2026-12-11', '2026-12-11', '2026-12-11')).toBe(false);
+    expect(canMoveToDay('2026-12-11', '2026-12-11', null)).toBe(true);
+  });
+
+  it('month arrows cross the year boundary', () => {
+    expect(shiftMonth(2026, 12, 1)).toEqual([2027, 1]);
+    expect(shiftMonth(2027, 1, -1)).toEqual([2026, 12]);
+    expect(shiftMonth(2026, 11, 2)).toEqual([2027, 1]);
   });
 });

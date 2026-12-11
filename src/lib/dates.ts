@@ -59,6 +59,25 @@ export function formatShortDay(key: string): string {
   return `${WEEKDAYS_SHORT[d.getDay()]} ${d.getDate()}`;
 }
 
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "Tue 15 Dec": short weekday, day and short month. */
+export function formatDayMonth(key: string): string {
+  const d = fromDateKey(key);
+  return `${WEEKDAYS_SHORT[d.getDay()]} ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
+}
+
+/** "December 2026": the title of a month calendar (month is 1–12). */
+export function formatMonthYear(year: number, month: number): string {
+  return `${MONTHS[month - 1]} ${year}`;
+}
+
+/** The month before or after (month is 1–12), across the year boundary. */
+export function shiftMonth(year: number, month: number, n: number): [number, number] {
+  const m = month - 1 + n;
+  return [year + Math.floor(m / 12), (((m % 12) + 12) % 12) + 1];
+}
+
 /** Day and month numbers of a date key. */
 export function dayAndMonth(key: string): { day: number; month: number } {
   const [, m, d] = key.split('-').map(Number);
