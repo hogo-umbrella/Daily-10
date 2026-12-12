@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { addDays, formatDayMonth, formatMonthYear, fromDateKey, shiftMonth } from '@/lib/dates';
 import { summaryText, tapRange, type Range } from '@/lib/goodToKnow';
 import { daysInMonth } from '@/lib/repeat';
+import { clickWords } from '@/lib/webWords';
 import { colors, fonts, layout } from '@/theme';
 import { PrimaryButton } from './Buttons';
 
@@ -60,7 +61,7 @@ export function RangePicker({ today, initial, repeatsYearly, onCancel, onDone }:
           ))}
         </ScrollView>
       </View>
-      <Text style={styles.summary}>{done ? summaryText(done.from, done.until, repeatsYearly) : untilActive ? 'Now tap the last day.' : 'Tap the first day.'}</Text>
+      <Text style={styles.summary}>{done ? summaryText(done.from, done.until, repeatsYearly) : clickWords(untilActive ? 'Now tap the last day.' : 'Tap the first day.', Platform.OS === 'web')}</Text>
       <PrimaryButton
         label={done ? `Show ${formatDayMonth(done.from)} – ${formatDayMonth(done.until)}` : 'Pick from and until'}
         disabled={!done}

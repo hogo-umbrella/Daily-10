@@ -545,6 +545,7 @@ export default function Today() {
       nextCount: okido.nextCount(),
       nextSeenToday: okido.nextSeenOn(today),
       daysSinceInstall: okido.daysSinceInstall(today),
+      web: WEB,
     });
     return { view, claude };
   }, [date, today, version, lines, sync.signedIn, sync.error, sync.busy]);

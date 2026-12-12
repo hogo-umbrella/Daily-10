@@ -76,4 +76,6 @@ separate site. Web-only code lives in files ending in `.web.ts(x)`. Design: the 
 2. Today with mouse and keys (12 Dec 2026): src/lib/webKeys.ts, src/components/useWebKeys.ts.
 3. Laptop and tablet layout, the ? list of keys and sheets as dialogs (12 Dec 2026), built first
    because the owner saw the stretched phone layout on a laptop.
-4. Later and projects (12 Dec 2026). 5. Progress, Menu, weekly review (12 Dec 2026). 6. Okido on the web.
+4. Later and projects (12 Dec 2026). 5. Progress, Menu, weekly review (12 Dec 2026). 6. Okido on the web (12 Dec 2026):
+   the app's moments in the website's column; tips and "tap" texts say click and keys
+   (`WEB_TIPS` in src/lib/okidoToday.ts, src/lib/webWords.ts).

@@ -9,6 +9,8 @@ export type TodayLineId = (typeof TODAY_LINE_PRIORITY)[number];
 
 /** Item 5: the three tips, one a day on the first three days after install. */
 export const TIPS = ['Tap a task to move or repeat it.', 'Swipe left for tomorrow.', 'Press and drag to reorder.'] as const;
+/** The same tips on the website, where a mouse and keys do what a finger does. */
+export const WEB_TIPS = ['Click a task to move or repeat it.', 'Press ? to see every key.', 'Drag the grip to reorder.'] as const;
 
 /** Item 4: the app was not opened for this many days or more. */
 export const AWAY_DAYS = 3;
@@ -46,6 +48,8 @@ export type TodayFacts = {
   nextSeenToday: boolean;
   /** 5: days since install (0 on the install day; null when unknown). */
   daysSinceInstall: number | null;
+  /** The website: tips speak of clicks and keys. */
+  web?: boolean;
 };
 
 export type TodayLine = {
@@ -92,8 +96,9 @@ export function lineFor(id: TodayLineId, f: TodayFacts): TodayLine | null {
     }
     case '5': {
       const d = f.daysSinceInstall;
-      if (d == null || d < 0 || d >= TIPS.length) return null;
-      return line('5', 'calm', TIPS[d], {});
+      const tips = f.web ? WEB_TIPS : TIPS;
+      if (d == null || d < 0 || d >= tips.length) return null;
+      return line('5', 'calm', tips[d], {});
     }
   }
 }

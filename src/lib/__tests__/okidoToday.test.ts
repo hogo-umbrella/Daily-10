@@ -7,6 +7,7 @@ import {
   previousOpenDay,
   tickToast,
   TIPS,
+  WEB_TIPS,
   type TodayFacts,
 } from '../okidoToday';
 import { OKIDO_LIMITS } from '../okido';
@@ -107,6 +108,8 @@ describe('the Okido line on Today', () => {
     expect(lineFor('5', facts({ daysSinceInstall: 0 }))?.text).toBe(TIPS[0]);
     expect(lineFor('5', facts({ daysSinceInstall: 1 }))?.text).toBe('Swipe left for tomorrow.');
     expect(lineFor('5', facts({ daysSinceInstall: 2 }))?.text).toBe(TIPS[2]);
+    expect(lineFor('5', facts({ daysSinceInstall: 1, web: true }))?.text).toBe('Press ? to see every key.');
+    expect(WEB_TIPS).toHaveLength(TIPS.length);
     expect(lineFor('5', facts({ daysSinceInstall: 3 }))).toBeNull();
     expect(lineFor('5', facts({ daysSinceInstall: null }))).toBeNull();
   });

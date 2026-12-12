@@ -1,8 +1,9 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, type ReactNode } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { Keyboard, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { clickWords } from '@/lib/webWords';
 import { colors, fonts, layout } from '@/theme';
 import { Sheet } from './Sheet';
 import { TopBar } from './TopBar';
@@ -28,7 +29,7 @@ export function MenuHeader({
       <Text style={[styles.title, noBack && styles.titleBeside]} accessibilityRole="header">
         {title}
       </Text>
-      {description ? <Text style={styles.desc}>{description}</Text> : null}
+      {description ? <Text style={styles.desc}>{clickWords(description, Platform.OS === 'web')}</Text> : null}
     </View>
   );
 }

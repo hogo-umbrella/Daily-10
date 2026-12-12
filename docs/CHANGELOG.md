@@ -1,5 +1,10 @@
 # Changelog
 
+## Website, step 6: Okido on the web — 12 Dec 2026
+- Okido's moments show on the website as in the app, under the card in the website's column (design page "Okido on the web": no highlight yet, Claude added tasks, back after days away, all done, toasts, Next and Someday empty, project done and the rest). All done shows ten lines, like the app.
+- The three first-days tips speak of the mouse and keys on the website: "Click a task to move or repeat it.", "Press ? to see every key.", "Drag the grip to reorder." Help texts that say "tap" say "click" there (Menu descriptions, the date picker, a project's "Click a step to change it").
+- Web: changed. Phone: same.
+
 ## Website, step 5: Progress, Menu and the weekly review — 12 Dec 2026
 - Progress on a laptop: clicking a resolution opens it beside the list (level, the year week by week, runs), with × or Esc to close (design "Laptop — one resolution beside the list").
 - The Menu on a laptop keeps its rows on the left with the open one marked, and every Menu screen opens on the right (built in step 3; checked against the designs for Resolutions and habits, Birthdays and the rest).

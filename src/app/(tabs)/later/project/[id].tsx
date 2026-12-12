@@ -15,10 +15,8 @@ import { notifyChanged, repo, useDataVersion, useTodayKey } from '@/data';
 import { addDays, formatShortDay } from '@/lib/dates';
 import { canAddStep, firstOpenStep, linesFreeText, pickDayOptions } from '@/lib/later';
 import { OKIDO_LATER, projectStandsStill } from '@/lib/okidoLater';
+import { clickWords } from '@/lib/webWords';
 import { colors, fonts, layout, type } from '@/theme';
-
-/** Website: a mouse clicks where a finger taps. */
-const clickWords = (t: string) => (Platform.OS === 'web' ? t.replace('Tap a step', 'Click a step') : t);
 
 /** A project card (App-Project-Card) with its step sheet (App-Project-Step). */
 export default function ProjectCardScreen() {
@@ -193,7 +191,7 @@ export function ProjectCard({ id, onClose, beside = false }: { id?: string; onCl
             </Pressable>
           ) : null}
           <View style={styles.footer}>
-            <Text style={styles.footerText}>{clickWords(linesFreeText(steps.length))}</Text>
+            <Text style={styles.footerText}>{clickWords(linesFreeText(steps.length), Platform.OS === 'web')}</Text>
           </View>
         </View>
 
