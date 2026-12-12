@@ -3,36 +3,58 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod';
 import type { Db } from './db.js';
+import { CLAUDE_REPEATS, describeRule, firstOccurrenceOnOrAfter, type ServerRule } from './repeatRules.js';
 import { addDays, dayMonthText, todayIn, type BirthdayRow, type NoteRow, type TaskRow } from './rules.js';
 import {
+  activeRules,
   addClaudeBirthday,
   addClaudeNote,
+  addClaudeRepeatingTask,
   addClaudeTask,
   birthdaysOn,
   listBirthdays,
   listDay,
   listNext,
+  listRules,
   notesOn,
+  repeatsDueOn,
+  virtualTask,
   type DayBirthday,
 } from './store.js';
 
-function line(t: TaskRow, i: number): string {
+/** How a repeating task's rule reads, per rule id ("every year on 1 December"). */
+type Rhythms = Map<string, string>;
+const rhythmsOf = (rules: ServerRule[]): Rhythms => new Map(rules.map((r) => [r.id, describeRule(r)]));
+const rhythmOf = (t: TaskRow, rhythms: Rhythms) => (t.repeat_rule_id ? (rhythms.get(t.repeat_rule_id) ?? 'repeating') : null);
+
+function line(t: TaskRow, i: number, rhythms: Rhythms): string {
   const bits = [`${i + 1}. [${t.done ? 'x' : ' '}] ${t.text}`];
   if (t.choice_text) bits.push(`(${t.choice_text})`);
   if (t.is_highlight) bits.push('(highlight)');
   if (t.habit_id) bits.push('(habit)');
+  const rhythm = rhythmOf(t, rhythms);
+  if (rhythm) bits.push(rhythm === 'repeating' ? '(repeating)' : `(repeats ${rhythm})`);
   if (t.source === 'claude') bits.push('(from Claude)');
   if (t.came_from_date) bits.push(`(from ${t.came_from_date})`);
   return bits.join(' ');
 }
 
-const brief = (t: TaskRow) => ({
+const brief = (t: TaskRow, rhythms: Rhythms = new Map()) => ({
   text: t.text,
   done: !!t.done,
   highlight: !!t.is_highlight,
   habit: !!t.habit_id,
   from_claude: t.source === 'claude',
   ...(t.date ? { date: t.date } : {}),
+  ...(t.repeat_rule_id ? { repeats: rhythmOf(t, rhythms) } : {}),
+});
+
+const ruleBrief = (r: ServerRule, today: string) => ({
+  text: r.text,
+  repeats: describeRule(r),
+  start_date: r.start_date,
+  next_date: firstOccurrenceOnOrAfter(r, today),
+  from_claude: r.source === 'claude',
 });
 
 const birthdayBrief = (b: BirthdayRow) => ({
@@ -67,7 +89,7 @@ const bad = (text: string) => ({ content: [{ type: 'text' as const, text }], isE
 
 export function buildMcpServer(db: Db, tz: string): McpServer {
   const server = new McpServer(
-    { name: 'okido', title: 'Okido', version: '1.2.0' },
+    { name: 'okido', title: 'Okido', version: '1.3.0' },
     {
       instructions:
         `Okido (formerly Daily 10) is the owner's to-do app: each day is a card with ten lines (ten is the standard, not a limit), ` +
@@ -75,12 +97,18 @@ export function buildMcpServer(db: Db, tz: string): McpServer {
         `Three kinds of things can be added, and each has its own place:\n` +
         `- A task (add_task) is something to do. It takes a line on the card and moves to Next if it is not done. ` +
         `Give a date only when it clearly belongs to that day (a meeting to prepare, a deadline); otherwise leave the date out so it goes to Next.\n` +
+        `- A repeating task (add_task with repeat: weekly, monthly or yearly) is a task that comes back by itself: pay a yearly bill, ` +
+        `a monthly report. The date is the first time it is due (within a year from today); after that it comes back every week, month or year, ` +
+        `with no end. Add it once with repeat; never add the same task separately for each week, month or year. ` +
+        `Before adding one, check list_repeating: a task that already repeats is not added again.\n` +
         `- A birthday (add_birthday) is someone's birthday. It repeats every year by itself and shows in a birthday box above the card on that day, ` +
         `with the age when the birth year is known. Never add a birthday as a task (no "X jarig" lines), and add it once, not per year.\n` +
         `- A good-to-know (add_good_to_know) is something to know on a day, not to do: a school holiday, someone away, a bin day, a reminder of context. ` +
         `It shows as a note above the card, has no checkbox, does not take one of the ten lines and does not move to Next.\n` +
-        `Look first to avoid repeats: list_day shows a day's tasks, birthdays and good-to-knows; list_birthdays shows all birthdays; list_next shows Next. ` +
-        `Everything you add is marked "from Claude". You cannot tick off, change or delete anything; if something needs changing, ask the owner to do it in the app.`,
+        `Look first to avoid repeats: list_day shows a day's tasks (repeating ones labelled), birthdays and good-to-knows; list_birthdays shows all birthdays; ` +
+        `list_next shows Next; list_repeating shows every repeating task. ` +
+        `Everything you add is marked "from Claude". You cannot tick off, change, stop or delete anything (also not a repeating task); ` +
+        `if something needs changing, ask the owner to do it in the app.`,
     },
   );
 
@@ -89,7 +117,8 @@ export function buildMcpServer(db: Db, tz: string): McpServer {
     {
       title: 'List a day',
       description:
-        `What is on one day: the card's lines in order (the owner's tasks, habit lines and tasks from Claude, with done marks), ` +
+        `What is on one day: the card's lines in order (the owner's tasks, habit lines and tasks from Claude, with done marks; ` +
+        `repeating tasks labelled "repeats …", also on later days before the app has made their line), ` +
         `plus that day's birthdays (with the age turned, when the birth year is known) and good-to-know notes, each labelled. ` +
         `Habit lines show up once the owner's phone has opened that day. Date as YYYY-MM-DD (owner's time zone: ${tz}).`,
       inputSchema: z.object({ date: z.string().describe('The day, as YYYY-MM-DD.') }),
@@ -98,18 +127,25 @@ export function buildMcpServer(db: Db, tz: string): McpServer {
     async ({ date }) => {
       const today = todayIn(tz);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return bad('The date must look like 2026-12-31.');
-      const [tasks, birthdays, notes] = [await listDay(db, date), await birthdaysOn(db, date), await notesOn(db, date)];
+      const [cardTasks, birthdays, notes, rules] = [
+        await listDay(db, date),
+        await birthdaysOn(db, date),
+        await notesOn(db, date),
+        await listRules(db),
+      ];
+      const rhythms = rhythmsOf(rules);
+      const tasks = [...cardTasks, ...(await repeatsDueOn(db, date, today)).map((r) => virtualTask(r, date))];
       const head = `${date}${date === today ? ' (today)' : date === addDays(today, 1) ? ' (tomorrow)' : ''}. Today is ${today}.`;
       const above = [...birthdays.map(birthdayLine), ...notes.map((n) => noteLine(n, date))];
       const parts = [head];
       if (above.length) parts.push(`Above the card:\n${above.join('\n')}`);
-      parts.push(tasks.length ? `Card:\n${tasks.map(line).join('\n')}` : 'Nothing on this card yet.');
+      parts.push(tasks.length ? `Card:\n${tasks.map((t, i) => line(t, i, rhythms)).join('\n')}` : 'Nothing on this card yet.');
       return {
         content: [{ type: 'text', text: parts.join('\n') }],
         structuredContent: {
           date,
           today,
-          tasks: tasks.map(brief),
+          tasks: tasks.map((t) => brief(t, rhythms)),
           birthdays: birthdays.map((b) => ({ ...birthdayBrief(b), age: b.age })),
           good_to_know: notes.map(noteBrief),
         },
@@ -128,10 +164,11 @@ export function buildMcpServer(db: Db, tz: string): McpServer {
     async () => {
       const tasks = await listNext(db);
       const today = todayIn(tz);
-      const body = tasks.length ? tasks.map(line).join('\n') : 'Next is empty.';
+      const rhythms = rhythmsOf(await listRules(db));
+      const body = tasks.length ? tasks.map((t, i) => line(t, i, rhythms)).join('\n') : 'Next is empty.';
       return {
         content: [{ type: 'text', text: `Next (today is ${today}):\n${body}` }],
-        structuredContent: { today, tasks: tasks.map(brief) },
+        structuredContent: { today, tasks: tasks.map((t) => brief(t, rhythms)) },
       };
     },
   );
@@ -159,22 +196,78 @@ export function buildMcpServer(db: Db, tz: string): McpServer {
   );
 
   server.registerTool(
+    'list_repeating',
+    {
+      title: 'List repeating tasks',
+      description:
+        `Every task that repeats by itself and is still running: its text, how often it comes back, the first day, ` +
+        `the next day it is due and whether you added it ("from Claude"). Check this before adding a repeating task. ` +
+        `Stopped repeating tasks are not listed. Only the owner can change or stop one, in the app.`,
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      const today = todayIn(tz);
+      const rules = await activeRules(db, today);
+      const body = rules.length
+        ? rules
+            .map((r) => {
+              const next = firstOccurrenceOnOrAfter(r, today);
+              return `- ${r.text}: ${describeRule(r)} (since ${r.start_date}${next ? `, next on ${next}` : ''})${r.source === 'claude' ? ' (from Claude)' : ''}`;
+            })
+            .join('\n')
+        : 'Nothing repeats yet.';
+      return {
+        content: [{ type: 'text', text: `Repeating tasks (today is ${today}):\n${body}` }],
+        structuredContent: { today, repeating: rules.map((r) => ruleBrief(r, today)) },
+      };
+    },
+  );
+
+  server.registerTool(
     'add_task',
     {
       title: 'Add a task',
       description:
         `Add one task (something to do). With a date (YYYY-MM-DD, today or later, owner's time zone ${tz}) it goes on that day's card; ` +
         `without a date it goes to Next. It is marked "from Claude". The same open task in the same place is not added twice. ` +
+        `With repeat (weekly, monthly or yearly) the task comes back by itself with no end: the date is required and is the first time ` +
+        `(today or later, within a year from today); it then shows on that day's card every week, month or year. ` +
+        `Add a repeating task once, never once per year. A task that already repeats (see list_repeating) is not added again. ` +
         `Keep the text short, like a line on a paper card (under 200 characters). Birthdays and things to know are not tasks: use add_birthday or add_good_to_know.`,
       inputSchema: z.object({
         text: z.string().describe('The task, short, in the owner\'s words.'),
-        date: z.string().optional().describe('Optional day for the card, YYYY-MM-DD. Leave out for Next.'),
+        date: z.string().optional().describe('Optional day for the card, YYYY-MM-DD. Leave out for Next. Required with repeat: the first time.'),
+        repeat: z
+          .enum(CLAUDE_REPEATS)
+          .optional()
+          .describe('Optional: weekly, monthly or yearly. The task then comes back on the same weekday, day of the month or date, with no end.'),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },
-    async ({ text, date }) => {
-      const r = await addClaudeTask(db, text, date, todayIn(tz));
+    async ({ text, date, repeat }) => {
+      const today = todayIn(tz);
+      if (repeat) {
+        const r = await addClaudeRepeatingTask(db, text, date, repeat, today);
+        if (!r.ok) return bad(r.error);
+        if (r.created) {
+          const msg = `Added "${r.rule.text}", repeating ${describeRule(r.rule)}, first on ${r.rule.start_date}. It shows on the card each time.`;
+          return { content: [{ type: 'text', text: msg }], structuredContent: { created: true, repeating: ruleBrief(r.rule, today) } };
+        }
+        if (r.reason === 'rule') {
+          const msg = `"${r.rule.text}" already repeats (${describeRule(r.rule)}); not added again. Only the owner can change it, in the app.`;
+          return { content: [{ type: 'text', text: msg }], structuredContent: { created: false, repeating: ruleBrief(r.rule, today) } };
+        }
+        const where = r.task.list === 'day' ? `on the card of ${r.task.date}` : 'in Next';
+        const msg = `"${r.task.text}" already waits ${where}; not added again. If it should repeat, ask the owner to set Repeat on it in the app.`;
+        return { content: [{ type: 'text', text: msg }], structuredContent: { created: false, task: brief(r.task) } };
+      }
+      const r = await addClaudeTask(db, text, date, today);
       if (!r.ok) return bad(r.error);
+      if (r.repeating) {
+        const msg = `"${r.repeating.text}" already repeats (${describeRule(r.repeating)}) and falls on ${r.task.date}; not added again.`;
+        return { content: [{ type: 'text', text: msg }], structuredContent: { created: false, repeating: ruleBrief(r.repeating, today) } };
+      }
       const where = r.task.list === 'day' ? `the card of ${r.task.date}` : 'Next';
       const msg = r.created ? `Added "${r.task.text}" to ${where}.` : `"${r.task.text}" is already on ${where}; not added again.`;
       return { content: [{ type: 'text', text: msg }], structuredContent: { created: r.created, task: brief(r.task) } };

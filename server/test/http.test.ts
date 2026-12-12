@@ -246,7 +246,7 @@ describe('MCP tools and sync end to end', () => {
 
     const list = await mcpCall(claude.access_token, 'tools/list');
     expect(list.status).toBe(200);
-    expect(list.body.result.tools.map((t: { name: string }) => t.name).sort()).toEqual(['add_birthday', 'add_good_to_know', 'add_task', 'list_birthdays', 'list_day', 'list_next']);
+    expect(list.body.result.tools.map((t: { name: string }) => t.name).sort()).toEqual(['add_birthday', 'add_good_to_know', 'add_task', 'list_birthdays', 'list_day', 'list_next', 'list_repeating']);
 
     const add = await mcpCall(claude.access_token, 'tools/call', { name: 'add_task', arguments: { text: 'Book dentist' } });
     expect(add.body.result.content[0].text).toBe('Added "Book dentist" to Next.');
@@ -323,6 +323,39 @@ describe('MCP tools and sync end to end', () => {
     const call = (name: string, args: Record<string, unknown>) => mcpCall(claude.access_token, 'tools/call', { name, arguments: args });
     expect((await call('add_birthday', { name: 'X', day: 31, month: 4 })).body.result.isError).toBe(true);
     expect((await call('add_good_to_know', { text: 'x', date: '2020-01-01' })).body.result.isError).toBe(true);
+  });
+  it('Claude adds a yearly task once; list_day shows it every year, list_repeating lists it, the phone pulls one rule', async () => {
+    const id = await register();
+    const claude = await tokens(id, CLAUDE_CB, 'https://d10.test/mcp');
+    const phone = await tokens(APP_CLIENT_ID, 'daily10://auth', 'https://d10.test/api');
+    const call = (name: string, args: Record<string, unknown>) => mcpCall(claude.access_token, 'tools/call', { name, arguments: args });
+    const today = todayIn(config.ownerTz);
+    const day = addDays(today, 5);
+    const nextYear = `${Number(day.slice(0, 4)) + 1}${day.slice(4)}`;
+
+    const add = await call('add_task', { text: 'Pay the dog tax', date: day, repeat: 'yearly' });
+    expect(add.body.result.isError).toBeFalsy();
+    expect(add.body.result.structuredContent).toMatchObject({ created: true, repeating: { text: 'Pay the dog tax', start_date: day, next_date: day, from_claude: true } });
+    const again = await call('add_task', { text: 'pay the dog tax', date: addDays(day, 2), repeat: 'yearly' });
+    expect(again.body.result.content[0].text).toContain('already repeats');
+    expect((await call('add_task', { text: 'Pay the dog tax', date: day })).body.result.structuredContent.created).toBe(false);
+    expect((await call('add_task', { text: 'x', repeat: 'weekly' })).body.result.isError).toBe(true);
+
+    for (const d of [day, nextYear]) {
+      const shown = (await call('list_day', { date: d })).body.result;
+      expect(shown.content[0].text).toMatch(/1\. \[ \] Pay the dog tax \(repeats every year on \d+ \w+\) \(from Claude\)/);
+      expect(shown.structuredContent.tasks[0]).toMatchObject({ text: 'Pay the dog tax', from_claude: true, repeats: expect.stringMatching(/^every year on/) });
+    }
+    expect((await call('list_day', { date: addDays(day, 1) })).body.result.content[0].text).toContain('Nothing on this card yet.');
+
+    const rep = (await call('list_repeating', {})).body.result;
+    expect(rep.content[0].text).toContain(`- Pay the dog tax: every year on`);
+    expect(rep.structuredContent.repeating).toHaveLength(1);
+
+    const pull = await request(app).post('/api/sync').set('Authorization', `Bearer ${phone.access_token}`).send({ cursor: 0, changes: [] });
+    expect(pull.body.rows).toEqual([]);
+    expect(pull.body.records).toHaveLength(1);
+    expect(pull.body.records[0]).toMatchObject({ table: 'repeat_rule', text: 'Pay the dog tax', unit: 'year', interval: 1, ends_type: 'never', source: 'claude' });
   });
   it('a passed date comes back as a tool error', async () => {
     const id = await register();

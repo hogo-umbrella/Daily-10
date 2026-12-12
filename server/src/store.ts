@@ -3,6 +3,15 @@
 import { randomUUID } from 'node:crypto';
 import type { Db } from './db.js';
 import {
+  claudeRuleRecord,
+  occursOn,
+  ruleFromRecord,
+  ruleIsActive,
+  sameText,
+  type ClaudeRepeat,
+  type ServerRule,
+} from './repeatRules.js';
+import {
   ageOn,
   BIRTHDAY_COLUMNS,
   birthdayFallsOn,
@@ -42,7 +51,9 @@ export async function listNext(db: Db): Promise<TaskRow[]> {
   return rows.map(fromDb);
 }
 
-export type AddResult = { ok: true; created: boolean; task: TaskRow } | { ok: false; error: string };
+export type AddResult =
+  | { ok: true; created: boolean; task: TaskRow; repeating?: ServerRule }
+  | { ok: false; error: string };
 
 /** add_task: always source = claude; a day's card with a date, Next without. Never edits other tasks. */
 export async function addClaudeTask(db: Db, text: unknown, date: unknown, today: string, now = new Date()): Promise<AddResult> {
@@ -52,6 +63,10 @@ export async function addClaudeTask(db: Db, text: unknown, date: unknown, today:
   if (isDuplicate(plan.text, here)) {
     const same = here.find((t) => t.text.trim().toLowerCase() === plan.text.toLowerCase())!;
     return { ok: true, created: false, task: same };
+  }
+  if (plan.list === 'day') {
+    const repeating = (await repeatsDueOn(db, plan.date!, today)).find((r) => sameText(r.text, plan.text));
+    if (repeating) return { ok: true, created: false, task: virtualTask(repeating, plan.date!), repeating };
   }
   const { rows: maxRows } = await db.query<{ m: number | null }>(
     plan.list === 'day'
@@ -175,19 +190,30 @@ export async function addClaudeNote(
 
 type SyncTable = 'task' | 'birthday' | 'good_to_know';
 
-function upsertSql(table: SyncTable, columns: readonly string[]) {
-  const cols = columns.join(', ');
-  const vals = columns.map((_, i) => `$${i + 1}`).join(', ');
+function upsertSql(table: SyncTable, columns: readonly string[], insertSource?: string) {
+  const cols = columns.join(', ') + (insertSource ? ', source' : '');
+  const vals = columns.map((_, i) => `$${i + 1}`).join(', ') + (insertSource ? `, ${insertSource}` : '');
   const updates = columns
     .filter((c) => c !== 'id' && c !== 'created_at')
     .map((c) => `${c} = EXCLUDED.${c}`)
     .join(', ');
-  // source is left out of the insert (defaults to 'owner') and of the update (never changes).
+  // source is left out of the insert (defaults to 'owner', or insertSource) and of the update (never changes).
   return `INSERT INTO ${table} (${cols}, rev) VALUES (${vals}, nextval('task_rev'))
        ON CONFLICT (id) DO UPDATE SET ${updates}, rev = nextval('task_rev')
        WHERE ${table}.updated_at <= EXCLUDED.updated_at`;
 }
-const TASK_UPSERT = upsertSql('task', TASK_COLUMNS);
+/**
+ * A new task from the phone is the owner's, except a copy of a repeating task Claude added: the
+ * phone makes those lines itself, and they are "from Claude" like the rule (checked here, so a
+ * phone still cannot make a task look like Claude's).
+ */
+const RULE_PARAM = `$${TASK_COLUMNS.indexOf('repeat_rule_id') + 1}`;
+const TASK_UPSERT = upsertSql(
+  'task',
+  TASK_COLUMNS,
+  `CASE WHEN EXISTS (SELECT 1 FROM sync_record WHERE tbl = 'repeat_rule' AND id = ${RULE_PARAM}::text AND data->>'source' = 'claude')
+   THEN 'claude' ELSE 'owner' END`,
+);
 const BIRTHDAY_UPSERT = upsertSql('birthday', BIRTHDAY_COLUMNS);
 const NOTE_UPSERT = upsertSql('good_to_know', NOTE_COLUMNS);
 
@@ -233,14 +259,23 @@ export async function pushChanges(db: Db, changes: unknown[]): Promise<{ accepte
 
 const isRecord = (t: string): t is RecordTable => t !== 'task' && t !== 'birthday' && t !== 'good_to_know';
 
-/** Store a phone row (last write wins, like tasks). A row deleted earlier comes back if newer. */
+/**
+ * Store a phone row (last write wins, like tasks). A row deleted earlier comes back if newer.
+ * A repeat rule keeps its source like a task does: a new rule from the phone is the owner's, and
+ * a rule Claude added stays "from Claude" whatever the phone sends (older builds leave it out).
+ */
 async function pushRecord(db: Db, table: RecordTable, id: string, updatedAt: string, data: Record<string, unknown>) {
+  const isRule = table === 'repeat_rule';
+  const stored = isRule ? { ...data, source: 'owner' } : data;
   await db.query(
     `INSERT INTO sync_record (tbl, id, updated_at, data, deleted_at, rev) VALUES ($1, $2, $3, $4, NULL, nextval('task_rev'))
-     ON CONFLICT (tbl, id) DO UPDATE SET updated_at = EXCLUDED.updated_at, data = EXCLUDED.data, deleted_at = NULL,
-       rev = nextval('task_rev')
+     ON CONFLICT (tbl, id) DO UPDATE SET updated_at = EXCLUDED.updated_at,
+       data = CASE WHEN $5::boolean
+         THEN EXCLUDED.data || jsonb_build_object('source', COALESCE(sync_record.data->>'source', 'owner'))
+         ELSE EXCLUDED.data END,
+       deleted_at = NULL, rev = nextval('task_rev')
      WHERE sync_record.updated_at <= EXCLUDED.updated_at`,
-    [table, id, updatedAt, JSON.stringify(data)],
+    [table, id, updatedAt, JSON.stringify(stored), isRule],
   );
 }
 
@@ -296,4 +331,117 @@ export async function pullSince(db: Db, cursor: number): Promise<Pulled> {
     cursor: next,
     more,
   };
+}
+
+// ---------- repeating tasks (rules stored as the phone's repeat_rule rows) ----------
+
+/** Every repeat rule the server holds (not deleted, readable), oldest first. */
+export async function listRules(db: Db): Promise<ServerRule[]> {
+  const { rows } = await db.query<{ id: string; data: unknown }>(
+    `SELECT id, data FROM sync_record WHERE tbl = 'repeat_rule' AND deleted_at IS NULL ORDER BY data->>'created_at', id`,
+  );
+  const out: ServerRule[] = [];
+  for (const r of rows) {
+    const data = (typeof r.data === 'string' ? JSON.parse(r.data) : r.data) as Record<string, unknown>;
+    const rule = ruleFromRecord(r.id, data ?? {});
+    if (rule) out.push(rule);
+  }
+  return out;
+}
+
+/** The rules still running from today on (not stopped, a day still to come). */
+export async function activeRules(db: Db, today: string): Promise<ServerRule[]> {
+  return (await listRules(db)).filter((r) => ruleIsActive(r, today));
+}
+
+/**
+ * Repeating tasks that fall on `date` and have no line there yet: the phone makes that line
+ * when the day is opened or reached, so until then the server shows the rule itself. Only for
+ * today and later (a passed day shows what the phone left there). A day whose line already
+ * exists (also a done, moved or deleted one) or was taken off ("Only today's") is left out.
+ */
+export async function repeatsDueOn(db: Db, date: string, today: string): Promise<ServerRule[]> {
+  if (date < today) return [];
+  const rules = (await listRules(db)).filter((r) => occursOn(r, date));
+  if (!rules.length) return [];
+  const { rows: copies } = await db.query<{ repeat_rule_id: string }>(
+    `SELECT repeat_rule_id FROM task WHERE repeat_rule_id IS NOT NULL AND occurrence_date = $1`,
+    [date],
+  );
+  const { rows: exceptions } = await db.query<{ rule: string }>(
+    `SELECT data->>'repeat_rule_id' AS rule FROM sync_record
+     WHERE tbl = 'repeat_exception' AND deleted_at IS NULL AND data->>'occurrence_date' = $1`,
+    [date],
+  );
+  const taken = new Set([...copies.map((c) => c.repeat_rule_id), ...exceptions.map((e) => e.rule)]);
+  return rules.filter((r) => !taken.has(r.id));
+}
+
+/** A rule shown as a line on a day it falls on (not stored: the phone makes the real line). */
+export function virtualTask(r: ServerRule, date: string): TaskRow {
+  return {
+    id: `rule:${r.id}:${date}`,
+    created_at: '',
+    updated_at: '',
+    text: r.text,
+    list: 'day',
+    date,
+    position: 0,
+    is_highlight: 0,
+    done: 0,
+    done_at: null,
+    came_from_date: null,
+    habit_id: null,
+    choice_text: null,
+    skipped: 0,
+    repeat_rule_id: r.id,
+    occurrence_date: date,
+    project_step_id: null,
+    deleted_at: null,
+    source: r.source,
+  };
+}
+
+export type AddRepeatResult =
+  | { ok: true; created: true; rule: ServerRule }
+  | { ok: false; error: string }
+  | { ok: true; created: false; reason: 'rule'; rule: ServerRule }
+  | { ok: true; created: false; reason: 'task'; task: TaskRow };
+
+/**
+ * add_task with repeat: one rule, stored once as the phone's repeat_rule row (source claude).
+ * `date` is the first time (today or later, within a year); it then repeats every week, month or
+ * year with no end. The server never makes the day lines: the phone does, on each day.
+ * Not added when a running repeating task has the same text, or when the same open task already
+ * waits on that first day or in Next.
+ */
+export async function addClaudeRepeatingTask(
+  db: Db,
+  text: unknown,
+  date: unknown,
+  repeat: ClaudeRepeat,
+  today: string,
+  now = new Date(),
+): Promise<AddRepeatResult> {
+  if (date === undefined || date === null || date === '') {
+    return { ok: false, error: 'A repeating task needs a date: the first day it is due (YYYY-MM-DD, within a year from today).' };
+  }
+  const plan = planAddTask(text, date, today);
+  if (!plan.ok) return plan;
+  const sameRule = (await activeRules(db, today)).find((r) => sameText(r.text, plan.text));
+  if (sameRule) return { ok: true, created: false, reason: 'rule', rule: sameRule };
+  for (const here of [await listDay(db, plan.date!), await listNext(db)]) {
+    if (isDuplicate(plan.text, here)) {
+      const same = here.find((t) => t.text.trim().toLowerCase() === plan.text.toLowerCase())!;
+      return { ok: true, created: false, reason: 'task', task: same };
+    }
+  }
+  const id = randomUUID();
+  const iso = now.toISOString();
+  const data = claudeRuleRecord(id, plan.text, plan.date!, repeat, iso);
+  await db.query(
+    `INSERT INTO sync_record (tbl, id, updated_at, data, deleted_at, rev) VALUES ('repeat_rule', $1, $2, $3, NULL, nextval('task_rev'))`,
+    [id, iso, JSON.stringify(data)],
+  );
+  return { ok: true, created: true, rule: ruleFromRecord(id, data)! };
 }
