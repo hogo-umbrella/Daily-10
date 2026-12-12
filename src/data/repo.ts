@@ -655,9 +655,24 @@ export function restoreTaskSnapshot(t: Task) {
     nowIso(),
     t.id,
   );
+  // Okido's phone-only columns go back too (after the list change, which resets someday_since).
+  if (t.someday_since) {
+    d.runSync(`UPDATE task SET someday_since = ? WHERE id = ? AND list = 'someday'`, t.someday_since, t.id);
+  }
+  if (t.tomorrow_moves !== undefined) {
+    d.runSync('UPDATE task SET tomorrow_moves = ? WHERE id = ?', t.tomorrow_moves, t.id);
+  }
   if (t.project_step_id) {
     d.runSync('UPDATE project_step SET done = ?, updated_at = ? WHERE id = ?', t.done ? 1 : 0, nowIso(), t.project_step_id);
   }
+}
+
+/**
+ * Okido 15: count one more move to tomorrow for this task (phone only, never synced).
+ * Call it whenever a task is moved to tomorrow.
+ */
+export function recordMoveToTomorrow(taskId: string) {
+  getDb().runSync('UPDATE task SET tomorrow_moves = tomorrow_moves + 1 WHERE id = ?', taskId);
 }
 
 export function renameTask(id: string, text: string, today?: string) {
@@ -805,6 +820,8 @@ export type ProjectStep = {
   text: string;
   done: boolean;
   planned_date: string | null;
+  /** Phone only (Okido 13): when the step was ticked; null while open. */
+  done_at?: string | null;
 };
 
 type StepRow = Omit<ProjectStep, 'done'> & { done: number };
@@ -822,6 +839,20 @@ export function listProjects(): Project[] {
 
 export function getProject(id: string): Project | null {
   return listProjects().find((p) => p.id === id) ?? null;
+}
+
+/**
+ * Okido 13: what a project card needs to know whether it stands still: when it was made,
+ * when a step was last ticked (null if never) and how many steps are open.
+ */
+export function projectActivity(id: string): { createdAt: string; lastTickedAt: string | null; openSteps: number } | null {
+  return getDb().getFirstSync<{ createdAt: string; lastTickedAt: string | null; openSteps: number }>(
+    `SELECT p.created_at AS createdAt,
+       (SELECT MAX(s.done_at) FROM project_step s WHERE s.project_id = p.id AND s.done = 1) AS lastTickedAt,
+       (SELECT COUNT(*) FROM project_step s WHERE s.project_id = p.id AND s.done = 0) AS openSteps
+     FROM project p WHERE p.id = ?`,
+    id,
+  ) ?? null;
 }
 
 export function activeProjectCount(): number {
@@ -893,11 +924,11 @@ export function getStep(id: string): ProjectStep | null {
 /** Write a step back exactly as it was (Undo); re-inserts it if it was deleted. */
 export function restoreStep(s: ProjectStep) {
   getDb().runSync(
-    `INSERT INTO project_step (id, created_at, updated_at, project_id, position, text, done, planned_date)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO project_step (id, created_at, updated_at, project_id, position, text, done, planned_date, done_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET position = excluded.position, text = excluded.text, done = excluded.done,
        planned_date = excluded.planned_date, updated_at = excluded.updated_at`,
-    s.id, nowIso(), nowIso(), s.project_id, s.position, s.text, s.done ? 1 : 0, s.planned_date,
+    s.id, nowIso(), nowIso(), s.project_id, s.position, s.text, s.done ? 1 : 0, s.planned_date, s.done ? (s.done_at ?? null) : null,
   );
 }
 

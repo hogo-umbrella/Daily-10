@@ -9,6 +9,8 @@ type Props = {
   onAdd?: (text: string) => void;
   /** Instead of typing: opens something (Projects: the New project card). */
   onPress?: () => void;
+  /** Opens the field for typing whenever this number goes up (Okido A6 "Add to Someday"). */
+  openSignal?: number;
 };
 
 /**
@@ -17,12 +19,18 @@ type Props = {
  * empty field only closes it, a quick second ✓ is ignored, and text left by tapping outside
  * stays for the next time.
  */
-export function LaterAddField({ label, background, onAdd, onPress }: Props) {
+export function LaterAddField({ label, background, onAdd, onPress, openSignal = 0 }: Props) {
   const [typing, setTyping] = useState(false);
   const [kept, setKept] = useState('');
   const draft = useRef('');
   const lastSubmit = useRef(0);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  // Opened from outside: start typing (the field focuses itself when it appears).
+  const [seenSignal, setSeenSignal] = useState(openSignal);
+  if (openSignal !== seenSignal) {
+    setSeenSignal(openSignal);
+    if (openSignal && !onPress) setTyping(true);
+  }
 
   const submit = () => {
     const now = Date.now();
@@ -59,6 +67,9 @@ export function LaterAddField({ label, background, onAdd, onPress }: Props) {
             defaultValue={kept}
             onChangeText={(t) => {
               draft.current = t;
+            }}
+            onFocus={() => {
+              draft.current = kept;
             }}
             onSubmitEditing={submit}
             onBlur={() => {

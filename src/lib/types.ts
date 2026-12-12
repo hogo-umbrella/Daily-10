@@ -42,6 +42,10 @@ export type Task = {
   deleted_at: string | null;
   /** Who added the task: the owner (default) or Claude (shows a small "from Claude"). */
   source?: 'owner' | 'claude';
+  /** Phone only (Okido 14): when the task went into Someday; null when it is not there. */
+  someday_since?: string | null;
+  /** Phone only (Okido 15): how many times the task was moved to tomorrow. */
+  tomorrow_moves?: number;
 };
 
 export type RepeatUnit = 'day' | 'week' | 'month' | 'year';

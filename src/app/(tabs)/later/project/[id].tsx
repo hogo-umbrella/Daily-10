@@ -3,6 +3,7 @@ import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { PrimaryButton, SecondaryButton, TextButton } from '@/components/Buttons';
 import { Field } from '@/components/Field';
+import { OkidoLine } from '@/components/Okido';
 import { Screen } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
 import { STEP_BORDER, STEP_INK, StepList } from '@/components/StepList';
@@ -13,6 +14,7 @@ import { useReducedMotion } from '@/components/useReducedMotion';
 import { notifyChanged, repo, useDataVersion, useTodayKey } from '@/data';
 import { addDays, formatShortDay } from '@/lib/dates';
 import { canAddStep, firstOpenStep, linesFreeText, pickDayOptions } from '@/lib/later';
+import { OKIDO_LATER, projectStandsStill } from '@/lib/okidoLater';
 import { colors, fonts, layout, type } from '@/theme';
 
 /** A project card (App-Project-Card) with its step sheet (App-Project-Step). */
@@ -23,11 +25,17 @@ export default function ProjectCard() {
   const reduced = useReducedMotion();
   const u = useLaterUndo(today);
 
-  const { project, steps } = useMemo(() => {
+  const { project, steps, activity } = useMemo(() => {
     void version;
-    return { project: id ? repo.getProject(id) : null, steps: id ? repo.projectSteps(id) : [] };
+    return {
+      project: id ? repo.getProject(id) : null,
+      steps: id ? repo.projectSteps(id) : [],
+      activity: id ? repo.projectActivity(id) : null,
+    };
   }, [id, version]);
   const next = firstOpenStep(steps);
+  // Okido 13: open steps and none ticked in three weeks (a parked card is left alone).
+  const standsStill = !!activity && project?.status === 'active' && projectStandsStill(activity, today);
 
   const [scrollEnabled, setScrollEnabled] = useState(true);
   const [stepFor, setStepFor] = useState<string | null>(null);
@@ -86,6 +94,11 @@ export default function ProjectCard() {
         automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
       >
+        {standsStill ? (
+          <View style={styles.okidoLine}>
+            <OkidoLine mood="fedup" text={OKIDO_LATER.standingStill} />
+          </View>
+        ) : null}
         <View style={styles.card}>
           <View style={styles.header}>
             <Text style={[type.cardLabel, styles.name]} accessibilityRole="header">
@@ -375,6 +388,8 @@ function RenameSheet({
 const styles = StyleSheet.create({
   scroll: { flex: 1, marginHorizontal: -layout.padX },
   content: { paddingHorizontal: layout.padX, paddingTop: 12, paddingBottom: 96, gap: 12 },
+  // OkidoLine brings its own 12 above; the content gap already gives the room.
+  okidoLine: { marginTop: -12 },
   card: {
     backgroundColor: colors.project,
     borderRadius: layout.cardRadius,

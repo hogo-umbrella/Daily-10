@@ -1,11 +1,13 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SecondaryButton } from '@/components/Buttons';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { LaterTaskCard } from '@/components/LaterTaskCard';
 import { LaterAddField } from '@/components/LaterAddField';
 import { LaterRow } from '@/components/LaterRow';
-import { DELETE, DELETE_WIDE, Empty, LATER_BORDER, TO_NEXT, TO_PROJECT, TO_SOMEDAY, TO_TODAY } from '@/components/LaterParts';
+import { OkidoImage, OkidoLarge, OkidoLine } from '@/components/Okido';
+import { DELETE, DELETE_WIDE, LATER_BORDER, TO_NEXT, TO_PROJECT, TO_SOMEDAY, TO_TODAY } from '@/components/LaterParts';
 import { Screen } from '@/components/Screen';
 import { Segments } from '@/components/Segments';
 import { Sheet } from '@/components/Sheet';
@@ -17,6 +19,7 @@ import { useLaterUndo } from '@/components/useLaterUndo';
 import { useReducedMotion } from '@/components/useReducedMotion';
 import { notifyChanged, repo, useDataVersion, useTodayKey } from '@/data';
 import { bundleLabel, deleteProjectText, fromLabel, laterPlaceText, rowNote } from '@/lib/later';
+import { OKIDO_LATER, oldestParked, parkedLine, reviewClearedNow } from '@/lib/okidoLater';
 import { splitNext } from '@/lib/rules';
 import { colors, fonts, layout, LATER_SPACING } from '@/theme';
 
@@ -68,6 +71,27 @@ export default function Later() {
 
   const emptyNext = data.next.main.length === 0 && data.next.bundle.length === 0;
 
+  // ----- Okido -----
+  // 14: the task parked in Someday the longest, from six months on.
+  const parked = useMemo(() => oldestParked(data.someday, today), [data.someday, today]);
+  // A6: "Add to Someday" opens the Someday add field (reset when the list changes).
+  const [openSomedayAdd, setOpenSomedayAdd] = useState(0);
+  // 7: the Review row was just cleared; shown in its place until the user leaves Later.
+  const navigation = useNavigation();
+  const [reviewCleared, setReviewCleared] = useState(false);
+  const prevBundle = useRef(data.next.bundle.length);
+  useEffect(() => {
+    const count = data.next.bundle.length;
+    const laterOpen = navigation.getParent()?.isFocused() ?? navigation.isFocused();
+    setReviewCleared((was) => reviewClearedNow(laterOpen ? prevBundle.current : 0, count, was));
+    prevBundle.current = count;
+  }, [data.next.bundle.length, navigation]);
+  useEffect(() => {
+    // The Later tab losing focus is leaving the screen (opening the review list is not).
+    const tab = navigation.getParent() ?? navigation;
+    return tab.addListener('blur', () => setReviewCleared(false));
+  }, [navigation]);
+
   return (
     <Screen>
       <View style={styles.head}>
@@ -77,6 +101,7 @@ export default function Later() {
           value={list}
           onChange={(l) => {
             u.clear();
+            setOpenSomedayAdd(0);
             setList(l);
           }}
           accessibilityLabel="Lists"
@@ -98,6 +123,7 @@ export default function Later() {
               key={list}
               label="Add a task"
               background={list === 'Next' ? colors.next : colors.someday}
+              openSignal={list === 'Someday' ? openSomedayAdd : 0}
               onAdd={(text) => {
                 repo.addListTask(list === 'Next' ? 'next' : 'someday', text);
                 notifyChanged();
@@ -114,12 +140,19 @@ export default function Later() {
                 accessibilityLabel={`${bundleLabel(data.next.bundle.length)}. Review`}
                 style={({ pressed }) => [styles.bundle, pressed && { opacity: 0.7 }]}
               >
+                <View style={styles.bundleIcon}>
+                  <OkidoImage mood="fedup" size={24} decorative />
+                </View>
                 <Text style={styles.bundleText}>{bundleLabel(data.next.bundle.length)}</Text>
                 <View style={styles.bundleRight}>
                   <Text style={styles.bundleReview}>Review</Text>
                   <Text style={styles.chevron}>›</Text>
                 </View>
               </Pressable>
+            ) : reviewCleared && !emptyNext ? (
+              <View style={styles.okidoLine}>
+                <OkidoLine mood="happy" text={OKIDO_LATER.reviewCleared} />
+              </View>
             ) : null}
             <LaterTaskCard
               rows={data.next.main.map((t) => ({ id: t.id, text: t.text, note: rowNote(fromLabel(t.came_from_date), t.repeat_rule_id ? rhythms.get(t.repeat_rule_id) : null, t.source) }))}
@@ -135,14 +168,22 @@ export default function Later() {
               reduced={reduced}
             />
             {emptyNext ? (
-              <Empty
-                title="Nothing is waiting."
-                text="Tasks you do not finish land here by themselves. You can also add one yourself."
-              />
+              <View style={styles.large}>
+                <OkidoLarge mood="happy" size={136} title={OKIDO_LATER.nextEmpty.title} subtext={OKIDO_LATER.nextEmpty.subtext} />
+              </View>
             ) : null}
           </>
         ) : list === 'Someday' ? (
           <>
+            {parked?.someday_since ? (
+              <View style={styles.okidoLine}>
+                <OkidoLine
+                  mood="fedup"
+                  text={parkedLine(parked.text, parked.someday_since)}
+                  action={{ label: OKIDO_LATER.pickUp, onPress: () => u.move(parked.id, 'next') }}
+                />
+              </View>
+            ) : null}
             <LaterTaskCard
               rows={data.someday.map((t) => ({ id: t.id, text: t.text, note: rowNote(null, t.repeat_rule_id ? rhythms.get(t.repeat_rule_id) : null, t.source) }))}
               background={colors.someday}
@@ -157,10 +198,20 @@ export default function Later() {
               reduced={reduced}
             />
             {data.someday.length === 0 ? (
-              <Empty
-                title="Nothing here yet."
-                text="Someday is for things without a date. Add one, or send a task here from Next."
-              />
+              <View style={styles.large}>
+                <OkidoLarge
+                  mood="calm"
+                  size={136}
+                  title={OKIDO_LATER.somedayEmpty.title}
+                  subtext={OKIDO_LATER.somedayEmpty.subtext}
+                >
+                  <SecondaryButton
+                    label={OKIDO_LATER.somedayEmpty.action}
+                    onPress={() => setOpenSomedayAdd((n) => n + 1)}
+                    style={styles.largeButton}
+                  />
+                </OkidoLarge>
+              </View>
             ) : null}
           </>
         ) : (
@@ -329,6 +380,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  bundleIcon: { marginLeft: -4, marginRight: 6 },
+  // OkidoLine brings its own 12 above; the list gap (14) already gives the room.
+  okidoLine: { marginTop: -12 },
+  large: { paddingTop: 24, paddingHorizontal: 12 },
+  largeButton: { marginTop: 18, paddingHorizontal: 22, alignSelf: 'center' },
   bundleText: { flex: 1, fontFamily: fonts.ui400, fontSize: 14, color: colors.ink },
   bundleRight: { minHeight: layout.touch, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8 },
   bundleReview: { fontFamily: fonts.ui600, fontSize: 14, color: colors.ink },

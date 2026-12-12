@@ -30,6 +30,12 @@ export const SYNC_COLUMNS = [
   'occurrence_date', 'project_step_id', 'deleted_at', 'source',
 ] as const;
 
+/**
+ * Task columns that stay on this phone (Okido's data, migration 8): never sent to the server.
+ * Server rows are written with SYNC_COLUMNS only, so these keep their local values.
+ */
+export const LOCAL_ONLY_TASK_COLUMNS = ['someday_since', 'tomorrow_moves'] as const;
+
 export type ApplyAction = { kind: 'insert'; row: SyncRow } | { kind: 'update'; row: SyncRow };
 
 export type LocalView = {
@@ -160,7 +166,11 @@ export function outgoingChange(
   now: string,
 ): Record<string, unknown> {
   if (!row) return { table: kind, id, updated_at: now, gone: true };
-  if (kind === 'task') return { ...row, table: 'task' };
+  if (kind === 'task') {
+    const sent: Record<string, unknown> = { ...row, table: 'task' };
+    for (const c of LOCAL_ONLY_TASK_COLUMNS) delete sent[c];
+    return sent;
+  }
   const { source: _source, ...rest } = row;
   return { ...rest, table: kind, deleted_at: null };
 }

@@ -294,5 +294,35 @@ INSERT OR REPLACE INTO sync_outbox (kind, row_id, gone) SELECT 'good_to_know', i
 UPDATE sync_state SET value = '0' WHERE key = 'cursor';
 `;
 
+/**
+ * Migration 8 (Okido, 12 Dec 2026): data for Okido's lines 13, 14 and 15, kept on this phone only
+ * (never sent to the server: see LOCAL_ONLY_TASK_COLUMNS in lib/sync). Adds columns, wipes nothing.
+ * - project_step.done_at: when the step was ticked (cleared when unticked). Item 13.
+ * - task.someday_since: when the task went into Someday (cleared when it leaves). Item 14.
+ * - task.tomorrow_moves: how many times the task was moved to tomorrow. Item 15.
+ * Triggers keep done_at and someday_since right on every path (sheet, swipes, Undo, sync).
+ * Steps already done and tasks already in Someday start from their last change (updated_at).
+ */
+const NOW_ISO = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`;
+export const MIGRATION_8 = `
+ALTER TABLE project_step ADD COLUMN done_at TEXT;
+ALTER TABLE task ADD COLUMN someday_since TEXT;
+ALTER TABLE task ADD COLUMN tomorrow_moves INTEGER NOT NULL DEFAULT 0;
+UPDATE project_step SET done_at = updated_at WHERE done = 1 AND done_at IS NULL;
+UPDATE task SET someday_since = updated_at WHERE list = 'someday' AND someday_since IS NULL;
+CREATE TRIGGER IF NOT EXISTS step_done_at_insert AFTER INSERT ON project_step
+WHEN NEW.done = 1 AND NEW.done_at IS NULL
+BEGIN UPDATE project_step SET done_at = ${NOW_ISO} WHERE id = NEW.id; END;
+CREATE TRIGGER IF NOT EXISTS step_done_at_update AFTER UPDATE OF done ON project_step
+WHEN NEW.done IS NOT OLD.done
+BEGIN UPDATE project_step SET done_at = CASE WHEN NEW.done = 1 THEN ${NOW_ISO} ELSE NULL END WHERE id = NEW.id; END;
+CREATE TRIGGER IF NOT EXISTS task_someday_insert AFTER INSERT ON task
+WHEN NEW.list = 'someday' AND NEW.someday_since IS NULL
+BEGIN UPDATE task SET someday_since = ${NOW_ISO} WHERE id = NEW.id; END;
+CREATE TRIGGER IF NOT EXISTS task_someday_update AFTER UPDATE OF list ON task
+WHEN NEW.list IS NOT OLD.list AND (NEW.list = 'someday' OR OLD.list = 'someday')
+BEGIN UPDATE task SET someday_since = CASE WHEN NEW.list = 'someday' THEN ${NOW_ISO} ELSE NULL END WHERE id = NEW.id; END;
+`;
+
 /** Ordered migrations; index + 1 is the user_version after running it. */
-export const MIGRATIONS = [MIGRATION_1, MIGRATION_2, MIGRATION_3, MIGRATION_4, MIGRATION_5, MIGRATION_6, MIGRATION_7];
+export const MIGRATIONS = [MIGRATION_1, MIGRATION_2, MIGRATION_3, MIGRATION_4, MIGRATION_5, MIGRATION_6, MIGRATION_7, MIGRATION_8];
