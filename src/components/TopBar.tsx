@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, layout, type } from '@/theme';
+import { useWebLayout } from './useWebLayout';
 
 type Props = {
   /** Screen title (Newsreader 24) on the left. */
@@ -16,7 +17,9 @@ type Props = {
 };
 
 /** Top bar, 44 high: title or Back on the left, Menu on the right. */
-export function TopBar({ title, back, right = 'menu', onPressTitle, titleExtra }: Props) {
+export function TopBar({ title, back, right: rightProp = 'menu', onPressTitle, titleExtra }: Props) {
+  // Website on a tablet or laptop: the sidebar has Menu, and the Menu is a page, not a cover.
+  const right = useWebLayout() === 'phone' ? rightProp : 'none';
   return (
     <View style={styles.bar}>
       {back ? (

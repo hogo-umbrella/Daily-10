@@ -11,7 +11,25 @@ separate site. Web-only code lives in files ending in `.web.ts(x)`. Design: the 
 - Today's line order is the same as the app. Orange text is a little darker on the web.
 - Web extras: Close (×) on the task window; ‹ › and Today next to the date; Export downloads a file.
 - Tick: short 150 ms animation, none with reduced motion.
-- "All done" shows as many lines as the day had. "Week reviewed" has no extra line (as the phone).
+- "All done" shows ten lines, like the app. "Week reviewed" has no extra line: the made-up
+  "19 of 29" line from the pictures is dropped (as the phone).
+- Hosting stays as it is (free Render static site).
+- The open points above were settled by these defaults on 12 Dec 2026, when the owner asked to
+  build all remaining steps without stopping.
+
+## Layouts (canvas page "Laptop and tablet (all screens)")
+- **Phone** (website under 760 wide, and always in the iPhone app): exactly the app, tab bar at the
+  bottom.
+- **Tablet** (760–1119 wide): a 200 wide sidebar (Okido, Today, Later, Progress, Menu, and
+  "Press ? for keys" at the bottom) and one 440 wide column, centred, 44 from the top. The Menu
+  is a page in that column, with "‹ Menu" on its screens.
+- **Laptop** (1120 and wider): the same sidebar; beside the column there is room for a second one:
+  Today shows Later › Next on the right (same rows and actions, "All of Later ›"); the Menu keeps
+  its rows on the left and opens each screen on the right (no "‹ Menu").
+- Sheets are a centred dialog from 700 wide (same rows, Esc or a click outside closes them);
+  below that the bottom sheet, as on the iPhone. ? opens the list of keys.
+- Code: `src/components/useWebLayout.ts` (sizes), `WideShell.tsx` (sidebar), `Screen.tsx`
+  (column and side column), `src/app/menu/_layout.tsx` (Menu beside its screens).
 
 ## How it works
 - **Database:** the same SQLite database as the phone, in the browser (expo-sqlite on the web:
@@ -50,5 +68,6 @@ separate site. Web-only code lives in files ending in `.web.ts(x)`. Design: the 
 ## Steps
 1. Sign-in and the first page with your data (12 Dec 2026).
 2. Today with mouse and keys (12 Dec 2026): src/lib/webKeys.ts, src/components/useWebKeys.ts.
-3. Later and projects. 4. Progress, Menu, weekly review.
-5. Okido on the web. 6. Laptop and tablet layout.
+3. Laptop and tablet layout, the ? list of keys and sheets as dialogs (12 Dec 2026), built first
+   because the owner saw the stretched phone layout on a laptop.
+4. Later and projects. 5. Progress, Menu, weekly review. 6. Okido on the web.

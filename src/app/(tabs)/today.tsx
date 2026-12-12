@@ -31,6 +31,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { BirthdayBoxes } from "@/components/BirthdayBox";
 import { GoodToKnowSheet, type GoodToKnowOpen } from "@/components/GoodToKnowSheet";
 import { MilestoneCard, MomentBar, type Moment } from "@/components/Moments";
+import { NextAside } from "@/components/NextAside";
 import { ChooseSheet } from "@/components/ChooseSheet";
 import { HighlightPickSheet } from "@/components/HighlightPickSheet";
 import { OkidoLarge, OkidoLine } from "@/components/Okido";
@@ -583,7 +584,8 @@ export default function Today() {
   };
 
   return (
-    <Screen>
+    // Website on a laptop: Later › Next beside the card (design DToday).
+    <Screen aside={WEB ? <NextAside today={today} reduced={reduced} /> : undefined}>
       <View ref={rootRef} onLayout={onRootLayout} style={styles.flex}>
         {/* The bar above the keyboard: only the text being typed. It is always mounted and sits
             behind the page; while typing, the page ends above it so it shows. (Moving or re-layering

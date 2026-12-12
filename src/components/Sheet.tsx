@@ -3,6 +3,7 @@ import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, layout } from '@/theme';
 import { useReducedMotion } from './useReducedMotion';
+import { useDialogSheets } from './useWebLayout';
 
 type Props = {
   visible: boolean;
@@ -13,10 +14,14 @@ type Props = {
   style?: StyleProp<ViewStyle>;
   /** Something shown on the dimmed area just above the sheet (App-Project-Step: the project name). */
   above?: ReactNode;
+  /** Website, 700 wide or more: the width of the centred dialog (default 440). */
+  dialogWidth?: number;
 };
 
 /** Bottom sheet: slides up, radius 16 on top, dimmed screen behind. Tapping outside closes it. */
-export function Sheet({ visible, onClose, children, accessibilityLabel, style, above }: Props) {
+export function Sheet({ visible, onClose, children, accessibilityLabel, style, above, dialogWidth = 440 }: Props) {
+  // Website on a wide screen: a centred card with the same rows (design DSheet); fades instead of sliding.
+  const dialog = useDialogSheets();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const [mounted, setMounted] = useState(visible);
@@ -41,7 +46,7 @@ export function Sheet({ visible, onClose, children, accessibilityLabel, style, a
 
   if (!mounted) return null;
 
-  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [600, 0] });
+  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: dialog ? [12, 0] : [600, 0] });
 
   return (
     <Modal transparent visible={mounted} animationType="none" onRequestClose={onClose} statusBarTranslucent>
@@ -54,7 +59,7 @@ export function Sheet({ visible, onClose, children, accessibilityLabel, style, a
         />
       </Animated.View>
       <KeyboardAvoidingView
-        style={styles.bottom}
+        style={dialog ? styles.center : styles.bottom}
         pointerEvents="box-none"
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
@@ -69,6 +74,7 @@ export function Sheet({ visible, onClose, children, accessibilityLabel, style, a
           style={[
             styles.sheet,
             { paddingBottom: Math.max(insets.bottom, 20), transform: [{ translateY }] },
+            dialog && [styles.dialog, { width: dialogWidth, opacity: progress }],
             style,
           ]}
         >
@@ -82,6 +88,19 @@ export function Sheet({ visible, onClose, children, accessibilityLabel, style, a
 const styles = StyleSheet.create({
   dim: { backgroundColor: colors.dim },
   bottom: { flex: 1, justifyContent: 'flex-end' },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
+  dialog: {
+    maxWidth: '100%',
+    maxHeight: '100%',
+    borderRadius: layout.sheetRadius,
+    paddingHorizontal: 24,
+    paddingTop: 24,
+    paddingBottom: 24,
+    shadowColor: 'rgb(37,34,29)',
+    shadowOffset: { width: 0, height: 24 },
+    shadowOpacity: 0.25,
+    shadowRadius: 30,
+  },
   sheet: {
     backgroundColor: colors.bg,
     borderTopLeftRadius: layout.sheetRadius,

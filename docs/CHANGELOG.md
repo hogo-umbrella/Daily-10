@@ -1,5 +1,12 @@
 # Changelog
 
+## Website, step 3: laptop and tablet layout — 12 Dec 2026
+- On a laptop or tablet the website no longer shows the phone layout stretched wide (owner, 12 Dec 2026). From 760 wide: a sidebar with Okido, Today, Later, Progress, Menu and "Press ? for keys", and one 440 wide column in the middle. From 1120 wide: Later › Next beside Today, and the Menu rows beside the open Menu screen. Design: canvas page "Laptop and tablet (all screens)"; details in docs/10-web.md.
+- Sheets (the task window and others) show as a centred dialog from 700 wide; ? (or "Press ? for keys") opens the list of keys.
+- Website on a phone: a long day scrolls inside the card again instead of pushing the tab bar below the window.
+- Open points settled by default: All done shows ten lines like the app; the made-up "19 of 29" line is dropped; hosting stays.
+- Web: changed. Phone: same (the iPhone app always uses the phone layout).
+
 ## Website, step 2: Today with mouse and keys — 12 Dec 2026
 - Keys on Today (design page "Mouse and keyboard"): ← → day before / after, T today, ↑ ↓ point at a line (green 2 px ring), Space done / not done, Enter opens the task sheet, Alt ↑ ↓ moves the line, ⌫ deletes it (Undo for 5 seconds), N types a new task (Enter adds it, Esc stops typing), ⌘Z (Ctrl+Z) undoes while the bar shows, Esc forgets the pointed line. 1 2 3 go to Today, Later, Progress; M opens the Menu. Keys only work outside text fields and while no sheet is open. Rules in src/lib/webKeys.ts, with tests.
 - Mouse: pointing at a line tints it faintly and shows Done, Open and a grip that drags the line up or down straight away. ‹ › next to the date go a day back or forward; Today appears on any other day. The task sheet has a Close (×) button; Esc closes it too.

@@ -110,8 +110,9 @@ function RootLayout() {
         <Stack.Screen name="index" />
         <Stack.Screen name="reminders" />
         <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
-        <Stack.Screen name="menu" options={{ animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="review" options={{ animation: 'slide_from_bottom' }} />
+        {/* Website: pages change without sliding (a laptop has no cover screens). */}
+        <Stack.Screen name="menu" options={{ animation: Platform.OS === 'web' ? 'none' : 'slide_from_bottom' }} />
+        <Stack.Screen name="review" options={{ animation: Platform.OS === 'web' ? 'none' : 'slide_from_bottom' }} />
         <Stack.Screen name="auth" options={{ animation: 'none' }} />
       </Stack>
     </GestureHandlerRootView>

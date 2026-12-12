@@ -6,6 +6,7 @@ import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 
 import { colors, fonts, layout } from '@/theme';
 import { Sheet } from './Sheet';
 import { TopBar } from './TopBar';
+import { useWebLayout } from './useWebLayout';
 
 /** "‹ Menu", the screen title (Newsreader 24) and the short explanation under it (App-Menu). */
 export function MenuHeader({
@@ -19,10 +20,12 @@ export function MenuHeader({
   back?: string;
   onBack?: () => void;
 }) {
+  // Website on a laptop: the Menu rows stay beside the screen, so "‹ Menu" is not needed.
+  const noBack = useWebLayout() === 'laptop' && back === 'Menu' && !onBack;
   return (
     <View>
-      <TopBar back={{ label: back, onPress: onBack }} right="none" />
-      <Text style={styles.title} accessibilityRole="header">
+      {noBack ? null : <TopBar back={{ label: back, onPress: onBack }} right="none" />}
+      <Text style={[styles.title, noBack && styles.titleBeside]} accessibilityRole="header">
         {title}
       </Text>
       {description ? <Text style={styles.desc}>{description}</Text> : null}
@@ -303,6 +306,8 @@ export const menuStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   title: { fontFamily: fonts.serif500, fontSize: 24, color: colors.ink, paddingBottom: 4 },
+  // Laptop: no "‹ Menu" above it, so it lines up with the Menu title on the left.
+  titleBeside: { minHeight: layout.topBar, paddingTop: 0, paddingBottom: 0, lineHeight: layout.topBar },
   desc: { fontFamily: fonts.ui400, fontSize: 14, lineHeight: 20, color: colors.mutedStrong, paddingBottom: 6 },
   row: {
     minHeight: layout.row,
