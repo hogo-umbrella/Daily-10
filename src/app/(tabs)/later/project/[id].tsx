@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { PrimaryButton, SecondaryButton, TextButton } from '@/components/Buttons';
 import { Field } from '@/components/Field';
 import { OkidoLine } from '@/components/Okido';
@@ -17,9 +17,34 @@ import { canAddStep, firstOpenStep, linesFreeText, pickDayOptions } from '@/lib/
 import { OKIDO_LATER, projectStandsStill } from '@/lib/okidoLater';
 import { colors, fonts, layout, type } from '@/theme';
 
+/** Website: a mouse clicks where a finger taps. */
+const clickWords = (t: string) => (Platform.OS === 'web' ? t.replace('Tap a step', 'Click a step') : t);
+
 /** A project card (App-Project-Card) with its step sheet (App-Project-Step). */
-export default function ProjectCard() {
+export default function ProjectCardScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  return <ProjectCard id={id} onClose={() => router.back()} />;
+}
+
+/** Website on a laptop: the card beside the project list, closed with Close or Esc (design DProject). */
+function Beside({ children }: { children: ReactNode }) {
+  return <View style={styles.beside}>{children}</View>;
+}
+
+function CloseBar({ onClose }: { onClose: () => void }) {
+  return (
+    <View style={styles.closeBar}>
+      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close project" style={styles.besideClose}>
+        <Text style={styles.closeText}>Close</Text>
+        <View style={styles.kbd}>
+          <Text style={styles.kbdText}>Esc</Text>
+        </View>
+      </Pressable>
+    </View>
+  );
+}
+
+export function ProjectCard({ id, onClose, beside = false }: { id?: string; onClose: () => void; beside?: boolean }) {
   const today = useTodayKey();
   const version = useDataVersion();
   const reduced = useReducedMotion();
@@ -48,12 +73,15 @@ export default function ProjectCard() {
   const addRef = useRef<ComponentRef<typeof TextInput>>(null);
   const addDraft = useRef('');
 
+  const Outer = beside ? Beside : Screen;
+  const head = beside ? (
+    <CloseBar onClose={onClose} />
+  ) : (
+    <TopBar back={{ label: 'Projects', chevron: false, onPress: onClose }} />
+  );
+
   if (!project) {
-    return (
-      <Screen>
-        <TopBar back={{ label: 'Projects', chevron: false, onPress: () => router.back() }} />
-      </Screen>
-    );
+    return <Outer>{head}</Outer>;
   }
 
   const plan = (stepId: string, date: string) => {
@@ -84,8 +112,8 @@ export default function ProjectCard() {
   const sheetStep = stepIndex >= 0 ? steps[stepIndex] : null;
 
   return (
-    <Screen>
-      <TopBar back={{ label: 'Projects', chevron: false, onPress: () => router.back() }} />
+    <Outer>
+      {head}
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
@@ -165,7 +193,7 @@ export default function ProjectCard() {
             </Pressable>
           ) : null}
           <View style={styles.footer}>
-            <Text style={styles.footerText}>{linesFreeText(steps.length)}</Text>
+            <Text style={styles.footerText}>{clickWords(linesFreeText(steps.length))}</Text>
           </View>
         </View>
 
@@ -283,7 +311,7 @@ export default function ProjectCard() {
           notifyChanged();
         }}
       />
-    </Screen>
+    </Outer>
   );
 }
 
@@ -386,6 +414,12 @@ function RenameSheet({
 }
 
 const styles = StyleSheet.create({
+  beside: { flex: 1 },
+  closeBar: { minHeight: layout.topBar, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' },
+  besideClose: { minHeight: layout.touch, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  closeText: { fontFamily: fonts.ui500, fontSize: 14, color: colors.ink },
+  kbd: { borderWidth: 1, borderColor: colors.fieldBorder, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 },
+  kbdText: { fontFamily: fonts.ui400, fontSize: 12, color: colors.mutedStrong },
   scroll: { flex: 1, marginHorizontal: -layout.padX },
   content: { paddingHorizontal: layout.padX, paddingTop: 12, paddingBottom: 96, gap: 12 },
   // OkidoLine brings its own 12 above; the content gap already gives the room.

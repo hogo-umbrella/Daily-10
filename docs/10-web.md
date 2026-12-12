@@ -26,6 +26,7 @@ separate site. Web-only code lives in files ending in `.web.ts(x)`. Design: the 
 - **Laptop** (1120 and wider): the same sidebar; beside the column there is room for a second one:
   Today shows Later › Next on the right (same rows and actions, "All of Later ›"); the Menu keeps
   its rows on the left and opens each screen on the right (no "‹ Menu").
+  Later › Projects opens a project card on the right (Close or Esc closes it).
 - Sheets are a centred dialog from 700 wide (same rows, Esc or a click outside closes them);
   below that the bottom sheet, as on the iPhone. ? opens the list of keys.
 - The day on screen is in the address: `/today?day=YYYY-MM-DD` (plain `/today` for today),
@@ -73,4 +74,4 @@ separate site. Web-only code lives in files ending in `.web.ts(x)`. Design: the 
 2. Today with mouse and keys (12 Dec 2026): src/lib/webKeys.ts, src/components/useWebKeys.ts.
 3. Laptop and tablet layout, the ? list of keys and sheets as dialogs (12 Dec 2026), built first
    because the owner saw the stretched phone layout on a laptop.
-4. Later and projects. 5. Progress, Menu, weekly review. 6. Okido on the web.
+4. Later and projects (12 Dec 2026). 5. Progress, Menu, weekly review. 6. Okido on the web.

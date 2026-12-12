@@ -1,5 +1,10 @@
 # Changelog
 
+## Website, step 4: Later and projects — 12 Dec 2026
+- On a laptop, clicking a project opens its card beside the list (design "Laptop — project card beside the list"): the open project's row is tinted, Close or Esc closes the card, and the card's footer says "Click a step to change it". On a tablet or phone the card opens as its own page, as in the app.
+- Later's lists themselves are the app's (Next, Someday, Projects, the review row), in the website's column.
+- Web: changed. Phone: same.
+
 ## Website, step 3: laptop and tablet layout — 12 Dec 2026
 - On a laptop or tablet the website no longer shows the phone layout stretched wide (owner, 12 Dec 2026). From 760 wide: a sidebar with Okido, Today, Later, Progress, Menu and "Press ? for keys", and one 440 wide column in the middle. From 1120 wide: Later › Next beside Today, and the Menu rows beside the open Menu screen. Design: canvas page "Laptop and tablet (all screens)"; details in docs/10-web.md.
 - Sheets (the task window and others) show as a centred dialog from 700 wide; ? (or "Press ? for keys") opens the list of keys.

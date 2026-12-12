@@ -16,6 +16,9 @@ import { TaskSheet } from '@/components/TaskSheet';
 import { TopBar } from '@/components/TopBar';
 import { UndoBar } from '@/components/UndoBar';
 import { useLaterUndo } from '@/components/useLaterUndo';
+import { useWebKeys } from '@/components/useWebKeys';
+import { useWebLayout } from '@/components/useWebLayout';
+import { ProjectCard } from './project/[id]';
 import { useReducedMotion } from '@/components/useReducedMotion';
 import { notifyChanged, repo, useDataVersion, useTodayKey } from '@/data';
 import { bundleLabel, deleteProjectText, fromLabel, laterPlaceText, rowNote } from '@/lib/later';
@@ -82,6 +85,16 @@ export default function Later() {
     else if (key === 'today' || key === 'next' || key === 'someday') u.move(id, key);
   };
 
+  // ----- laptop: a project opens beside the list (design DProject) -----
+  const beside = useWebLayout() === 'laptop';
+  const [openProject, setOpenProject] = useState<string | null>(null);
+  const shownProject = beside && list === 'Projects' && openProject && data.projects.some((p) => p.id === openProject) ? openProject : null;
+  useWebKeys((a) => {
+    if (a !== 'clearFocus' || !shownProject) return false;
+    setOpenProject(null);
+    return true;
+  });
+
   const emptyNext = data.next.main.length === 0 && data.next.bundle.length === 0;
 
   // ----- Okido -----
@@ -106,7 +119,12 @@ export default function Later() {
   }, [navigation]);
 
   return (
-    <Screen>
+    <Screen
+      asideWide
+      aside={
+        shownProject ? <ProjectCard key={shownProject} id={shownProject} beside onClose={() => setOpenProject(null)} /> : undefined
+      }
+    >
       <View style={styles.head}>
         <TopBar title="Later" />
         <Segments
@@ -232,6 +250,11 @@ export default function Later() {
             projects={data.projects}
             reduced={reduced}
             onDelete={setDeleteFor}
+            openProject={beside ? openProject : null}
+            onOpen={(id) => {
+              if (beside) setOpenProject(id);
+              else router.push({ pathname: '/later/project/[id]', params: { id } });
+            }}
           />
         )}
       </ScrollView>
@@ -341,10 +364,15 @@ function ProjectList({
   projects,
   reduced,
   onDelete,
+  onOpen,
+  openProject,
 }: {
   projects: repo.Project[];
   reduced: boolean;
   onDelete: (id: string) => void;
+  onOpen: (id: string) => void;
+  /** Laptop: the project shown beside the list (its row is tinted). */
+  openProject?: string | null;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   if (projects.length === 0) return null;
@@ -364,7 +392,8 @@ function ProjectList({
             leftActions={[DELETE_WIDE]}
             fullLeft="delete"
             onAction={(id) => onDelete(id)}
-            onPress={(id) => router.push({ pathname: '/later/project/[id]', params: { id } })}
+            onPress={onOpen}
+            selected={p.id === openProject}
             openId={openId}
             setOpenId={setOpenId}
             reduced={reduced}

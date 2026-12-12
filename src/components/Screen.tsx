@@ -14,11 +14,14 @@ export function Screen({
   style,
   bottomInset = false,
   aside,
+  asideWide = false,
 }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   bottomInset?: boolean;
   aside?: ReactNode;
+  /** The side column as wide as the main one (a project card, a resolution) instead of 340. */
+  asideWide?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const web = useWebLayout();
@@ -26,7 +29,7 @@ export function Screen({
     return (
       <View style={styles.wide}>
         <View style={[styles.column, bottomInset && styles.wideBottom, style]}>{children}</View>
-        {aside && web === 'laptop' ? <View style={styles.aside}>{aside}</View> : null}
+        {aside && web === 'laptop' ? <View style={[styles.aside, asideWide && styles.asideWide]}>{aside}</View> : null}
       </View>
     );
   }
@@ -57,4 +60,5 @@ const styles = StyleSheet.create({
   column: { width: WIDE.column + 2 * layout.padX, maxWidth: '100%', paddingHorizontal: layout.padX },
   wideBottom: { paddingBottom: 28 },
   aside: { width: WIDE.aside + 2 * layout.padX, paddingHorizontal: layout.padX },
+  asideWide: { width: WIDE.column + 2 * layout.padX },
 });

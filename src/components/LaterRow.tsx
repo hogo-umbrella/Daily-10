@@ -38,9 +38,13 @@ type Props = {
   openId: string | null;
   setOpenId: (id: string | null) => void;
   reduced: boolean;
+  /** Website on a laptop: this project is open beside the list (a darker tint). */
+  selected?: boolean;
 };
 
 const ROW = layout.row;
+/** The open project's row on a laptop (design DProject). */
+const SELECTED = '#D5DCC9';
 const sum = (a: RowAction[]) => a.reduce((n, x) => n + x.width, 0);
 
 function haptic() {
@@ -69,6 +73,7 @@ export function LaterRow({
   openId,
   setOpenId,
   reduced,
+  selected = false,
 }: Props) {
   const { width } = useWindowDimensions();
   const tx = useSharedValue(0);
@@ -176,7 +181,7 @@ export function LaterRow({
         <Animated.View
           style={[
             styles.content,
-            { backgroundColor: background },
+            { backgroundColor: selected ? SELECTED : background },
             !first && { borderTopWidth: 1, borderTopColor: borderColor },
             variant === 'project' && styles.projectContent,
             contentStyle,
