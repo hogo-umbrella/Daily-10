@@ -3,14 +3,9 @@
 // A3 ("due tomorrow") is never built (owner, 12 Dec 2026).
 import { fillLine, OKIDO_LIMITS, type OkidoMood } from './okido';
 
-/** today_line_priority without A3 (skipped) and A1 (dropped by the owner, 12 Dec 2026). */
-export const TODAY_LINE_PRIORITY = ['17', '18', '2', '4', '1', '5'] as const;
+/** today_line_priority without A3 (skipped), A1 and the first-days tips (5) (dropped by the owner, 12 Dec 2026). */
+export const TODAY_LINE_PRIORITY = ['17', '18', '2', '4', '1'] as const;
 export type TodayLineId = (typeof TODAY_LINE_PRIORITY)[number];
-
-/** Item 5: the three tips, one a day on the first three days after install. */
-export const TIPS = ['Tap a task to move or repeat it.', 'Swipe left for tomorrow.', 'Press and drag to reorder.'] as const;
-/** The same tips on the website, where a mouse and keys do what a finger does. */
-export const WEB_TIPS = ['Click a task to move or repeat it.', 'Press ? to see every key.', 'Drag the grip to reorder.'] as const;
 
 /** Item 4: the app was not opened for this many days or more. */
 export const AWAY_DAYS = 3;
@@ -93,12 +88,6 @@ export function lineFor(id: TodayLineId, f: TodayFacts): TodayLine | null {
       // Any open line can be the highlight: habits, repeating and one-off tasks (owner, 12 Dec 2026).
       const pickable = f.lines.some((l) => !l.done && !l.skipped);
       return !hasHighlight && pickable ? line('1', 'calm', 'No highlight yet.', {}, 'Choose one') : null;
-    }
-    case '5': {
-      const d = f.daysSinceInstall;
-      const tips = f.web ? WEB_TIPS : TIPS;
-      if (d == null || d < 0 || d >= tips.length) return null;
-      return line('5', 'calm', tips[d], {});
     }
   }
 }

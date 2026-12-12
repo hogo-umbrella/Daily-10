@@ -6,8 +6,6 @@ import {
   pickTodayOkido,
   previousOpenDay,
   tickToast,
-  TIPS,
-  WEB_TIPS,
   type TodayFacts,
 } from '../okidoToday';
 import { OKIDO_LIMITS } from '../okido';
@@ -64,7 +62,7 @@ describe('the Okido line on Today', () => {
     expect(lineId({ ...all, yesterdayHighlightOpen: false, syncFailed: false })).toBe('2');
     expect(lineId({ ...all, yesterdayHighlightOpen: false, syncFailed: false, claudeAdded: 0 })).toBe('4');
     expect(lineId({ ...all, yesterdayHighlightOpen: false, syncFailed: false, claudeAdded: 0, nextCount: 0 })).toBe('1');
-    expect(lineId({ lines: [...open(2), { done: false, isHabit: false, highlight: true }], daysSinceInstall: 0 })).toBe('5');
+    expect(lineId({ lines: [...open(2), { done: false, isHabit: false, highlight: true }], daysSinceInstall: 0 })).toBeNull();
     expect(lineId({ lines: [...open(2), { done: false, isHabit: false, highlight: true }] })).toBeNull();
   });
 
@@ -81,7 +79,7 @@ describe('the Okido line on Today', () => {
 
   it('keeps every line within its limit', () => {
     const f = facts({ yesterdayHighlightOpen: true, syncFailed: true, claudeAdded: 11, daysSincePreviousOpen: 9, nextCount: 12, lines: [] });
-    for (const id of ['17', '18', '2', '4', '1', '5'] as const) {
+    for (const id of ['17', '18', '2', '4', '1'] as const) {
       const l = lineFor(id, { ...f, daysSinceInstall: 1 });
       if (!l) continue;
       expect(l.text.length).toBeLessThanOrEqual(l.action ? OKIDO_LIMITS.withAction : OKIDO_LIMITS.withoutAction);
@@ -102,16 +100,6 @@ describe('the Okido line on Today', () => {
     expect(lineFor('1', facts({ lines: open(2, { isHabit: true }) }))).not.toBeNull();
     expect(lineFor('1', facts({ lines: open(2, { isHabit: true, skipped: true }) }))).toBeNull();
     expect(lineFor('1', facts({ lines: open(2, { done: true }) }))).toBeNull();
-  });
-
-  it('5: one tip a day on the first three days, then never again', () => {
-    expect(lineFor('5', facts({ daysSinceInstall: 0 }))?.text).toBe(TIPS[0]);
-    expect(lineFor('5', facts({ daysSinceInstall: 1 }))?.text).toBe('Swipe left for tomorrow.');
-    expect(lineFor('5', facts({ daysSinceInstall: 2 }))?.text).toBe(TIPS[2]);
-    expect(lineFor('5', facts({ daysSinceInstall: 1, web: true }))?.text).toBe('Press ? to see every key.');
-    expect(WEB_TIPS).toHaveLength(TIPS.length);
-    expect(lineFor('5', facts({ daysSinceInstall: 3 }))).toBeNull();
-    expect(lineFor('5', facts({ daysSinceInstall: null }))).toBeNull();
   });
 
   it('A1 is gone: nothing else applies, so no line', () => {

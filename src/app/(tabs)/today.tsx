@@ -128,10 +128,6 @@ export default function Today() {
     void version;
     return repo.ruleRhythms();
   }, [version]);
-  const noResolutions = useMemo(() => {
-    void version;
-    return repo.countResolutions() === 0;
-  }, [version]);
 
   const listLines: DayListLine[] = lines.map((l) => ({
     id: l.id,
@@ -744,11 +740,6 @@ export default function Today() {
                         </View>
                       ) : null}
                     </View>
-                    {noResolutions ? (
-                      <Text style={styles.firstRun}>
-                        Add your resolutions in Menu → Resolutions and habits.
-                      </Text>
-                    ) : null}
                   </Pressable>
                 </Animated.View>
               </Animated.ScrollView>
@@ -1009,13 +1000,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   page: { gap: 8, flexGrow: 1 },
-  firstRun: {
-    marginTop: 8,
-    fontFamily: fonts.ui400,
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.muted,
-  },
   fadeTop: { position: "absolute", left: 0, right: 0, top: 0, height: 24 },
   fadeBottom: {
     position: "absolute",

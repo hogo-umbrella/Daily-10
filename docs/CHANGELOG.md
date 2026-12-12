@@ -1,5 +1,8 @@
 # Changelog
 
+## No tips or resolutions hint under Today — 12 Dec 2026
+- Removed on the phone and the website (owner, 12 Dec 2026): the first-days tips under Today ("Tap a task to move or repeat it." and the others, line 5) and the grey "Add your resolutions in Menu → Resolutions and habits." line.
+
 ## Website: Sign out at the bottom of the Menu — 12 Dec 2026
 - On the website, "Sign out" sits in the sidebar just above "Press ? for keys" (owner, 12 Dec 2026: better there than at the bottom of the Menu), so leaving a shared computer is easy. On a phone-sized window, which has no sidebar, it ends the Menu in red with your Google address. It asks first ("Sign out?"); the browser's copy goes, everything stays online and on the phone, and the sign-in page opens.
 - "Are you sure" questions on the website are a 400 wide box instead of a band across a laptop screen.
