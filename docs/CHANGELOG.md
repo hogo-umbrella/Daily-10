@@ -1,5 +1,13 @@
 # Changelog
 
+## Repeating tasks through the Claude connector — 12 Dec 2026
+- Claude can add a task that repeats: `add_task` takes an optional `repeat` (weekly, monthly or yearly). The date is the first time (today or later, within a year); after that it comes back every week, month or year with no end. It is stored once, as a repeating task (the app's own repeat rule), and the app makes each day's line when the day comes. A task that already repeats with the same text, or the same open task on that first day or in Next, is not added again.
+- New connector tool `list_repeating` (every repeating task still running: how often, first day, next day, from Claude or not). `list_day` shows repeating tasks on the days they fall on, labelled "repeats every …", also before the app has made that day's line. Connector version 1.3.0; its description tells Claude to add a repeating task once, never once per year, and to check `list_repeating` first. Claude still cannot change, stop or delete anything.
+- App: lines of a repeating task Claude added say "from Claude" (database version 10: `repeat_rule.source`; nothing else changes). The server marks those lines "from Claude" too when the app sends them.
+- App, all weekly, monthly and yearly repeats (owner, 12 Dec 2026): no pile-up. When the next date comes and the last one is still open (in Next, Someday or on an earlier card), that same line moves to the new day instead of a second line. Every day / every weekday repeats are unchanged.
+- App: "Stop repeating" keeps today. Menu → Repeating tasks → Stop: today's line and the past stay, later ones go (before, today's went too). In the Delete question on a line, "Stop repeating" still deletes that line, and the rule ends on that line's day.
+- The repeat mark on a card line was already there: the short rhythm in small grey text on the right ("every year, 1 Dec"), as in the design system. No new mark added.
+
 ## Projects: no step limit, Done by from a calendar — 12 Dec 2026
 - A project can have any number of steps (owner, 12 Dec 2026). Gone: the ten-step limit, "A card holds ten." on a new project and "4 lines free. Tap a step to change it." under the card.
 - "Done by (optional)" on a new project and in "Rename or change the date" is now a date field: tap it for a month calendar, tap a day; Clear removes it. Stored as YYYY-MM-DD and shown as "by Thu 31 Dec"; a date typed before (e.g. "July") still shows as typed until a day is picked (src/components/DateField.tsx).
