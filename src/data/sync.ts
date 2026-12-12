@@ -105,10 +105,20 @@ async function saveTokens(j: { access_token: string; refresh_token: string; expi
   await SecureStore.setItemAsync(K_EXPIRES, String(Date.now() + j.expires_in * 1000));
 }
 
+let refreshing: Promise<string> | null = null;
+
 async function accessToken(forceRefresh = false): Promise<string> {
   const access = await SecureStore.getItemAsync(K_ACCESS);
   const expires = Number((await SecureStore.getItemAsync(K_EXPIRES)) ?? 0);
   if (access && !forceRefresh && expires - 60_000 > Date.now()) return access;
+  // One refresh at a time: a used refresh token is replaced, so two at once would clash.
+  refreshing ??= refreshTokens().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+
+async function refreshTokens(): Promise<string> {
   const refresh = await SecureStore.getItemAsync(K_REFRESH);
   if (!refresh) throw new SignedOut();
   const r = await post('/token', { grant_type: 'refresh_token', refresh_token: refresh, client_id: CLIENT_ID });
