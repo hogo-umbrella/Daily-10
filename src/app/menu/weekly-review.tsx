@@ -11,7 +11,8 @@ import { reviewWeekFor } from '@/lib/review';
 import { formatTimeInput } from '@/lib/habits';
 import { findMenuSection } from '@/lib/menu';
 import { normaliseTime, weekRangeText } from '@/lib/reminders';
-import { requestPermission } from '@/notifications';
+import { NotificationStatus } from '@/components/NotificationStatus';
+import { requestPermission, rescheduleReminders } from '@/notifications';
 import { colors, fonts } from '@/theme';
 
 /** Menu → Weekly review: Remind me, Day, Time, Past weeks (App-Menu ninth phone). */
@@ -25,7 +26,6 @@ export default function WeeklyReviewSettings() {
   const reviewWeek = reviewWeekFor(today, review.weekday);
   const thisMonday = weekStart(today);
   const [time, setTime] = useState(review.time);
-  const [denied, setDenied] = useState(false);
 
   const saveTime = () => {
     const t = normaliseTime(time);
@@ -50,13 +50,11 @@ export default function WeeklyReviewSettings() {
               onChange={async (v) => {
                 menu.setReview({ remind_me: v });
                 notifyChanged();
-                if (v) setDenied(!(await requestPermission()));
+                if (v && (await requestPermission())) await rescheduleReminders();
               }}
             />
           </View>
-          {denied ? (
-            <Text style={styles.denied}>Notifications for Okido are off in the phone’s Settings, so only the bar on Today shows.</Text>
-          ) : null}
+          {review.remind_me ? <NotificationStatus /> : null}
           <View style={{ height: 8 }} />
           <GroupLabel>Day</GroupLabel>
           <DayCircles
@@ -116,5 +114,4 @@ const styles = StyleSheet.create({
   },
   name: { fontFamily: fonts.ui600, fontSize: 16, color: colors.ink },
   note: { fontFamily: fonts.ui400, fontSize: 13, color: colors.mutedStrong },
-  denied: { fontFamily: fonts.ui400, fontSize: 14, lineHeight: 20, color: colors.mutedStrong, paddingBottom: 8 },
 });

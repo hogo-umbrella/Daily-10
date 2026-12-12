@@ -7,7 +7,8 @@ import { TimeSheet } from '@/components/TimeSheet';
 import { menu, notifyChanged, useDataVersion } from '@/data';
 import { findMenuSection } from '@/lib/menu';
 import type { ReminderKind } from '@/lib/reminders';
-import { requestPermission } from '@/notifications';
+import { NotificationStatus } from '@/components/NotificationStatus';
+import { requestPermission, rescheduleReminders } from '@/notifications';
 import { colors, fonts, layout } from '@/theme';
 
 const ROWS: { kind: ReminderKind; name: string; note: string }[] = [
@@ -23,12 +24,11 @@ export default function Reminders() {
     return menu.getReminders();
   }, [version]);
   const [editing, setEditing] = useState<ReminderKind | null>(null);
-  const [denied, setDenied] = useState(false);
 
   const toggle = async (kind: ReminderKind, on: boolean) => {
     menu.setReminder(kind, { enabled: on });
     notifyChanged();
-    if (on) setDenied(!(await requestPermission()));
+    if (on && (await requestPermission())) await rescheduleReminders();
   };
 
   const editingRow = ROWS.find((r) => r.kind === editing);
@@ -62,9 +62,7 @@ export default function Reminders() {
           );
         })}
         <EndLine />
-        {denied ? (
-          <Text style={styles.denied}>Notifications for Okido are off in the phone’s Settings, so nothing is sent.</Text>
-        ) : null}
+        <NotificationStatus />
       </ScrollView>
       <TimeSheet
         visible={!!editing}
@@ -104,5 +102,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   timeText: { fontFamily: fonts.ui400, fontSize: 15, color: colors.ink, fontVariant: ['tabular-nums'] },
-  denied: { fontFamily: fonts.ui400, fontSize: 14, lineHeight: 20, color: colors.mutedStrong, paddingTop: 12 },
 });
