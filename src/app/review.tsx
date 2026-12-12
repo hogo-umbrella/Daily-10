@@ -18,7 +18,7 @@ import {
 import { formatShortDay } from '@/lib/dates';
 import { pickHabitNudge, weekReviewedMood, weekReviewedText } from '@/lib/okidoReview';
 import type { Task } from '@/lib/types';
-import { colors, fonts, layout, scoreColours } from '@/theme';
+import { colors, fonts, layout, scoreTextColours } from '@/theme';
 
 /** What was decided for a task: a day (ISO weekday), Already done, Delete, or left on Next. */
 type Decision = { kind: 'day'; weekday: number } | { kind: 'done' } | { kind: 'delete' } | { kind: 'next' };
@@ -213,7 +213,7 @@ function HabitReview({ monday, rows, onNext }: { monday: string; rows: HabitRevi
                   <Dot key={i} state={d} />
                 ))}
               </View>
-              <Text style={[styles.habitCount, { color: scoreColours[r.colour] }]}>
+              <Text style={[styles.habitCount, { color: scoreTextColours[r.colour] }]}>
                 {r.done}/{r.planned}
               </Text>
             </View>

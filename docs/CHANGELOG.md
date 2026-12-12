@@ -5,6 +5,7 @@
 - Sheets (the task window and others) show as a centred dialog from 700 wide; ? (or "Press ? for keys") opens the list of keys.
 - Website on a phone: a long day scrolls inside the card again instead of pushing the tab bar below the window.
 - Open points settled by default: All done shows ten lines like the app; the made-up "19 of 29" line is dropped; hosting stays.
+- Small web touches: orange text (weekly review counts, trend arrows) is a little darker on the website (#95591C) for contrast; ticking a circle grows it in 0.15 s (none with reduced motion); the day on screen is in the address (/today?day=2026-12-14), so it can be reloaded or bookmarked.
 - Web: changed. Phone: same (the iPhone app always uses the phone layout).
 
 ## Website, step 2: Today with mouse and keys — 12 Dec 2026

@@ -6,7 +6,7 @@ import { Screen } from '@/components/Screen';
 import { menu, useDataVersion, useTodayKey } from '@/data';
 import { formatLongDate } from '@/lib/repeat';
 import { weekRangeText, WEEKDAY_LETTERS } from '@/lib/reminders';
-import { cardShadow, colors, fonts, scoreColours } from '@/theme';
+import { cardShadow, colors, fonts, scoreTextColours } from '@/theme';
 
 /** One past week (docs/05 item 14): status, Habits card with M–S dots, Tasks card. */
 export default function PastWeek() {
@@ -40,7 +40,7 @@ export default function PastWeek() {
                   </View>
                 ))}
               </View>
-              <Text style={[styles.count, { color: scoreColours[h.colour] }]}>
+              <Text style={[styles.count, { color: scoreTextColours[h.colour] }]}>
                 {h.done} of {h.planned}
               </Text>
             </View>

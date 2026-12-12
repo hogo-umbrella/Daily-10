@@ -28,6 +28,9 @@ separate site. Web-only code lives in files ending in `.web.ts(x)`. Design: the 
   its rows on the left and opens each screen on the right (no "‹ Menu").
 - Sheets are a centred dialog from 700 wide (same rows, Esc or a click outside closes them);
   below that the bottom sheet, as on the iPhone. ? opens the list of keys.
+- The day on screen is in the address: `/today?day=YYYY-MM-DD` (plain `/today` for today),
+  `src/lib/webDay.ts`. Orange text uses `scoreTextColours` (darker on the web only); the circle's
+  0.15 s tick is in `CardLine.tsx` (web only, none with reduced motion).
 - Code: `src/components/useWebLayout.ts` (sizes), `WideShell.tsx` (sidebar), `Screen.tsx`
   (column and side column), `src/app/menu/_layout.tsx` (Menu beside its screens).
 

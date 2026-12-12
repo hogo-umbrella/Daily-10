@@ -1,4 +1,5 @@
 // Design tokens for Daily 10. Source of truth: design/tokens.json and docs/02-design-system.md.
+import { Platform } from 'react-native';
 import tokens from '../../design/tokens.json';
 
 export const colors = {
@@ -89,4 +90,13 @@ export const scoreColours = {
   green: colors.green,
   orange: colors.progressOrange,
   red: colors.progressRed,
+} as const;
+
+/**
+ * The same colours for text. On the website orange text is a little darker, for contrast on the
+ * cream background (owner's web decision, 12 Dec 2026); rings keep the normal orange.
+ */
+export const scoreTextColours = {
+  ...scoreColours,
+  orange: Platform.OS === 'web' ? '#95591C' : colors.progressOrange,
 } as const;

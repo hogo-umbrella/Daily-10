@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  Animated,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -8,6 +10,7 @@ import {
   type AccessibilityActionInfo,
 } from 'react-native';
 import { colors, fonts, layout } from '@/theme';
+import { useReducedMotion } from './useReducedMotion';
 
 export type CardLineData = {
   id: string;
@@ -39,6 +42,24 @@ type Props = {
   tools?: ReactNode;
 };
 
+/**
+ * The circle. Website: ticking it grows the filled circle from 60 % in 0.15 s (owner's web
+ * decision, 12 Dec 2026); no movement with reduced motion, and never in the iPhone app.
+ */
+function TickCircle({ done }: { done: boolean }) {
+  const reduced = useReducedMotion();
+  const [scale] = useState(() => new Animated.Value(1));
+  const was = useRef(done);
+  useEffect(() => {
+    if (Platform.OS === 'web' && done && !was.current && !reduced) {
+      scale.setValue(0.6);
+      Animated.timing(scale, { toValue: 1, duration: 150, useNativeDriver: false }).start();
+    }
+    was.current = done;
+  }, [done, reduced, scale]);
+  return <Animated.View style={[styles.circle, done && styles.circleDone, { transform: [{ scale }] }]} />;
+}
+
 /** One 56-high line on a day card. */
 export function CardLine({
   line,
@@ -64,7 +85,7 @@ export function CardLine({
         accessibilityLabel={line.text}
         style={styles.circleHit}
       >
-        <View style={[styles.circle, done && styles.circleDone]} />
+        <TickCircle done={done} />
       </Pressable>
       <Pressable
         style={styles.textHit}

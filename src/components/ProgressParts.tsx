@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { ProgressRing } from '@/components/ProgressRing';
 import { colourWords, drawBand, monthBands, yearBands, type Colour, type Trend, type WeekSquare } from '@/lib/progress';
-import { colors, fonts } from '@/theme';
+import { colors, fonts, scoreTextColours } from '@/theme';
 
 /** Ring and track colours by the on-schedule / trend colour. Never black or white in a ring. */
 export const RING = {
@@ -126,8 +126,9 @@ export function StrengthCircle({ strength, colour }: { strength: number; colour:
   return <ProgressRing value={strength / 100} size={40} stroke={5} color={c.stroke} track={c.track} />;
 }
 
+/** Colour of the trend arrow (text: the darker orange on the website). */
 export function trendColour(t: Trend): string {
-  return RING[t.colour].stroke;
+  return scoreTextColours[t.colour];
 }
 
 /** Spoken trend words. */

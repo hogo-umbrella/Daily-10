@@ -64,6 +64,7 @@ import { backPhrase, samePattern } from "@/lib/repeat";
 import { displayText, moveItem } from "@/lib/rules";
 import { moveMessage, type MoveTarget } from "@/lib/tasks";
 import { keepFocus, stepFocus } from "@/lib/webKeys";
+import { dayFromSearch, dayPath } from "@/lib/webDay";
 import { colors, fonts, layout, rules } from "@/theme";
 
 type Undo = {
@@ -92,8 +93,15 @@ export default function Today() {
   const { width, height: windowH } = useWindowDimensions();
 
   // ----- which day -----
-  const [date, setDate] = useState(today);
+  // Website: a day in the address (/today?day=…) opens on that day.
+  const [date, setDate] = useState(() => (WEB ? dayFromSearch(window.location.search) ?? today : today));
   const [shownToday, setShownToday] = useState(today);
+  useEffect(() => {
+    // Website: keep the address in step with the day on screen (no new history entry per day).
+    if (!WEB || window.location.pathname !== "/today") return;
+    const path = dayPath(date, today);
+    if (window.location.pathname + window.location.search !== path) window.history.replaceState(window.history.state, "", path);
+  }, [date, today]);
   if (shownToday !== today) {
     // Midnight passed while open: follow the new today if the old today was on screen.
     setShownToday(today);
