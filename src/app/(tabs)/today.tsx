@@ -52,7 +52,7 @@ import { onTodayTabPress } from "@/components/todayTab";
 import { UndoBar } from "@/components/UndoBar";
 import { useReducedMotion } from "@/components/useReducedMotion";
 import { useWebKeys } from "@/components/useWebKeys";
-import { menu, notifyChanged, progress, repo, useDataVersion, useTodayKey } from "@/data";
+import { menu, newDayPending, notifyChanged, progress, repo, useDataVersion, useTodayKey } from "@/data";
 import * as okido from "@/data/okidoRepo";
 import { syncNow, useSyncStatus } from "@/data/sync";
 import { addDays, formatDayTitle, fromDateKey } from "@/lib/dates";
@@ -111,7 +111,8 @@ export default function Today() {
   // ----- data -----
   const lines = useMemo(() => {
     void version;
-    repo.ensureDay(date, today);
+    // A new day that is still bringing in the other devices' changes gets its lines right after.
+    if (!newDayPending()) repo.ensureDay(date, today);
     return repo.dayLines(date);
   }, [date, today, version]);
   const birthdays = useMemo(() => {

@@ -1,5 +1,11 @@
 # Changelog
 
+## Moves reach the other devices more reliably — 12 Dec 2026
+- The phone sends its changes at once when it leaves the screen (Home, app switcher, lock), instead of only 3 seconds after a change; the website does the same when the page is closed, and also syncs when its window gets the focus back.
+- The server sleeps on the free plan and needs 30–60 seconds to wake. The app now wakes it as soon as it opens or comes back (a call to `/healthz`), waits up to 90 seconds for an answer when the server may be asleep (30 seconds otherwise), and after a failed sync tries again after 5, 15 and 45 seconds before the normal two-minute loop.
+- A new day, when signed in: the app first brings in what the other devices changed (at most 4 seconds), then runs the midnight rule (carry-over to Next and the day's lines). Before, a device could carry a task to Next with a newer time than the move made on the other device, so the move was lost. If the server does not answer in time, the day starts as before.
+- Pure rules with tests in `src/lib/syncTiming.ts`.
+
 ## The server follows the phone's time zone — 12 Dec 2026
 - The phone and the website send their time zone (e.g. "Europe/Amsterdam") with every sync. The server keeps the latest one per kind of device (table `client_time_zone`, added by itself on start) and uses it for "today", "tomorrow", the passed-day check and the one-year limit in every connector tool. The phone's zone wins over the website's; until either has synced, the server uses `OWNER_TZ` (default Europe/Amsterdam). Names that are not a real time zone are ignored.
 - Connector version 1.4.0: its description says dates are in the owner's current local time (and names the zone); `list_day` says "Today is … (zone)" and returns `time_zone`.

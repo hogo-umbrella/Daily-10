@@ -8,6 +8,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 import { deviceTimeZone, todayKey } from '@/lib/dates';
+import { requestTimeoutMs, retryDelay, syncForAppState, WAKE_TIMEOUT_MS } from '@/lib/syncTiming';
 import {
   BIRTHDAY_SYNC_COLUMNS,
   NOTE_SYNC_COLUMNS,
@@ -25,7 +26,7 @@ import {
   type SyncRow,
 } from '@/lib/sync';
 import { getDb, nowIso } from './db';
-import { notifyChanged, onDataChanged } from './index';
+import { notifyChanged, onDataChanged, setPullBeforeNewDay } from './index';
 import { deleteEverything } from './menuRepo';
 import { carryOver } from './repo';
 import { tokenStore } from './tokenStore';
@@ -96,9 +97,35 @@ const form = (o: Record<string, string>) =>
     .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
     .join('&');
 
+/** When the server last answered (ms), to tell whether it may be asleep. */
+let lastAnswerAt: number | null = null;
+
+/**
+ * fetch with a time limit: generous (90 s) when the server may be waking up, 30 s when it
+ * answered a moment ago. A request that runs out of time counts as no connection.
+ */
+async function timedFetch(url: string, init: RequestInit, ms = requestTimeoutMs(lastAnswerAt, Date.now())): Promise<Response> {
+  const abort = new AbortController();
+  const t = setTimeout(() => abort.abort(), ms);
+  try {
+    const r = await fetch(url, { ...init, signal: abort.signal });
+    lastAnswerAt = Date.now();
+    return r;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/** Wake the server early (it sleeps when nobody used it for a while): a cheap call, answer not needed. */
+function wakeServer() {
+  const base = serverUrl();
+  if (!base || getState('on') !== '1') return;
+  void timedFetch(`${base}/healthz`, { method: 'GET' }, WAKE_TIMEOUT_MS).catch(() => {});
+}
+
 async function post(path: string, body: Record<string, string>): Promise<Response> {
   try {
-    return await fetch(`${serverUrl()}${path}`, {
+    return await timedFetch(`${serverUrl()}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: form(body),
@@ -141,7 +168,7 @@ async function refreshTokens(): Promise<string> {
 async function api(path: string, body?: unknown): Promise<Response> {
   const call = async (token: string) => {
     try {
-      return await fetch(`${serverUrl()}/api${path}`, {
+      return await timedFetch(`${serverUrl()}/api${path}`, {
         method: body === undefined ? 'GET' : 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -290,10 +317,12 @@ let running: Promise<void> | null = null;
 export function syncNow(): Promise<void> {
   if (getState('on') !== '1' || !serverUrl()) return Promise.resolve();
   if (running) return running;
-  running = runSync().finally(() => {
-    running = null;
-    emit();
-  });
+  running = runSync()
+    .then(afterSync)
+    .finally(() => {
+      running = null;
+      emit();
+    });
   emit();
   return running;
 }
@@ -307,9 +336,12 @@ const tableOf = (k: OutboxKind): string => {
   return k;
 };
 
-async function runSync() {
+type SyncOutcome = 'ok' | 'offline' | 'signed-out' | 'error';
+
+async function runSync(): Promise<SyncOutcome> {
   const d = getDb();
   let changedHere = false;
+  let outcome: SyncOutcome = 'ok';
   try {
     for (let round = 0; round < 50; round++) {
       const outbox = d.getAllSync<OutboxRow>('SELECT seq, kind, row_id, gone FROM sync_outbox ORDER BY seq LIMIT ?', BATCH);
@@ -339,10 +371,13 @@ async function runSync() {
     setState('last_error', null);
   } catch (e) {
     if (e instanceof SignedOut) {
+      outcome = 'signed-out';
       setState('last_error', 'Signed out by the server. Sign in again to keep syncing.');
     } else if (e instanceof Offline) {
+      outcome = 'offline';
       setState('last_error', 'Not synced: no connection to the server. It tries again by itself.');
     } else {
+      outcome = 'error';
       setState('last_error', 'Not synced: something went wrong. It tries again by itself.');
       console.warn('sync failed', e);
     }
@@ -352,6 +387,37 @@ async function runSync() {
     carryOver(todayKey());
     notifyChanged();
   }
+  return outcome;
+}
+
+// ---------- trying again ----------
+
+let retryAttempt = 0;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * After a sync that could not reach the server (often: it is still waking up), try again after
+ * 5, 15 and 45 seconds; after that the normal two-minute loop takes over. A good sync resets this.
+ */
+function afterSync(outcome: SyncOutcome) {
+  if (retryTimer) {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+  }
+  if (outcome !== 'offline' && outcome !== 'error') {
+    retryAttempt = 0;
+    return;
+  }
+  const wait = retryDelay(retryAttempt);
+  if (wait === null) {
+    retryAttempt = 0;
+    return;
+  }
+  retryAttempt += 1;
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    void syncNow();
+  }, wait);
 }
 
 /** Write birthday or note rows from the server (phone columns only). */
@@ -528,22 +594,59 @@ export function syncSoon() {
   }, 3000);
 }
 
-/** Root layout: sync on start, when the app comes back, every two minutes while open, and after changes. */
+/** Send what is waiting now (the app is leaving the screen: the 3-second timer may never fire). */
+function pushNow() {
+  if (getState('on') !== '1') return;
+  if (timer) {
+    clearTimeout(timer);
+    timer = null;
+  }
+  const waiting = getDb().getFirstSync<{ n: number }>('SELECT COUNT(*) AS n FROM sync_outbox')?.n ?? 0;
+  if (waiting > 0) void syncNow();
+}
+
+// A new day pulls first, so the midnight rule sees the other devices' moves (data/index.ts).
+setPullBeforeNewDay({ signedIn: () => getState('on') === '1' && !!serverUrl(), pull: () => syncNow() });
+
+/**
+ * Root layout: sync on start, when the app comes back, every two minutes while open, and after
+ * changes; push at once when the app leaves the screen. The website also syncs when its window
+ * gets the focus again.
+ */
 export function useSync() {
   useEffect(() => {
     WebBrowser.maybeCompleteAuthSession();
+    wakeServer();
     void syncNow();
     const off = onDataChanged(syncSoon);
+    let last: string = AppState.currentState ?? 'unknown';
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') void syncNow();
+      const what = syncForAppState(last, s);
+      last = s;
+      if (what === 'push') pushNow();
+      if (what === 'sync') {
+        wakeServer();
+        void syncNow();
+      }
     });
     const every = setInterval(() => {
       if (AppState.currentState === 'active') void syncNow();
     }, 120_000);
+    // Website: back to the window (another window was in front, the tab stayed visible).
+    const onFocus = () => void syncNow();
+    const onHide = () => pushNow();
+    if (IS_WEB) {
+      window.addEventListener('focus', onFocus);
+      window.addEventListener('pagehide', onHide);
+    }
     return () => {
       sub.remove();
       off();
       clearInterval(every);
+      if (IS_WEB) {
+        window.removeEventListener('focus', onFocus);
+        window.removeEventListener('pagehide', onHide);
+      }
     };
   }, []);
 }
