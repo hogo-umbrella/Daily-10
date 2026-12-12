@@ -10,13 +10,14 @@ import { Redirect, Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { startData } from '@/data';
 import { prepareDb } from '@/data/db';
+import { holdDatabase } from '@/data/tabLock';
 import { useSync, useSyncStatus } from '@/data/sync';
 import { useReminderScheduler } from '@/notifications';
-import { colors } from '@/theme';
+import { colors, fonts } from '@/theme';
 import { DEV_TOOLS } from '@/devTools';
 
 SplashScreen.preventAutoHideAsync();
@@ -28,15 +29,48 @@ if (!IS_WEB) startData();
 
 export default function Root() {
   const [ready, setReady] = useState(!IS_WEB);
+  const [otherTab, setOtherTab] = useState(false);
   useEffect(() => {
     if (ready) return;
-    void prepareDb().then(() => {
-      startData();
-      setReady(true);
-    });
+    // Website: one tab at a time has the database (tabLock); a second tab waits with a message.
+    void holdDatabase(() => setOtherTab(true))
+      .then(() => prepareDb())
+      .then(() => {
+        startData();
+        setOtherTab(false);
+        setReady(true);
+      });
   }, [ready]);
+  if (otherTab) return <OtherTab />;
   return ready ? <RootLayout /> : null;
 }
+
+/** Website: Okido is already open in another tab of this browser. */
+function OtherTab() {
+  useFonts({ InstrumentSans_400Regular, Newsreader_500Medium });
+  useEffect(() => {
+    void SplashScreen.hideAsync();
+  }, []);
+  return (
+    <View style={styles.otherTab}>
+      <View style={styles.otherTabBox} accessibilityLiveRegion="polite">
+        <Text style={styles.otherTabTitle} accessibilityRole="header">
+          Okido is open in another tab
+        </Text>
+        <Text style={styles.otherTabText}>
+          Use that tab, or close it: this one then opens by itself.
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  otherTab: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  otherTabBox: { maxWidth: 360, gap: 8 },
+  otherTabTitle: { fontFamily: fonts.serif500, fontSize: 24, color: colors.ink },
+  otherTabText: { fontFamily: fonts.ui400, fontSize: 15, lineHeight: 22, color: colors.mutedStrong },
+});
 
 function RootLayout() {
   useReminderScheduler();

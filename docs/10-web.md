@@ -18,6 +18,8 @@ separate site. Web-only code lives in files ending in `.web.ts(x)`. Design: the 
   WebAssembly in a worker, stored in the browser for okidooo.be). It needs two headers on every
   page: `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: credentialless`.
   `prepareDb()` waits for the worker before the first screen.
+  Only one tab at a time can have it open: a second tab waits with "Okido is open in another tab"
+  and opens by itself when the first closes (browser tab lock, `src/data/tabLock.ts`).
 - **Sign-in:** its own client on the server, `okido-web`, which may only return to
   `<web origin>/auth` (server setting `WEB_ORIGINS`, default `https://okidooo.be`). The page goes to the
   sign-in and comes back to `/auth`, which trades the code and waits for the first sync. The phone's
