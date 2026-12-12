@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, layout } from '@/theme';
 import { SecondaryButton, TextButton } from './Buttons';
 
@@ -25,7 +25,7 @@ export function ConfirmDialog({ visible, title, text, confirmLabel, onConfirm, o
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onCancel} statusBarTranslucent>
       <View style={styles.dim}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} accessibilityLabel="Cancel" />
-        <View style={styles.card} accessibilityViewIsModal>
+        <View style={[styles.card, Platform.OS === 'web' && styles.webCard]} accessibilityViewIsModal>
           <View style={styles.titleRow}>
             {icon}
             <Text style={styles.title} accessibilityRole="header">
@@ -64,6 +64,8 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     gap: 10,
   },
+  // Website: a question box, not a band across a laptop screen.
+  webCard: { width: '100%', maxWidth: 400, alignSelf: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   title: { flexShrink: 1, fontFamily: fonts.serif500, fontSize: 22, color: colors.ink },
   text: { fontFamily: fonts.ui400, fontSize: 14, lineHeight: 20, color: colors.mutedStrong },

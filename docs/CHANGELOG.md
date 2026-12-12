@@ -1,5 +1,10 @@
 # Changelog
 
+## Website: Sign out at the bottom of the Menu — 12 Dec 2026
+- On the website, the Menu ends with a red "Sign out" (with your Google address), below Account and data, so leaving a shared computer is easy (owner, 12 Dec 2026). It asks first ("Sign out?"); the browser's copy goes, everything stays online and on the phone, and the sign-in page opens.
+- "Are you sure" questions on the website are a 400 wide box instead of a band across a laptop screen.
+- Web: changed. Phone: same (the phone signs out in Account and data, as before).
+
 ## Website, step 6: Okido on the web — 12 Dec 2026
 - Okido's moments show on the website as in the app, under the card in the website's column (design page "Okido on the web": no highlight yet, Claude added tasks, back after days away, all done, toasts, Next and Someday empty, project done and the rest). All done shows ten lines, like the app.
 - The three first-days tips speak of the mouse and keys on the website: "Click a task to move or repeat it.", "Press ? to see every key.", "Drag the grip to reorder." Help texts that say "tap" say "click" there (Menu descriptions, the date picker, a project's "Click a step to change it").
