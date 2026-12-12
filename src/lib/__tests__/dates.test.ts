@@ -1,4 +1,4 @@
-import { formatDayTitle, toDateKey } from '../dates';
+import { deviceTimeZone, formatDayTitle, toDateKey } from '../dates';
 
 describe('formatDayTitle', () => {
   it('formats the Today title like the designs', () => {
@@ -13,5 +13,13 @@ describe('toDateKey', () => {
   });
   it('handles 29 February in a leap year', () => {
     expect(toDateKey(new Date(2028, 1, 29))).toBe('2028-02-29');
+  });
+});
+
+describe('deviceTimeZone', () => {
+  it('gives the IANA zone of this device', () => {
+    const tz = deviceTimeZone();
+    expect(typeof tz).toBe('string');
+    expect(() => new Intl.DateTimeFormat('en-US', { timeZone: tz! })).not.toThrow();
   });
 });

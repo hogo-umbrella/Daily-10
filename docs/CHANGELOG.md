@@ -1,5 +1,9 @@
 # Changelog
 
+## The server follows the phone's time zone — 12 Dec 2026
+- The phone and the website send their time zone (e.g. "Europe/Amsterdam") with every sync. The server keeps the latest one per kind of device (table `client_time_zone`, added by itself on start) and uses it for "today", "tomorrow", the passed-day check and the one-year limit in every connector tool. The phone's zone wins over the website's; until either has synced, the server uses `OWNER_TZ` (default Europe/Amsterdam). Names that are not a real time zone are ignored.
+- Connector version 1.4.0: its description says dates are in the owner's current local time (and names the zone); `list_day` says "Today is … (zone)" and returns `time_zone`.
+
 ## Repeating tasks through the Claude connector — 12 Dec 2026
 - Claude can add a task that repeats: `add_task` takes an optional `repeat` (weekly, monthly or yearly). The date is the first time (today or later, within a year); after that it comes back every week, month or year with no end. It is stored once, as a repeating task (the app's own repeat rule), and the app makes each day's line when the day comes. A task that already repeats with the same text, or the same open task on that first day or in Next, is not added again.
 - New connector tool `list_repeating` (every repeating task still running: how often, first day, next day, from Claude or not). `list_day` shows repeating tasks on the days they fall on, labelled "repeats every …", also before the app has made that day's line. Connector version 1.3.0; its description tells Claude to add a repeating task once, never once per year, and to check `list_repeating` first. Claude still cannot change, stop or delete anything.

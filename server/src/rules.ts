@@ -50,6 +50,41 @@ export function todayIn(tz: string, now: Date = new Date()): string {
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
+/**
+ * A real IANA time zone name ("Europe/Amsterdam", "America/New_York", "UTC"), as the phone's
+ * Intl.DateTimeFormat().resolvedOptions().timeZone gives it. Returns the name, or null for
+ * anything else (offsets like "+01:00", made-up names, very long text).
+ */
+export function cleanTimeZone(tz: unknown): string | null {
+  if (typeof tz !== 'string' || tz.length === 0 || tz.length > 64) return null;
+  if (!/^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+)*$/.test(tz)) return null;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return tz;
+  } catch {
+    return null;
+  }
+}
+
+/** Which kind of device sent a sync: the website, or a phone (anything else). */
+export function clientKind(platform: unknown): 'phone' | 'web' {
+  return platform === 'web' ? 'web' : 'phone';
+}
+
+export type SeenTimeZone = { platform: string; tz: string; seen_at: string | Date };
+
+/**
+ * The time zone the server uses for "today": the one the phone sent last (the phone is where
+ * the owner's day happens), else the website's, else the configured fallback.
+ */
+export function pickTimeZone(seen: SeenTimeZone[], fallback: string): string {
+  const latest = (kind: string) =>
+    seen
+      .filter((s) => s.platform === kind && cleanTimeZone(s.tz))
+      .sort((a, b) => new Date(b.seen_at).getTime() - new Date(a.seen_at).getTime())[0]?.tz;
+  return latest('phone') ?? latest('web') ?? fallback;
+}
+
 export function addDays(key: string, n: number): string {
   const [y, m, d] = key.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d + n));

@@ -30,6 +30,19 @@ export function todayKey(now: Date = new Date()): string {
   return toDateKey(now);
 }
 
+/**
+ * The device's IANA time zone ("Europe/Amsterdam"), sent with each sync so the server's
+ * "today" (for Claude) matches this phone. Null when the device does not say.
+ */
+export function deviceTimeZone(): string | null {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return typeof tz === 'string' && tz ? tz : null;
+  } catch {
+    return null;
+  }
+}
+
 export function addDays(key: string, n: number): string {
   const d = fromDateKey(key);
   d.setDate(d.getDate() + n);

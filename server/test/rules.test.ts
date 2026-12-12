@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   ageOn,
+  cleanTimeZone,
+  clientKind,
+  pickTimeZone,
   incomingWins,
   isDuplicate,
   noteOccursOn,
@@ -126,5 +129,32 @@ describe('sync changes for every table', () => {
     expect(parseAnyChange({ table: 'good_to_know', id: 'n', created_at: 'c', updated_at: 'u', text: 'Hi', from_date: '2026-12-01', until_date: '2026-12-02', repeats_yearly: 1 }))
       .toMatchObject({ table: 'good_to_know', kind: 'row', row: { hidden_on: null } });
     expect(parseAnyChange({ table: 'other', id: 'x', updated_at: 'u' })).toBeNull();
+  });
+});
+
+describe('the owner\'s time zone', () => {
+  it('accepts real IANA zones only', () => {
+    expect(cleanTimeZone('Europe/Amsterdam')).toBe('Europe/Amsterdam');
+    expect(cleanTimeZone('America/Argentina/Buenos_Aires')).toBe('America/Argentina/Buenos_Aires');
+    expect(cleanTimeZone('UTC')).toBe('UTC');
+    expect(cleanTimeZone('Etc/GMT+5')).toBe('Etc/GMT+5');
+    for (const bad of ['Mars/Olympus', '+01:00', '', 'Europe/Amsterdam; DROP TABLE', 'x'.repeat(80), 42, null, undefined]) {
+      expect(cleanTimeZone(bad)).toBeNull();
+    }
+  });
+  it('web is the website, everything else a phone', () => {
+    expect(clientKind('web')).toBe('web');
+    expect(clientKind('ios')).toBe('phone');
+    expect(clientKind('android')).toBe('phone');
+    expect(clientKind(undefined)).toBe('phone');
+  });
+  it('prefers the phone\'s latest zone, then the website\'s, then the fallback', () => {
+    const fb = 'Europe/Amsterdam';
+    expect(pickTimeZone([], fb)).toBe(fb);
+    const web = { platform: 'web', tz: 'America/New_York', seen_at: '2026-12-12T10:00:00Z' };
+    expect(pickTimeZone([web], fb)).toBe('America/New_York');
+    const phone = { platform: 'phone', tz: 'Asia/Tokyo', seen_at: '2026-12-01T10:00:00Z' };
+    expect(pickTimeZone([web, phone], fb)).toBe('Asia/Tokyo');
+    expect(pickTimeZone([{ platform: 'phone', tz: 'Nowhere/Land', seen_at: '2026-12-12T10:00:00Z' }], fb)).toBe(fb);
   });
 });

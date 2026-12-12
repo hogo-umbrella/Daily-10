@@ -13,6 +13,10 @@ import {
 } from './repeatRules.js';
 import {
   ageOn,
+  cleanTimeZone,
+  clientKind,
+  pickTimeZone,
+  type SeenTimeZone,
   BIRTHDAY_COLUMNS,
   birthdayFallsOn,
   isDuplicate,
@@ -444,4 +448,23 @@ export async function addClaudeRepeatingTask(
     [id, iso, JSON.stringify(data)],
   );
   return { ok: true, created: true, rule: ruleFromRecord(id, data)! };
+}
+
+// ---------- the owner's time zone ----------
+
+/** Remember the time zone a phone or the website sent with a sync. Anything not a real zone is ignored. */
+export async function rememberTimeZone(db: Db, platform: unknown, tz: unknown): Promise<void> {
+  const clean = cleanTimeZone(tz);
+  if (!clean) return;
+  await db.query(
+    `INSERT INTO client_time_zone (platform, tz, seen_at) VALUES ($1, $2, now())
+     ON CONFLICT (platform) DO UPDATE SET tz = excluded.tz, seen_at = excluded.seen_at`,
+    [clientKind(platform), clean],
+  );
+}
+
+/** The zone for "today" and the one-year limit: the phone's latest, else the website's, else the fallback. */
+export async function ownerTimeZone(db: Db, fallback: string): Promise<string> {
+  const { rows } = await db.query<SeenTimeZone>('SELECT platform, tz, seen_at FROM client_time_zone');
+  return pickTimeZone(rows, fallback);
 }

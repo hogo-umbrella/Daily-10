@@ -7,7 +7,7 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
-import { todayKey } from '@/lib/dates';
+import { deviceTimeZone, todayKey } from '@/lib/dates';
 import {
   BIRTHDAY_SYNC_COLUMNS,
   NOTE_SYNC_COLUMNS,
@@ -319,7 +319,8 @@ async function runSync() {
         return outgoingChange(o.kind, o.row_id, row, now);
       });
       const cursor = Number(getState('cursor') ?? 0);
-      const r = await api('/sync', { cursor, changes });
+      // The time zone and kind of device go along, so the server's "today" follows this phone.
+      const r = await api('/sync', { cursor, changes, tz: deviceTimeZone(), platform: Platform.OS });
       const j = (await r.json()) as {
         rows: SyncRow[];
         birthdays?: BirthdaySyncRow[];

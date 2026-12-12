@@ -5,7 +5,7 @@ import { missingSettings, type Config } from './config.js';
 import type { Db } from './db.js';
 import { buildMcpServer } from './mcp.js';
 import { oauthRouter, page, requireToken, type GoogleVerifier } from './oauth.js';
-import { pullSince, pushChanges } from './store.js';
+import { ownerTimeZone, pullSince, pushChanges, rememberTimeZone } from './store.js';
 
 const MAX_PUSH = 1000;
 
@@ -68,18 +68,20 @@ export function buildApp(db: Db, config: Config, google: GoogleVerifier) {
   api.use(express.json({ limit: '2mb' }));
   api.get('/me', (_req, res) => void res.json({ email: config.ownerEmail }));
   /**
-   * POST /api/sync { cursor, changes } → { cursor, rows, more, accepted, refused }
+   * POST /api/sync { cursor, changes, tz?, platform? } → { cursor, rows, more, accepted, refused }
    * The phone sends what changed on it, then gets every row changed on the server after
    * its cursor (its own changes included, harmless to apply again).
    */
   api.post('/sync', async (req, res) => {
-    const body = (req.body ?? {}) as { cursor?: unknown; changes?: unknown };
+    const body = (req.body ?? {}) as { cursor?: unknown; changes?: unknown; tz?: unknown; platform?: unknown };
     const cursor = typeof body.cursor === 'number' && body.cursor >= 0 ? Math.floor(body.cursor) : 0;
     const changes = Array.isArray(body.changes) ? body.changes : [];
     if (changes.length > MAX_PUSH) {
       res.status(413).json({ error: `Send at most ${MAX_PUSH} changes at a time.` });
       return;
     }
+    // The device's time zone (optional; older apps do not send it), so "today" follows the phone.
+    await rememberTimeZone(db, body.platform, body.tz);
     const pushed = await pushChanges(db, changes);
     const pulled = await pullSince(db, cursor);
     res.json({ ...pulled, ...pushed });
@@ -89,7 +91,7 @@ export function buildApp(db: Db, config: Config, google: GoogleVerifier) {
   // ---------- MCP (Streamable HTTP, stateless; tokens for the /mcp resource only) ----------
   const mcpAuth = requireToken(db, config, 'mcp');
   app.post('/mcp', mcpAuth, express.json({ limit: '1mb' }), async (req: Request, res: Response) => {
-    const server = buildMcpServer(db, config.ownerTz);
+    const server = buildMcpServer(db, await ownerTimeZone(db, config.ownerTz));
     const transport = new NodeStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on('close', () => {
       void transport.close();

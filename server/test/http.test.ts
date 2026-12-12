@@ -357,6 +357,41 @@ describe('MCP tools and sync end to end', () => {
     expect(pull.body.records).toHaveLength(1);
     expect(pull.body.records[0]).toMatchObject({ table: 'repeat_rule', text: 'Pay the dog tax', unit: 'year', interval: 1, ends_type: 'never', source: 'claude' });
   });
+  it('"today" follows the time zone the phone sends with a sync (the website only when no phone has)', async () => {
+    const id = await register();
+    const claude = await tokens(id, CLAUDE_CB, 'https://d10.test/mcp');
+    const phone = await tokens(APP_CLIENT_ID, 'daily10://auth', 'https://d10.test/api');
+    const web = await tokens(WEB_CLIENT_ID, 'https://okido.test/auth', 'https://d10.test/api');
+    const sync = (token: string, extra: Record<string, unknown>) =>
+      request(app).post('/api/sync').set('Authorization', `Bearer ${token}`).send({ cursor: 0, changes: [], ...extra });
+    const dayInfo = async () => {
+      const r = await mcpCall(claude.access_token, 'tools/call', { name: 'list_day', arguments: { date: '2026-12-05' } });
+      return r.body.result.structuredContent as { today: string; time_zone: string };
+    };
+    // Nothing sent yet: the configured fallback.
+    expect(await dayInfo()).toMatchObject({ time_zone: 'Europe/Amsterdam', today: todayIn('Europe/Amsterdam') });
+    // A made-up zone is ignored.
+    expect((await sync(web.access_token, { tz: 'Mars/Olympus', platform: 'web' })).status).toBe(200);
+    expect((await dayInfo()).time_zone).toBe('Europe/Amsterdam');
+    // The website alone: its zone.
+    await sync(web.access_token, { tz: 'America/Los_Angeles', platform: 'web' });
+    expect(await dayInfo()).toMatchObject({ time_zone: 'America/Los_Angeles', today: todayIn('America/Los_Angeles') });
+    // A phone has synced: the phone wins, even when the website syncs later.
+    await sync(phone.access_token, { tz: 'Pacific/Kiritimati', platform: 'ios' });
+    await sync(web.access_token, { tz: 'America/Los_Angeles', platform: 'web' });
+    expect(await dayInfo()).toMatchObject({ time_zone: 'Pacific/Kiritimati', today: todayIn('Pacific/Kiritimati') });
+    const text = await mcpCall(claude.access_token, 'tools/call', { name: 'list_day', arguments: { date: '2026-12-05' } });
+    expect(text.body.result.content[0].text).toContain('(Pacific/Kiritimati)');
+    const init = await mcpCall(claude.access_token, 'initialize', {
+      protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 't', version: '1' },
+    });
+    expect(init.body.result.instructions).toContain("owner's current local time");
+    expect(init.body.result.instructions).toContain('Pacific/Kiritimati');
+    // The one-year limit counts from the phone's today too.
+    const tooFar = addDays(todayIn('Pacific/Kiritimati'), 367);
+    const far = await mcpCall(claude.access_token, 'tools/call', { name: 'add_task', arguments: { text: 'x', date: tooFar } });
+    expect(far.body.result.isError).toBe(true);
+  });
   it('a passed date comes back as a tool error', async () => {
     const id = await register();
     const claude = await tokens(id, CLAUDE_CB, 'https://d10.test/mcp');

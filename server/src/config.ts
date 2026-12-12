@@ -8,7 +8,10 @@ export type Config = {
   googleClientSecret: string;
   /** The one Google account that may sign in. */
   ownerEmail: string;
-  /** The owner's time zone, for "today" and the past-date rule. */
+  /**
+   * Fallback time zone for "today" and the past-date rule, used only until a phone or the
+   * website has sent its own zone with a sync (see ownerTimeZone in store.ts).
+   */
   ownerTz: string;
   port: number;
   /**

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '../src/db.js';
-import { addClaudeTask, listDay, listNext, pullSince, pushChanges } from '../src/store.js';
+import { addClaudeTask, listDay, listNext, ownerTimeZone, pullSince, pushChanges, rememberTimeZone } from '../src/store.js';
+import { migrate } from '../src/db.js';
 import { row, testDb } from './helpers.js';
 
 let db: Db;
@@ -170,5 +171,21 @@ describe('sync of everything else (resolutions, habits, projects, settings…)',
     expect(first.rows).toHaveLength(1);
     expect(first.records).toHaveLength(1);
     expect((await pullSince(db, first.cursor)).records).toHaveLength(0);
+  });
+});
+
+describe('the owner\'s time zone in the database', () => {
+  it('keeps the latest zone per kind of device; bad zones change nothing; migrate runs twice', async () => {
+    expect(await ownerTimeZone(db, 'Europe/Amsterdam')).toBe('Europe/Amsterdam');
+    await rememberTimeZone(db, 'web', 'Europe/London');
+    expect(await ownerTimeZone(db, 'Europe/Amsterdam')).toBe('Europe/London');
+    await rememberTimeZone(db, 'ios', 'Asia/Tokyo');
+    await rememberTimeZone(db, 'ios', 'Not/AZone');
+    await rememberTimeZone(db, 'ios', undefined);
+    expect(await ownerTimeZone(db, 'Europe/Amsterdam')).toBe('Asia/Tokyo');
+    await rememberTimeZone(db, 'android', 'America/Chicago');
+    expect(await ownerTimeZone(db, 'Europe/Amsterdam')).toBe('America/Chicago');
+    await migrate(db);
+    expect(await ownerTimeZone(db, 'Europe/Amsterdam')).toBe('America/Chicago');
   });
 });

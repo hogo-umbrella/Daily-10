@@ -89,11 +89,12 @@ const bad = (text: string) => ({ content: [{ type: 'text' as const, text }], isE
 
 export function buildMcpServer(db: Db, tz: string): McpServer {
   const server = new McpServer(
-    { name: 'okido', title: 'Okido', version: '1.3.0' },
+    { name: 'okido', title: 'Okido', version: '1.4.0' },
     {
       instructions:
         `Okido (formerly Daily 10) is the owner's to-do app: each day is a card with ten lines (ten is the standard, not a limit), ` +
-        `and unfinished tasks wait in a list called Next. Dates are in the owner's time zone (${tz}).\n` +
+        `and unfinished tasks wait in a list called Next. All dates, "today" and "tomorrow" are in the owner's current local time: ` +
+        `the time zone his phone last reported (now ${tz}). It follows him when he travels.\n` +
         `Three kinds of things can be added, and each has its own place:\n` +
         `- A task (add_task) is something to do. It takes a line on the card and moves to Next if it is not done. ` +
         `Give a date only when it clearly belongs to that day (a meeting to prepare, a deadline); otherwise leave the date out so it goes to Next.\n` +
@@ -120,7 +121,7 @@ export function buildMcpServer(db: Db, tz: string): McpServer {
         `What is on one day: the card's lines in order (the owner's tasks, habit lines and tasks from Claude, with done marks; ` +
         `repeating tasks labelled "repeats …", also on later days before the app has made their line), ` +
         `plus that day's birthdays (with the age turned, when the birth year is known) and good-to-know notes, each labelled. ` +
-        `Habit lines show up once the owner's phone has opened that day. Date as YYYY-MM-DD (owner's time zone: ${tz}).`,
+        `Habit lines show up once the owner's phone has opened that day. Date as YYYY-MM-DD, in the owner's current local time (now ${tz}).`,
       inputSchema: z.object({ date: z.string().describe('The day, as YYYY-MM-DD.') }),
       annotations: { readOnlyHint: true },
     },
@@ -135,7 +136,7 @@ export function buildMcpServer(db: Db, tz: string): McpServer {
       ];
       const rhythms = rhythmsOf(rules);
       const tasks = [...cardTasks, ...(await repeatsDueOn(db, date, today)).map((r) => virtualTask(r, date))];
-      const head = `${date}${date === today ? ' (today)' : date === addDays(today, 1) ? ' (tomorrow)' : ''}. Today is ${today}.`;
+      const head = `${date}${date === today ? ' (today)' : date === addDays(today, 1) ? ' (tomorrow)' : ''}. Today is ${today} (${tz}).`;
       const above = [...birthdays.map(birthdayLine), ...notes.map((n) => noteLine(n, date))];
       const parts = [head];
       if (above.length) parts.push(`Above the card:\n${above.join('\n')}`);
@@ -145,6 +146,7 @@ export function buildMcpServer(db: Db, tz: string): McpServer {
         structuredContent: {
           date,
           today,
+          time_zone: tz,
           tasks: tasks.map((t) => brief(t, rhythms)),
           birthdays: birthdays.map((b) => ({ ...birthdayBrief(b), age: b.age })),
           good_to_know: notes.map(noteBrief),
@@ -229,7 +231,7 @@ export function buildMcpServer(db: Db, tz: string): McpServer {
     {
       title: 'Add a task',
       description:
-        `Add one task (something to do). With a date (YYYY-MM-DD, today or later, owner's time zone ${tz}) it goes on that day's card; ` +
+        `Add one task (something to do). With a date (YYYY-MM-DD, today or later, owner's current local time, now ${tz}) it goes on that day's card; ` +
         `without a date it goes to Next. It is marked "from Claude". The same open task in the same place is not added twice. ` +
         `With repeat (weekly, monthly or yearly) the task comes back by itself with no end: the date is required and is the first time ` +
         `(today or later, within a year from today); it then shows on that day's card every week, month or year. ` +
@@ -310,7 +312,7 @@ export function buildMcpServer(db: Db, tz: string): McpServer {
       title: 'Add a good-to-know',
       description:
         `Add something to know on a day, not to do: it shows as a note above that day's card, has no checkbox, ` +
-        `does not take one of the ten lines and does not move to Next. Date YYYY-MM-DD, today or later (owner's time zone ${tz}). ` +
+        `does not take one of the ten lines and does not move to Next. Date YYYY-MM-DD, today or later (owner's current local time, now ${tz}). ` +
         `Set repeat_yearly for things that come back every year on that date. The same text on the same day is not added twice. ` +
         `Keep it short (under 200 characters). It is marked "from Claude".`,
       inputSchema: z.object({

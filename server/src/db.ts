@@ -140,6 +140,14 @@ CREATE TABLE IF NOT EXISTS oauth_token (
 );
 -- 12 Dec 2026: which refresh token replaced this one (a lost answer can then be retried).
 ALTER TABLE oauth_token ADD COLUMN IF NOT EXISTS replaced_by TEXT;
+
+-- 12 Dec 2026: the owner's time zone as each kind of device last sent it with a sync
+-- ('phone' or 'web'), so "today" on the server follows the phone (see ownerTimeZone).
+CREATE TABLE IF NOT EXISTS client_time_zone (
+  platform TEXT PRIMARY KEY,
+  tz TEXT NOT NULL,
+  seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 `;
 
 export async function migrate(db: Db) {
