@@ -1,13 +1,17 @@
 // Moments on Today (Progress-Moments.png): the two-second dark bar after ticking a habit line,
 // and the green milestone card shown once with "Nice". Quiet: no sound, no confetti.
+// Okido (A2, 3, 6): the bar carries the flat Okido in place of the green circle with the tick.
 import { useEffect } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
+import type { OkidoMood } from '@/lib/okido';
 import { MOMENT_MS } from '@/lib/progress';
+import { OkidoToastIcon } from './Okido';
 import { colors, fonts } from '@/theme';
 
-export type Moment = { key: number; title: string; sub: string };
+/** mood: Okido in the bar (happy after a tick, calm after setting a repeat). */
+export type Moment = { key: number; title: string; sub: string; mood?: OkidoMood };
 
 /** "Move · 87 times this year" / "Strength 70 → 71", for two seconds. */
 export function MomentBar({ moment, reduced, onDone }: { moment: Moment; reduced: boolean; onDone: () => void }) {
@@ -25,8 +29,9 @@ export function MomentBar({ moment, reduced, onDone }: { moment: Moment; reduced
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <View style={styles.check}>
-        <Text style={styles.checkMark}>✓</Text>
+      {/* The 48 pt image has built-in margin: it may overlap the padding, so the bar keeps its height. */}
+      <View style={styles.okido}>
+        <OkidoToastIcon mood={moment.mood ?? 'happy'} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.title} numberOfLines={1}>
@@ -110,15 +115,7 @@ const styles = StyleSheet.create({
     shadowRadius: 14,
     elevation: 8,
   },
-  check: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.green,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkMark: { color: colors.bg, fontSize: 16, fontFamily: fonts.ui600 },
+  okido: { marginVertical: -6 },
   title: { fontFamily: fonts.ui600, fontSize: 15, color: colors.bg },
   sub: { fontFamily: fonts.ui400, fontSize: 13, color: colors.bg, opacity: 0.75 },
   card: { backgroundColor: colors.green, borderRadius: 10, padding: 18, gap: 10 },

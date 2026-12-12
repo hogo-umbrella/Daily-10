@@ -1,7 +1,8 @@
 import { Redirect, router } from 'expo-router';
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PrimaryButton, TextButton } from '@/components/Buttons';
+import { OkidoWordmark } from '@/components/OkidoWordmark';
 import { WelcomeCardStack } from '@/components/WelcomeCardStack';
 import { repo } from '@/data';
 import { colors } from '@/theme';
@@ -18,15 +19,10 @@ export default function Welcome() {
         { paddingTop: Math.max(insets.top - 6, 56), paddingBottom: Math.max(insets.bottom, 22) },
       ]}
     >
-      {/* The handwritten Okido wordmark (okido-wordmark/README.md): 160 x 65, never tinted. */}
-      <Image
-        source={require('../../assets/okido/wordmark.png')}
-        style={styles.wordmark}
-        resizeMode="contain"
-        accessible
-        accessibilityRole="header"
-        accessibilityLabel="Okido"
-      />
+      {/* The Okido title with its hand-drawn underline (design/okido/okido-wordmark-underline.svg), 195 x 110. */}
+      <View style={styles.wordmark}>
+        <OkidoWordmark width={195} height={110} />
+      </View>
       <View style={styles.stack}>
         <WelcomeCardStack />
       </View>
@@ -50,8 +46,9 @@ export default function Welcome() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 28 },
-  wordmark: { marginTop: 61, width: 160, height: 65, alignSelf: 'center' },
-  stack: { marginTop: 52, marginHorizontal: -28 },
+  // Taller title than the old 65 pt wordmark: the margins shrink so the card stack stays where it was.
+  wordmark: { marginTop: 38, alignSelf: 'center' },
+  stack: { marginTop: 30, marginHorizontal: -28 },
   actions: { flex: 1, justifyContent: 'flex-end', gap: 2 },
   start: { minHeight: 54 },
 });

@@ -6,6 +6,7 @@ import { todayKey } from '@/lib/dates';
 import { getDb } from './db';
 import { firstDay, runMidnight } from './repo';
 import { ensureSettings } from './menuRepo';
+import { recordAppOpen } from './okidoRepo';
 
 let started = false;
 
@@ -21,6 +22,17 @@ export function startData() {
   firstDay(today);
   ensureSettings();
   runMidnight(today);
+  // Okido (items 2 and 4) needs to know when the app was opened before this time.
+  recordAppOpen();
+  let last = AppState.currentState;
+  AppState.addEventListener('change', (s) => {
+    // Only a real return from the background counts (not the Control Centre's 'inactive').
+    if (s === 'active' && last === 'background') {
+      recordAppOpen();
+      notifyChanged();
+    }
+    last = s;
+  });
   started = true;
 }
 

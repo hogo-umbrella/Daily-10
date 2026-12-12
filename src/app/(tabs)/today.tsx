@@ -32,6 +32,8 @@ import { BirthdayBoxes } from "@/components/BirthdayBox";
 import { GoodToKnowSheet, type GoodToKnowOpen } from "@/components/GoodToKnowSheet";
 import { MilestoneCard, MomentBar, type Moment } from "@/components/Moments";
 import { ChooseSheet } from "@/components/ChooseSheet";
+import { HighlightPickSheet } from "@/components/HighlightPickSheet";
+import { OkidoLarge, OkidoLine } from "@/components/Okido";
 import { ReviewBar } from "@/components/ReviewBar";
 import {
   RepeatDeleteDialog,
@@ -49,12 +51,16 @@ import { onTodayTabPress } from "@/components/todayTab";
 import { UndoBar } from "@/components/UndoBar";
 import { useReducedMotion } from "@/components/useReducedMotion";
 import { menu, notifyChanged, progress, repo, useDataVersion, useTodayKey } from "@/data";
+import * as okido from "@/data/okidoRepo";
+import { syncNow, useSyncStatus } from "@/data/sync";
 import { addDays, formatDayTitle, fromDateKey } from "@/lib/dates";
 import { milestoneText, momentText, shouldShowMoment } from "@/lib/progress";
 import { rowNote } from "@/lib/later";
+import { claudeShowTarget, pickTodayOkido, tickToast, type TodayLineId } from "@/lib/okidoToday";
+import { backPhrase, samePattern } from "@/lib/repeat";
 import { displayText, moveItem } from "@/lib/rules";
 import { moveMessage, type MoveTarget } from "@/lib/tasks";
-import { colors, fonts, layout } from "@/theme";
+import { colors, fonts, layout, rules } from "@/theme";
 
 type Undo = {
   key: number;
@@ -160,6 +166,10 @@ export default function Today() {
         }
       }
       progress.checkMilestones(today);
+    }
+    // Okido 6: ticking the highlight gets its own toast (it wins over a habit line's bar).
+    if (tickToast({ done: l.done, highlight: l.is_highlight, isHabit: !!l.habit_id }) === "highlight") {
+      setMoment({ key: ++momentSeq, title: "Highlight done", sub: "The rest is a bonus.", mood: "happy" });
     }
     notifyChanged();
   };
@@ -440,6 +450,77 @@ export default function Today() {
     });
   };
 
+  // ----- Okido under the card (phase 2; design/okido/okido-lines.json) -----
+  const sync = useSyncStatus();
+  const [pickHighlight, setPickHighlight] = useState(false);
+  useEffect(() => {
+    // Remember today's highlight: tomorrow's line 17 needs it after midnight moved it to Next.
+    if (date !== today) return;
+    const h = lines.find((l) => l.is_highlight && !l.habit_id);
+    okido.rememberHighlight(today, h?.id ?? null);
+  }, [date, today, lines]);
+  const okidoState = useMemo(() => {
+    void version;
+    if (date !== today) return null;
+    const claude = okido.claudeAddedSinceOpen();
+    const view = pickTodayOkido({
+      isToday: true,
+      lines: lines.map((l) => ({ done: l.done, isHabit: !!l.habit_id, highlight: l.is_highlight })),
+      maxLines: rules.maxLines,
+      yesterdayHighlightOpen: !!okido.openYesterdayHighlight(today),
+      syncFailed: sync.signedIn && !!sync.error && !sync.busy,
+      claudeAdded: claude.length,
+      daysSincePreviousOpen: okido.daysSincePreviousOpen(today),
+      nextCount: okido.nextCount(),
+      nextSeenToday: okido.nextSeenOn(today),
+      daysSinceInstall: okido.daysSinceInstall(today),
+    });
+    return { view, claude };
+  }, [date, today, version, lines, sync.signedIn, sync.error, sync.busy]);
+  const okidoView = okidoState?.view ?? null;
+  const highlightChoices = lines
+    .filter((l) => !l.habit_id && !l.done)
+    .map((l) => ({ id: l.id, text: displayText(l) }));
+
+  const okidoAction = (id: TodayLineId) => {
+    switch (id) {
+      case "17": {
+        // To today: on today's card, as the highlight when today has none.
+        const t = okido.openYesterdayHighlight(today);
+        if (!t) return;
+        repo.putOnDay(t.id, today, today);
+        if (!lines.some((l) => l.is_highlight)) repo.setHighlight(t.id, true);
+        notifyChanged();
+        return;
+      }
+      case "18":
+        void syncNow();
+        return;
+      case "2": {
+        const target = claudeShowTarget(okidoState?.claude ?? []);
+        okido.markClaudeShown();
+        notifyChanged();
+        if (target?.kind === "day") {
+          if (target.date !== date) {
+            setUndo(null);
+            setDate(target.date);
+          }
+        } else if (target) {
+          router.navigate({ pathname: "/later", params: { list: target.kind === "next" ? "Next" : "Someday" } });
+        }
+        return;
+      }
+      case "4":
+        okido.markNextSeen(today);
+        notifyChanged();
+        router.navigate({ pathname: "/later", params: { list: "Next" } });
+        return;
+      case "1":
+        setPickHighlight(true);
+        return;
+    }
+  };
+
   return (
     <Screen>
       <View ref={rootRef} onLayout={onRootLayout} style={styles.flex}>
@@ -553,6 +634,29 @@ export default function Today() {
                         }}
                         setScrollEnabled={setScrollEnabled}
                       />
+                      {okidoView?.kind === "line" ? (
+                        <OkidoLine
+                          mood={okidoView.line.mood}
+                          text={okidoView.line.text}
+                          action={
+                            okidoView.line.action
+                              ? { label: okidoView.line.action.label, onPress: () => okidoAction(okidoView.line.id) }
+                              : undefined
+                          }
+                        />
+                      ) : null}
+                      {okidoView?.kind === "allDone" ? (
+                        <View style={styles.allDone}>
+                          <OkidoLarge
+                            mood="happy"
+                            size={124}
+                            layout="row"
+                            titleSize={24}
+                            title={okidoView.title}
+                            subtext={okidoView.subtext}
+                          />
+                        </View>
+                      ) : null}
                     </View>
                     {noResolutions ? (
                       <Text style={styles.firstRun}>
@@ -620,6 +724,16 @@ export default function Today() {
           setChooseFor(null);
         }}
       />
+      <HighlightPickSheet
+        visible={pickHighlight}
+        tasks={highlightChoices}
+        onClose={() => setPickHighlight(false)}
+        onPick={(id) => {
+          repo.setHighlight(id, true);
+          notifyChanged();
+          setPickHighlight(false);
+        }}
+      />
       <GoodToKnowSheet
         open={noteOpen}
         today={today}
@@ -664,8 +778,16 @@ export default function Today() {
         repeatRule={repeat?.rule ?? null}
         onRepeatDone={(rule) => {
           if (!sheetLine) return;
+          const name = displayText(sheetLine);
+          const isNew = !!rule && !(repeat && samePattern(repeat.rule, rule));
           repo.setTaskRepeat(sheetLine.id, rule, today);
           notifyChanged();
+          if (isNew && rule) {
+            // Okido 3: the sheet closes and a calm toast says when it comes back.
+            closeSheet();
+            setUndo(null);
+            setMoment({ key: ++momentSeq, title: `${name} repeats`, sub: backPhrase(rule), mood: "calm" });
+          }
         }}
         moveTargets={[
           { key: "tomorrow", label: "Tomorrow" },
@@ -777,6 +899,8 @@ const styles = StyleSheet.create({
     bottom: 0,
     height: 36,
   },
+  // Okido A4: below the card, which stays untouched (03-today-four-moments, phone 4).
+  allDone: { marginTop: 40, paddingLeft: 8 },
   undo: { position: "absolute", left: 0, right: 0, bottom: 12 },
   moment: { position: "absolute", left: 0, right: 0, bottom: 16 },
   bar: {

@@ -513,3 +513,30 @@ export function planRename(old: RepeatRule, day: string, text: string): RuleChan
   if (old.ends_type === 'after_count') rule.count = Math.max(0, (old.count ?? 0) - countBefore(old, first));
   return { kind: 'split', ended_on, rule };
 }
+
+/**
+ * Okido item 3, the toast after a repeat is set: "Back on the 1st of every month",
+ * "Back every Monday", "Back on 3 March every year". Built from the same parts as describeRule.
+ */
+export function backPhrase(p: RepeatPattern): string {
+  const iv = Math.max(1, p.interval);
+  switch (p.unit) {
+    case 'day':
+      return iv === 1 ? 'Back every day' : `Back every ${iv} days`;
+    case 'week': {
+      if (iv === 1 && isWorkweek(p)) return 'Back every weekday';
+      const days = (p.weekdays.length ? [...new Set(p.weekdays)].sort() : [isoWeekdayOf(p.start_date)]).map(
+        (w) => WEEKDAY_NAMES[w - 1],
+      );
+      if (days.length === 7) return iv === 1 ? 'Back every day' : `Back every ${iv} weeks`;
+      return iv === 1 ? `Back every ${joinAnd(days)}` : `Back every ${iv} weeks on ${joinAnd(days)}`;
+    }
+    case 'month':
+      return `Back on the ${monthWhat(p)} ${iv === 1 ? 'of every month' : `every ${iv} months`}`;
+    case 'year': {
+      const [, sm, sd] = parts(p.start_date);
+      const on = `${p.day_of_month ?? sd} ${MONTH_NAMES[(p.month ?? sm) - 1]}`;
+      return `Back on ${on} ${iv === 1 ? 'every year' : `every ${iv} years`}`;
+    }
+  }
+}
