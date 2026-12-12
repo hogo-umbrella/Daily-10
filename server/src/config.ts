@@ -11,7 +11,28 @@ export type Config = {
   /** The owner's time zone, for "today" and the past-date rule. */
   ownerTz: string;
   port: number;
+  /**
+   * Where the Okido website lives (exact origins, no trailing slash). Only these may sign the
+   * website in (return address <origin>/auth) and call /token, /revoke and /api from a browser.
+   */
+  webOrigins: string[];
 };
+
+/** Keeps only exact https origins (http only for localhost, for trying the website on a computer). */
+export function parseWebOrigins(raw: string | undefined): string[] {
+  return (raw ?? 'https://okidooo.be')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => {
+      try {
+        const u = new URL(s);
+        const local = u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1');
+        return (u.protocol === 'https:' || local) && u.origin === s && !u.username && !u.password;
+      } catch {
+        return false;
+      }
+    });
+}
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const publicUrl = (env.PUBLIC_URL || env.RENDER_EXTERNAL_URL || `http://localhost:${env.PORT || 3000}`).replace(/\/+$/, '');
@@ -23,6 +44,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ownerEmail: (env.OWNER_EMAIL || '').trim().toLowerCase(),
     ownerTz: env.OWNER_TZ || 'Europe/Amsterdam',
     port: Number(env.PORT || 3000),
+    webOrigins: parseWebOrigins(env.WEB_ORIGINS),
   };
 }
 

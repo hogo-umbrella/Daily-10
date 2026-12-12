@@ -4,10 +4,9 @@
 import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import * as Linking from 'expo-linking';
-import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useSyncExternalStore } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { todayKey } from '@/lib/dates';
 import {
   BIRTHDAY_SYNC_COLUMNS,
@@ -27,9 +26,16 @@ import {
 } from '@/lib/sync';
 import { getDb, nowIso } from './db';
 import { notifyChanged, onDataChanged } from './index';
+import { deleteEverything } from './menuRepo';
 import { carryOver } from './repo';
+import { tokenStore } from './tokenStore';
 
-const CLIENT_ID = 'daily-10-app';
+const IS_WEB = Platform.OS === 'web';
+/** The phone app and the website are separate clients on the server, each with one return address. */
+const CLIENT_ID = IS_WEB ? 'okido-web' : 'daily-10-app';
+const redirectAddress = () => (IS_WEB ? `${window.location.origin}/auth` : Linking.createURL('auth'));
+/** The website leaves the page for the sign-in and comes back to /auth: these survive that trip. */
+const K_PENDING = 'okido_signin_pending';
 const K_ACCESS = 'd10_access';
 const K_REFRESH = 'd10_refresh';
 const K_EXPIRES = 'd10_access_expires';
@@ -103,16 +109,16 @@ async function post(path: string, body: Record<string, string>): Promise<Respons
 }
 
 async function saveTokens(j: { access_token: string; refresh_token: string; expires_in: number }) {
-  await SecureStore.setItemAsync(K_ACCESS, j.access_token);
-  await SecureStore.setItemAsync(K_REFRESH, j.refresh_token);
-  await SecureStore.setItemAsync(K_EXPIRES, String(Date.now() + j.expires_in * 1000));
+  await tokenStore.set(K_ACCESS, j.access_token);
+  await tokenStore.set(K_REFRESH, j.refresh_token);
+  await tokenStore.set(K_EXPIRES, String(Date.now() + j.expires_in * 1000));
 }
 
 let refreshing: Promise<string> | null = null;
 
 async function accessToken(forceRefresh = false): Promise<string> {
-  const access = await SecureStore.getItemAsync(K_ACCESS);
-  const expires = Number((await SecureStore.getItemAsync(K_EXPIRES)) ?? 0);
+  const access = await tokenStore.get(K_ACCESS);
+  const expires = Number((await tokenStore.get(K_EXPIRES)) ?? 0);
   if (access && !forceRefresh && expires - 60_000 > Date.now()) return access;
   // One refresh at a time: a used refresh token is replaced, so two at once would clash.
   refreshing ??= refreshTokens().finally(() => {
@@ -122,7 +128,7 @@ async function accessToken(forceRefresh = false): Promise<string> {
 }
 
 async function refreshTokens(): Promise<string> {
-  const refresh = await SecureStore.getItemAsync(K_REFRESH);
+  const refresh = await tokenStore.get(K_REFRESH);
   if (!refresh) throw new SignedOut();
   const r = await post('/token', { grant_type: 'refresh_token', refresh_token: refresh, client_id: CLIENT_ID });
   if (r.status === 400 || r.status === 401) throw new SignedOut();
@@ -181,7 +187,7 @@ export async function signIn(): Promise<string | null> {
     await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier, { encoding: Crypto.CryptoEncoding.BASE64 }),
   );
   const state = randomUrlSafe(16);
-  const redirectUri = Linking.createURL('auth');
+  const redirectUri = redirectAddress();
   const url =
     `${base}/authorize?` +
     form({
@@ -194,12 +200,36 @@ export async function signIn(): Promise<string | null> {
       resource: `${base}/api`,
       scope: 'tasks',
     });
+  if (IS_WEB) {
+    // The whole page goes to the sign-in and comes back to /auth (see finishWebSignIn).
+    window.sessionStorage.setItem(K_PENDING, JSON.stringify({ state, verifier }));
+    window.location.assign(url);
+    return null;
+  }
   const result = await WebBrowser.openAuthSessionAsync(url, redirectUri);
   if (result.type !== 'success') return null; // closed by the owner: nothing to say
   const q = (Linking.parse(result.url).queryParams ?? {}) as Record<string, string | undefined>;
   if (q.state !== state) return 'Sign-in did not work. Try again.';
   const code = q.code;
   if (!code) return q.error === 'access_denied' ? null : 'Sign-in did not work. Try again.';
+  return completeSignIn(code, verifier, redirectUri);
+}
+
+/**
+ * The website, back on /auth?code=…&state=…: check the state, trade the code for passes.
+ * Returns null when signed in, or a short message to show.
+ */
+export async function finishWebSignIn(query: Record<string, string | undefined>): Promise<string | null> {
+  const raw = window.sessionStorage.getItem(K_PENDING);
+  window.sessionStorage.removeItem(K_PENDING);
+  const pending = raw ? (JSON.parse(raw) as { state: string; verifier: string }) : null;
+  if (!pending || query.state !== pending.state) return 'Sign-in did not work. Try again.';
+  if (!query.code) return query.error === 'access_denied' ? null : 'Sign-in did not work. Try again.';
+  return completeSignIn(query.code, pending.verifier, redirectAddress());
+}
+
+async function completeSignIn(code: string, verifier: string, redirectUri: string): Promise<string | null> {
+  const base = serverUrl();
   let r: Response;
   try {
     r = await post('/token', { grant_type: 'authorization_code', code, code_verifier: verifier, client_id: CLIENT_ID, redirect_uri: redirectUri, resource: `${base}/api` });
@@ -227,22 +257,28 @@ export async function signIn(): Promise<string | null> {
     for (const k of RECORD_KINDS) d.runSync(`INSERT OR REPLACE INTO sync_outbox (kind, row_id, gone) SELECT '${k}', id, 0 FROM ${k}`);
   });
   emit();
-  void syncNow();
+  // The website starts empty: wait for the first sync, so the next screen already shows everything.
+  if (IS_WEB) await syncNow();
+  else void syncNow();
   return null;
 }
 
-/** Sign out: the tasks stay on this phone; it stops syncing. */
+/** Sign out: the tasks stay on this phone; it stops syncing. (The website forgets everything.) */
 export async function signOut() {
-  const refresh = await SecureStore.getItemAsync(K_REFRESH);
+  const refresh = await tokenStore.get(K_REFRESH);
   if (refresh) void post('/revoke', { token: refresh }).catch(() => {});
-  await SecureStore.deleteItemAsync(K_ACCESS);
-  await SecureStore.deleteItemAsync(K_REFRESH);
-  await SecureStore.deleteItemAsync(K_EXPIRES);
+  await tokenStore.remove(K_ACCESS);
+  await tokenStore.remove(K_REFRESH);
+  await tokenStore.remove(K_EXPIRES);
   const d = getDb();
   d.withTransactionSync(() => {
     d.runSync('DELETE FROM sync_state');
     d.runSync('DELETE FROM sync_outbox');
   });
+  // The website keeps nothing of yours after signing out (a shared computer): the browser's copy
+  // goes; the server and the phone keep everything. Syncing is already off here, so the wipe is
+  // never recorded as deletions for the server.
+  if (IS_WEB) deleteEverything(todayKey());
   emit();
 }
 

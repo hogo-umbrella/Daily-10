@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { notifyChanged } from '@/data';
 import { freshWeek, passDays, resetReviews, resetToSeed, seedLaterSamples, untickThisWeek } from '@/data/dev';
 import { todayKey } from '@/lib/dates';
+import { DEV_TOOLS } from '@/devTools';
 
 /**
  * Development test hook, opened by a link: exp://127.0.0.1:8081/--/dev?pass=1&go=/later
@@ -17,7 +18,7 @@ function DevScreen() {
     pass?: string; go?: string; reset?: string; reviews?: string; untick?: string; freshweek?: string;
   }>();
   useEffect(() => {
-    if (__DEV__) {
+    if (DEV_TOOLS) {
       if (reset === '1') resetToSeed(todayKey());
       if (reviews === 'reset') resetReviews();
       seedLaterSamples(todayKey());
@@ -34,6 +35,6 @@ function DevScreen() {
 
 /** Only in development: a release build (TestFlight, App Store) goes to the first screen. */
 export default function Dev() {
-  if (!__DEV__) return <Redirect href="/" />;
+  if (!DEV_TOOLS) return <Redirect href="/" />;
   return <DevScreen />;
 }

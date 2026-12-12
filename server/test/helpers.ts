@@ -26,6 +26,7 @@ export const config: Config = {
   ownerEmail: 'owner@example.com',
   ownerTz: 'Europe/Amsterdam',
   port: 0,
+  webOrigins: ['https://okido.test'],
 };
 
 export function pkce() {

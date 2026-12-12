@@ -2,7 +2,8 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import type { Db } from '../src/db.js';
-import { APP_CLIENT_ID, type GoogleIdentity } from '../src/oauth.js';
+import { APP_CLIENT_ID, WEB_CLIENT_ID, type GoogleIdentity } from '../src/oauth.js';
+import { parseWebOrigins } from '../src/config.js';
 import { addDays, todayIn } from '../src/rules.js';
 import { config, pkce, row, testDb } from './helpers.js';
 
@@ -146,6 +147,48 @@ describe('sign-in', () => {
     }
     const t = await tokens(APP_CLIENT_ID, 'daily10://auth', 'https://d10.test/api');
     expect(t.access_token).toBeTruthy();
+  });
+  it('the website may only return to <its exact origin>/auth, and gets /api tokens only', async () => {
+    const { challenge } = pkce();
+    for (const uri of [
+      'https://evil.example/auth', 'https://okido.test/auth/', 'https://okido.test/auth?x=1', 'https://okido.test/auth#x',
+      'https://okido.test/other', 'http://okido.test/auth', 'https://okido.test.evil.example/auth', 'https://x@okido.test/auth',
+      'daily10://auth',
+    ]) {
+      const bad = await request(app).get('/authorize').query({ response_type: 'code', client_id: WEB_CLIENT_ID, redirect_uri: uri, code_challenge: challenge, code_challenge_method: 'S256' });
+      expect(bad.status, uri).toBe(400);
+    }
+    const mcp = await request(app).get('/authorize').query({ response_type: 'code', client_id: WEB_CLIENT_ID, redirect_uri: 'https://okido.test/auth', code_challenge: challenge, code_challenge_method: 'S256', resource: 'https://d10.test/mcp' });
+    expect(new URL(mcp.headers.location).searchParams.get('error')).toBe('invalid_target');
+    const t = await tokens(WEB_CLIENT_ID, 'https://okido.test/auth', 'https://d10.test/api');
+    const sync = await request(app).post('/api/sync').set('Authorization', `Bearer ${t.access_token}`).send({ cursor: 0, changes: [] });
+    expect(sync.status).toBe(200);
+    const mcpCallWeb = await mcpCall(t.access_token, 'tools/list');
+    expect(mcpCallWeb.status).toBe(401);
+  });
+  it('the phone app cannot use the website return address', async () => {
+    const { challenge } = pkce();
+    const bad = await request(app).get('/authorize').query({ response_type: 'code', client_id: APP_CLIENT_ID, redirect_uri: 'https://okido.test/auth', code_challenge: challenge, code_challenge_method: 'S256' });
+    expect(bad.status).toBe(400);
+  });
+  it('only the website origin gets CORS headers, on /healthz, /token, /revoke and /api only', async () => {
+    const ok = await request(app).options('/api/sync').set('Origin', 'https://okido.test').set('Access-Control-Request-Method', 'POST');
+    expect(ok.status).toBe(204);
+    expect(ok.headers['access-control-allow-origin']).toBe('https://okido.test');
+    expect(ok.headers['access-control-allow-credentials']).toBeUndefined();
+    const evil = await request(app).options('/api/sync').set('Origin', 'https://evil.example');
+    expect(evil.headers['access-control-allow-origin']).toBeUndefined();
+    const tok = await request(app).post('/token').set('Origin', 'https://okido.test').type('form').send({ grant_type: 'x', client_id: WEB_CLIENT_ID });
+    expect(tok.headers['access-control-allow-origin']).toBe('https://okido.test');
+    const health = await request(app).get('/healthz').set('Origin', 'https://okido.test');
+    expect(health.headers['access-control-allow-origin']).toBe('https://okido.test');
+    const authz = await request(app).get('/authorize').set('Origin', 'https://okido.test');
+    expect(authz.headers['access-control-allow-origin']).toBeUndefined();
+  });
+  it('WEB_ORIGINS keeps exact https origins only (http just for localhost)', () => {
+    expect(parseWebOrigins(undefined)).toEqual(['https://okidooo.be']);
+    expect(parseWebOrigins('https://okidooo.be, http://localhost:8081')).toEqual(['https://okidooo.be', 'http://localhost:8081']);
+    expect(parseWebOrigins('http://okidooo.be,https://okidooo.be/,*,https://a.be/x')).toEqual([]);
   });
   it('pages carry the browser protections', async () => {
     const r = await request(app).get('/');

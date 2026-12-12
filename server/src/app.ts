@@ -26,6 +26,21 @@ export function buildApp(db: Db, config: Config, google: GoogleVerifier) {
     next();
   });
 
+  // The Okido website (config.webOrigins only) calls /healthz, /token, /revoke and /api from the browser.
+  // Bearer tokens, no cookies: so no credentials, and every other site gets no CORS headers at all.
+  app.use(['/healthz', '/token', '/revoke', '/api'], (req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && config.webOrigins.includes(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+      res.setHeader('Access-Control-Max-Age', '600');
+    }
+    res.setHeader('Vary', 'Origin');
+    if (req.method === 'OPTIONS') return void res.status(204).end();
+    next();
+  });
+
   app.get('/', (_req, res) => {
     const missing = missingSettings(config);
     res.type('html').send(

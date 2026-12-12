@@ -11,6 +11,7 @@ import { Sheet } from '@/components/Sheet';
 import { TopBar } from '@/components/TopBar';
 import { UndoBar } from '@/components/UndoBar';
 import { colors, fonts } from '@/theme';
+import { DEV_TOOLS } from '@/devTools';
 
 /**
  * Developer-only component sheet (not linked from the app). Open it in Expo Go with
@@ -71,6 +72,6 @@ const styles = StyleSheet.create({
 
 /** Only in development: a release build (TestFlight, App Store) goes to the first screen. */
 export default function Kit() {
-  if (!__DEV__) return <Redirect href="/" />;
+  if (!DEV_TOOLS) return <Redirect href="/" />;
   return <KitScreen />;
 }

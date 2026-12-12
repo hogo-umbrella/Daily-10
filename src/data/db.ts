@@ -4,6 +4,14 @@ import { MIGRATIONS } from './schema';
 
 let db: SQLite.SQLiteDatabase | null = null;
 
+/**
+ * The website runs SQLite in a web worker that loads in the background: wait for it once before
+ * the first synchronous call (on the phone the database is ready at once).
+ */
+export async function prepareDb(): Promise<void> {
+  await SQLite.openDatabaseAsync('daily10.db');
+}
+
 /** The app's database, opened and migrated on first use. */
 export function getDb(): SQLite.SQLiteDatabase {
   if (db) return db;

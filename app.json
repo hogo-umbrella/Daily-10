@@ -27,7 +27,12 @@
       "package": "com.rindertdalstra.daily10"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "name": "Okido",
+      "shortName": "Okido",
+      "themeColor": "#F6F2EA",
+      "backgroundColor": "#F6F2EA"
     },
     "plugins": [
       "expo-router",

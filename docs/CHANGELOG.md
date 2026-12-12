@@ -1,5 +1,13 @@
 # Changelog
 
+## Website, step 1: sign-in and your data in the browser — 12 Dec 2026
+- The app now also builds as a website (react-native-web; `npx expo export --platform web`), for https://okidooo.be. Details and the owner's web decisions: docs/10-web.md.
+- Website first page: the Okido title, the card stack and "Continue with Google"; every other address shows it until signed in. After signing in, /auth fetches everything from the server, then opens Today.
+- The website uses the same database as the phone, in the browser (expo-sqlite web), and syncs both ways through the server. Signing out on the website also clears the browser's copy.
+- Server: a separate sign-in client for the website (`okido-web`) that may only return to https://okidooo.be/auth (setting `WEB_ORIGINS`), with tests; browsers from that address only may call /healthz, /token, /revoke and /api. The phone's sign-in is unchanged.
+- Development screens (/dev, /kit) also open in a local website check built with EXPO_PUBLIC_WEB_PREVIEW=1.
+- Web: changed (new). Phone: same.
+
 ## Everything syncs — 12 Dec 2026
 - Besides tasks, birthdays and good-to-knows, the phone now keeps everything else on the server: resolutions and habits (with their changes), repeating tasks, projects and steps, reminder and weekly-review settings, finished reviews, milestones and closed birthday boxes. Deleting the app and signing in again brings it all back. Migration 9 on the phone (queues everything once when signed in); new server table `sync_record`.
 - Settings rows have fixed ids and 1970-dated defaults, so saved settings win over a new install's defaults.

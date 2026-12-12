@@ -2,6 +2,7 @@
 //
 // Two kinds of clients get tokens here:
 //  - the Daily 10 phone app (fixed client id "daily-10-app"), for the sync API at /api;
+//  - the Okido website (fixed client id "okido-web"), for the same API, from config.webOrigins only;
 //  - Claude (registers itself, RFC 7591), for the MCP server at /mcp.
 // Every sign-in goes: /authorize → Google (only OWNER_EMAIL may pass) → consent page → code
 // → /token (PKCE S256 required). Tokens are random strings; only their SHA-256 is stored.
@@ -11,6 +12,9 @@ import type { Config } from './config.js';
 import type { Db } from './db.js';
 
 export const APP_CLIENT_ID = 'daily-10-app';
+export const WEB_CLIENT_ID = 'okido-web';
+/** Okido's own clients: they get tokens for the sync API (/api), never for /mcp. */
+const isOwnClient = (clientId: string) => clientId === APP_CLIENT_ID || clientId === WEB_CLIENT_ID;
 export const SCOPE = 'tasks';
 const ACCESS_TTL_S = 60 * 60; // 1 hour
 const REFRESH_TTL_S: Record<string, number> = { app: 365 * 24 * 3600, other: 90 * 24 * 3600 };
@@ -62,6 +66,16 @@ export function allowedForApp(uri: string): boolean {
   }
 }
 
+/** The website returns to <one of its exact origins>/auth only: no other path, query or fragment. */
+export function allowedForWeb(uri: string, origins: string[]): boolean {
+  try {
+    const u = new URL(uri);
+    return origins.includes(u.origin) && u.pathname === '/auth' && !u.search && !u.hash && !u.username && !u.password && `${u.origin}/auth` === uri;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * A simple speed limit per address (kept in memory; the server is one instance). Returns
  * middleware that answers 429 once an address made more than `max` requests in `windowMs`.
@@ -106,6 +120,7 @@ type Client = { client_id: string; client_name: string; redirect_uris: string[] 
 
 async function getClient(db: Db, clientId: string): Promise<Client | null> {
   if (clientId === APP_CLIENT_ID) return { client_id: APP_CLIENT_ID, client_name: 'Okido on your phone', redirect_uris: [] };
+  if (clientId === WEB_CLIENT_ID) return { client_id: WEB_CLIENT_ID, client_name: 'Okido on the web', redirect_uris: [] };
   const { rows } = await db.query<{ client_id: string; client_name: string; redirect_uris: string }>(
     'SELECT * FROM oauth_client WHERE client_id = $1',
     [clientId],
@@ -114,8 +129,10 @@ async function getClient(db: Db, clientId: string): Promise<Client | null> {
   return { ...rows[0], redirect_uris: JSON.parse(rows[0].redirect_uris) };
 }
 
-function clientRedirectOk(client: Client, uri: string) {
-  return client.client_id === APP_CLIENT_ID ? allowedForApp(uri) : redirectMatches(client.redirect_uris, uri);
+function clientRedirectOk(client: Client, uri: string, webOrigins: string[]) {
+  if (client.client_id === APP_CLIENT_ID) return allowedForApp(uri);
+  if (client.client_id === WEB_CLIENT_ID) return allowedForWeb(uri, webOrigins);
+  return redirectMatches(client.redirect_uris, uri);
 }
 
 // ---------- tokens ----------
@@ -325,7 +342,7 @@ export function oauthRouter(db: Db, config: Config, google: GoogleVerifier): Rou
     const q = req.query as Record<string, string | undefined>;
     const client = q.client_id ? await getClient(db, q.client_id) : null;
     if (!client) return errorPage(res, 400, 'This sign-in link is not valid (unknown app).');
-    if (!q.redirect_uri || !clientRedirectOk(client, q.redirect_uri)) return errorPage(res, 400, 'This sign-in link is not valid (return address).');
+    if (!q.redirect_uri || !clientRedirectOk(client, q.redirect_uri, config.webOrigins)) return errorPage(res, 400, 'This sign-in link is not valid (return address).');
     // From here on, errors go back to the client.
     const back = (error: string, description: string) => {
       const u = new URL(q.redirect_uri!);
@@ -337,9 +354,9 @@ export function oauthRouter(db: Db, config: Config, google: GoogleVerifier): Rou
     };
     if (q.response_type !== 'code') return back('unsupported_response_type', 'Only response_type=code.');
     if (!q.code_challenge || q.code_challenge_method !== 'S256') return back('invalid_request', 'PKCE with S256 is required.');
-    const defaultResource = client.client_id === APP_CLIENT_ID ? res_.api : res_.mcp;
+    const defaultResource = isOwnClient(client.client_id) ? res_.api : res_.mcp;
     const resource = (q.resource || defaultResource).replace(/\/+$/, '');
-    const allowedResource = client.client_id === APP_CLIENT_ID ? res_.api : res_.mcp;
+    const allowedResource = isOwnClient(client.client_id) ? res_.api : res_.mcp;
     if (resource !== allowedResource) return back('invalid_target', 'Unknown resource.');
     if (!config.googleClientId || !config.ownerEmail) return errorPage(res, 503, 'Sign-in is not set up yet on the server (Google settings missing).');
 
@@ -407,7 +424,9 @@ export function oauthRouter(db: Db, config: Config, google: GoogleVerifier): Rou
     const what =
       pend.p.client_id === APP_CLIENT_ID
         ? 'Sign in Okido on your phone, so your tasks are also kept online and Claude’s tasks reach your card.'
-        : `Let ${esc(name)} see your day cards and Next, and add tasks (marked “from Claude”). It cannot tick off, change or delete anything.`;
+        : pend.p.client_id === WEB_CLIENT_ID
+          ? 'Sign in Okido on the web, so you can see and change everything from your phone in this browser.'
+          : `Let ${esc(name)} see your day cards and Next, and add tasks (marked “from Claude”). It cannot tick off, change or delete anything.`;
     res.type('html').send(
       page(
         'Allow access',
