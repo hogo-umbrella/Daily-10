@@ -29,13 +29,21 @@ separate site. Web-only code lives in files ending in `.web.ts(x)`. Design: the 
 - Local checks: `EXPO_PUBLIC_WEB_PREVIEW=1 npx expo export --platform web` turns on /dev and, with
   `localStorage.okido_dev_open = 1`, opening screens without signing in. Never set it on Render or EAS.
 
-## Render static site (one-time setup, done by the owner)
-- New → Static Site → this GitHub repository, branch main.
+## Render static site (set up 12 Dec 2026)
+- Service `okido-web` (srv-dceo40on74is7391np3g), free static site in "Rindert's workspace",
+  auto-deploys on every push to main. Also reachable at https://okido-web.onrender.com.
+- This GitHub repository, branch main.
 - Build command: `npm ci && npx expo export --platform web` · Publish directory: `dist`
 - Headers (path `/*`): `Cross-Origin-Opener-Policy` = `same-origin`;
   `Cross-Origin-Embedder-Policy` = `credentialless`.
 - Redirects/Rewrites: source `/*`, destination `/index.html`, action Rewrite.
-- Custom domain: okidooo.be (Render shows the DNS values to enter at Combell → DNS & forwarding).
+- Custom domains: okidooo.be (main) and www.okidooo.be (redirects to okidooo.be).
+- DNS at Combell → DNS & forwarding → A-records: `okidooo.be` and `www.okidooo.be` both
+  point to `216.24.57.1` (Render's address; Combell has no CNAME at the root). `ftp`, the
+  CNAME, MX and TXT records stay as they were: they belong to the email at Combell.
+- Sign-in works only on https://okidooo.be: the server's `WEB_ORIGINS` (default
+  https://okidooo.be) decides which web addresses may sign in. The onrender.com address
+  shows the page but can't sign in, on purpose.
 
 ## Steps
 1. Sign-in and the first page with your data (12 Dec 2026).
