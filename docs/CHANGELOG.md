@@ -1,5 +1,12 @@
 # Changelog
 
+## Website, step 5: Progress, Menu and the weekly review — 12 Dec 2026
+- Progress on a laptop: clicking a resolution opens it beside the list (level, the year week by week, runs), with × or Esc to close (design "Laptop — one resolution beside the list").
+- The Menu on a laptop keeps its rows on the left with the open one marked, and every Menu screen opens on the right (built in step 3; checked against the designs for Resolutions and habits, Birthdays and the rest).
+- Weekly review on the website: one centred column without the sidebar, as in the design. On "Not done", 1–7 pick a day, N leaves the task on Next and D is Already done; the keys are shown under the day buttons.
+- Website: Close and Back on a page opened straight from its address (a bookmark or a reload) go to Today instead of doing nothing.
+- Web: changed. Phone: same.
+
 ## Website, step 4: Later and projects — 12 Dec 2026
 - On a laptop, clicking a project opens its card beside the list (design "Laptop — project card beside the list"): the open project's row is tinted, Close or Esc closes the card, and the card's footer says "Click a step to change it". On a tablet or phone the card opens as its own page, as in the app.
 - Later's lists themselves are the app's (Next, Someday, Projects, the review row), in the website's column.

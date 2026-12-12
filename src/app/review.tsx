@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton, SecondaryButton, TextButton } from '@/components/Buttons';
 import { OkidoLarge, OkidoLine } from '@/components/Okido';
 import { Screen } from '@/components/Screen';
 import { UndoBar } from '@/components/UndoBar';
+import { useWebKeyEvents } from '@/components/useWebKeys';
 import { menu, notifyChanged, repo, review, useTodayKey } from '@/data';
 import {
   dayButtonDate,
@@ -48,7 +49,8 @@ export default function WeeklyReview() {
     if (advanceTimer.current) clearTimeout(advanceTimer.current);
   }, []);
 
-  const close = () => router.back();
+  // Website: opened straight from its address there is nothing to go back to, so go to Today.
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/today' as Href));
 
   const finish = useCallback(() => {
     review.completeReview(monday, today);
@@ -283,6 +285,16 @@ function TaskScreen({
   onDelete: () => void;
 }) {
   const chosen = decision?.kind === 'day' ? decision.weekday : null;
+  // Website: 1–7 pick a day, N leaves it on Next, D is Already done (design "weekly review, not done").
+  useWebKeyEvents((e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return false;
+    const k = e.key.toLowerCase();
+    if (k >= '1' && k <= '7') onDay(Number(k));
+    else if (k === 'n') onNext();
+    else if (k === 'd') onDone();
+    else return false;
+    return true;
+  });
   return (
     <View style={styles.flex}>
       <View style={{ height: 40 }} />
@@ -321,9 +333,33 @@ function TaskScreen({
           <Text style={[styles.dayText, { fontFamily: fonts.ui400 }]}>Next</Text>
         </Pressable>
       </View>
+      {Platform.OS === 'web' ? (
+        <View style={styles.keys}>
+          <KeyHint keys={['1', '7']} label="a day" />
+          <KeyHint keys={['N']} label="Next" />
+          <KeyHint keys={['D']} label="Already done" />
+        </View>
+      ) : null}
       <View style={styles.flex} />
       <SecondaryButton label="Already done" onPress={onDone} />
       <TextButton label="Delete this task" onPress={onDelete} />
+    </View>
+  );
+}
+
+/** Website: "1 – 7 a day" under the day buttons. */
+function KeyHint({ keys, label }: { keys: string[]; label: string }) {
+  return (
+    <View style={styles.keyHint}>
+      {keys.map((k, i) => (
+        <View key={k} style={styles.keyHintRow}>
+          {i > 0 ? <Text style={styles.keyHintText}>–</Text> : null}
+          <View style={styles.kbd}>
+            <Text style={styles.kbdText}>{k}</Text>
+          </View>
+        </View>
+      ))}
+      <Text style={styles.keyHintText}>{label}</Text>
     </View>
   );
 }
@@ -414,6 +450,12 @@ const styles = StyleSheet.create({
   taskWas: { fontFamily: fonts.ui400, fontSize: 13, color: colors.mutedStrong, paddingTop: 4 },
   whenLabel: { fontFamily: fonts.ui600, fontSize: 13, color: colors.mutedStrong, paddingBottom: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  keys: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, paddingTop: 12 },
+  keyHint: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  keyHintRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  keyHintText: { fontFamily: fonts.ui400, fontSize: 12, color: colors.mutedStrong },
+  kbd: { borderWidth: 1, borderColor: colors.fieldBorder, borderRadius: 4, paddingHorizontal: 4, paddingVertical: 0 },
+  kbdText: { fontFamily: fonts.ui400, fontSize: 12, color: colors.mutedStrong },
   dayBtn: {
     width: '22.6%',
     flexGrow: 1,

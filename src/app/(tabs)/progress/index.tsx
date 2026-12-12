@@ -5,6 +5,9 @@ import { PeriodRing, StrengthCircle, TreeRings, trendColour, trendSpoken } from 
 import { Screen } from '@/components/Screen';
 import { Segments } from '@/components/Segments';
 import { TopBar } from '@/components/TopBar';
+import { useWebKeys } from '@/components/useWebKeys';
+import { useWebLayout } from '@/components/useWebLayout';
+import { ResolutionProgress } from './[id]';
 import { progress, useDataVersion, useTodayKey } from '@/data';
 import type { Period, ResolutionRowData } from '@/data/progressRepo';
 import { colors, fonts } from '@/theme';
@@ -26,11 +29,27 @@ export default function Progress() {
     return progress.overview(period, today);
   }, [period, today, version]);
   const unit = period.toLowerCase();
+  // Laptop: a resolution opens beside the list; Esc closes it.
+  const beside = useWebLayout() === 'laptop';
+  const [openId, setOpenId] = useState<string | null>(null);
+  const shown = beside && openId && data.resolutions.some((r) => r.id === openId) ? openId : null;
+  useWebKeys((a) => {
+    if (a !== 'clearFocus' || !shown) return false;
+    setOpenId(null);
+    return true;
+  });
 
   return (
-    <Screen>
+    <Screen
+      asideWide
+      aside={shown ? <ResolutionProgress key={shown} id={shown} beside onClose={() => setOpenId(null)} /> : undefined}
+    >
       <TopBar title="Progress" />
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={[styles.scroll, beside && styles.scrollBeside]}
+        contentContainerStyle={[styles.content, beside && styles.contentBeside]}
+        showsVerticalScrollIndicator={false}
+      >
         <Segments options={PERIODS} value={period} onChange={setPeriod} variant="switch" accessibilityLabel="Period" />
         <View style={styles.rings}>
           {data.habitRing ? (
@@ -59,7 +78,13 @@ export default function Progress() {
               Resolutions
             </Text>
             {data.resolutions.map((r) => (
-              <ResolutionRow key={r.id} r={r} unit={unit} />
+              <ResolutionRow
+                key={r.id}
+                r={r}
+                unit={unit}
+                selected={shown === r.id}
+                onOpen={() => (beside ? setOpenId(r.id) : router.push(`/progress/${r.id}` as Href))}
+              />
             ))}
           </>
         ) : (
@@ -70,7 +95,18 @@ export default function Progress() {
   );
 }
 
-function ResolutionRow({ r, unit }: { r: ResolutionRowData; unit: string }) {
+function ResolutionRow({
+  r,
+  unit,
+  selected,
+  onOpen,
+}: {
+  r: ResolutionRowData;
+  unit: string;
+  /** Laptop: open beside the list (2 px ink line on the left, design DResolution). */
+  selected: boolean;
+  onOpen: () => void;
+}) {
   const strength = Math.round(r.strength);
   const times = `${r.count} ${r.count === 1 ? 'time' : 'times'} this ${unit}`;
   const spoken = r.paused
@@ -78,10 +114,11 @@ function ResolutionRow({ r, unit }: { r: ResolutionRowData; unit: string }) {
     : `${r.name}, ${r.level}, strength ${strength}, ${trendSpoken(r.trend)}, ${times}`;
   return (
     <Pressable
-      onPress={() => router.push(`/progress/${r.id}` as Href)}
+      onPress={onOpen}
       accessibilityRole="button"
       accessibilityLabel={spoken}
-      style={({ pressed }) => [styles.row, r.paused && styles.paused, pressed && { opacity: 0.6 }]}
+      accessibilityState={selected ? { selected } : undefined}
+      style={({ pressed }) => [styles.row, selected && styles.rowOn, r.paused && styles.paused, pressed && { opacity: 0.6 }]}
     >
       <StrengthCircle strength={r.strength} colour={r.paused ? 'grey' : r.trend.colour} />
       <View style={styles.rowText}>
@@ -105,6 +142,9 @@ function ResolutionRow({ r, unit }: { r: ResolutionRowData; unit: string }) {
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
+  // Laptop: room on the left for the open row's line.
+  scrollBeside: { marginLeft: -14 },
+  contentBeside: { paddingLeft: 14 },
   content: { paddingTop: 6, paddingBottom: 24 },
   rings: { flexDirection: 'row', justifyContent: 'center', gap: 22, paddingTop: 18, paddingBottom: 6 },
   section: {
@@ -123,6 +163,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.cardLine,
   },
   paused: { opacity: 0.5 },
+  rowOn: { borderLeftWidth: 2, borderLeftColor: colors.ink, marginLeft: -14, paddingLeft: 12 },
   rowText: { flex: 1, gap: 2 },
   resName: { fontFamily: fonts.serif500, fontSize: 18, color: colors.ink },
   level: { fontFamily: fonts.ui400, fontSize: 13, color: colors.mutedStrong },

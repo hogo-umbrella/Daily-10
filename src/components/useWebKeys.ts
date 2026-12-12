@@ -22,6 +22,17 @@ function dialogOpen(): boolean {
  * Only while this screen is the one in view. Does nothing on the phone.
  */
 export function useWebKeys(handle: (a: KeyAction) => boolean) {
+  useWebKeyEvents((e) => {
+    const a = keyAction(e);
+    return !!a && handle(a);
+  });
+}
+
+/**
+ * The plain key events, with the same rules as useWebKeys (not while typing, not under a dialog,
+ * only while this screen is in view): for screens with keys of their own (the weekly review).
+ */
+export function useWebKeyEvents(handle: (e: KeyboardEvent) => boolean) {
   const handleRef = useRef(handle);
   useEffect(() => {
     handleRef.current = handle;
@@ -41,8 +52,7 @@ export function useWebKeys(handle: (a: KeyAction) => boolean) {
     const onKey = (e: KeyboardEvent) => {
       if (!active.current || e.defaultPrevented || e.isComposing) return;
       if (typingInField(e.target) || dialogOpen()) return;
-      const a = keyAction(e);
-      if (a && handleRef.current(a)) e.preventDefault();
+      if (handleRef.current(e)) e.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

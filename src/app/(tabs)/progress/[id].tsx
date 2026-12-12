@@ -1,6 +1,6 @@
-import { useLocalSearchParams } from 'expo-router';
-import { useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useMemo, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Legend, LevelBar, NumberCard, trendColour, trendSpoken, WeekGrid } from '@/components/ProgressParts';
 import { Screen } from '@/components/Screen';
 import { TopBar } from '@/components/TopBar';
@@ -8,8 +8,17 @@ import { progress, useDataVersion, useTodayKey } from '@/data';
 import { colors, fonts, layout } from '@/theme';
 
 /** Tap a resolution (Progress-Tab.png, fourth phone): level, the year week by week, runs. */
-export default function ResolutionProgress() {
+export default function ResolutionProgressScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  return <ResolutionProgress id={id} onClose={() => router.back()} />;
+}
+
+/** Website on a laptop: the resolution beside the list, with × to close (design DResolution). */
+function Beside({ children }: { children: ReactNode }) {
+  return <View style={styles.beside}>{children}</View>;
+}
+
+export function ResolutionProgress({ id, onClose, beside = false }: { id?: string; onClose: () => void; beside?: boolean }) {
   const today = useTodayKey();
   const version = useDataVersion();
   const { width } = useWindowDimensions();
@@ -18,17 +27,14 @@ export default function ResolutionProgress() {
     return id ? progress.resolutionDetail(id, today) : null;
   }, [id, today, version]);
 
+  const Outer = beside ? Beside : Screen;
   if (!d) {
-    return (
-      <Screen>
-        <TopBar back={{ label: 'Progress' }} right="none" />
-      </Screen>
-    );
+    return <Outer>{beside ? null : <TopBar back={{ label: 'Progress', onPress: onClose }} right="none" />}</Outer>;
   }
 
   // 13 squares of 18 fit a row; a 53-week year has a row of 14, so the squares shrink a little.
   const most = Math.max(...d.quarters.map((q) => q.squares.length));
-  const room = width - 2 * layout.padX - 58 - 10;
+  const room = Math.min(width - 2 * layout.padX, 440) - 58 - 10;
   const size = Math.min(18, Math.floor((room - (most - 1) * 4) / most));
   const counts = { green: 0, partly: 0, empty: 0 };
   d.quarters.forEach((q) =>
@@ -39,12 +45,24 @@ export default function ResolutionProgress() {
   const gridLabel = `${d.year}, every week: ${counts.green} done, ${counts.partly} partly done, ${counts.empty} not done.`;
 
   return (
-    <Screen>
-      <TopBar back={{ label: 'Progress' }} right="none" />
+    <Outer>
+      {beside ? null : <TopBar back={{ label: 'Progress', onPress: onClose }} right="none" />}
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Text style={styles.title} accessibilityRole="header">
-          {d.name}
-        </Text>
+        <View style={styles.titleRow}>
+          <Text style={[styles.title, beside && styles.titleBeside]} accessibilityRole="header">
+            {d.name}
+          </Text>
+          {beside ? (
+            <Pressable
+              onPress={onClose}
+              accessibilityRole="button"
+              accessibilityLabel={`Close ${d.name}`}
+              style={({ hovered }: { hovered?: boolean }) => [styles.close, hovered && styles.closeHover]}
+            >
+              <Text style={styles.closeText}>×</Text>
+            </Pressable>
+          ) : null}
+        </View>
         {d.paused ? (
           <Text style={styles.sub}>Paused</Text>
         ) : (
@@ -68,13 +86,19 @@ export default function ResolutionProgress() {
           <NumberCard label="Best run" value={d.bestRun} unit={d.bestRun === 1 ? 'week' : 'weeks'} />
         </View>
       </ScrollView>
-    </Screen>
+    </Outer>
   );
 }
 
 const styles = StyleSheet.create({
+  beside: { flex: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
+  titleBeside: { flexShrink: 1, fontSize: 28, paddingTop: 0, minHeight: layout.topBar, lineHeight: layout.topBar },
+  close: { width: 36, height: 36, marginTop: 4, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  closeHover: { backgroundColor: colors.card },
+  closeText: { fontFamily: fonts.ui400, fontSize: 22, lineHeight: 24, color: colors.ink },
   content: { paddingBottom: 32 },
-  title: { fontFamily: fonts.serif500, fontSize: 34, color: colors.ink, paddingTop: 14 },
+  title: { flexShrink: 1, fontFamily: fonts.serif500, fontSize: 34, color: colors.ink, paddingTop: 14 },
   sub: { fontFamily: fonts.ui400, fontSize: 15, color: colors.mutedStrong, paddingTop: 2 },
   line: { fontFamily: fonts.ui400, fontSize: 14, color: colors.mutedStrong, paddingTop: 12 },
   yearTitle: { fontFamily: fonts.ui600, fontSize: 14, color: colors.ink, paddingBottom: 14 },

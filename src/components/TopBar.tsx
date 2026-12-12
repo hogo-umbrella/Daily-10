@@ -16,6 +16,12 @@ type Props = {
   titleExtra?: ReactNode;
 };
 
+/** Back, or Today when there is nothing to go back to (a page opened straight from its address). */
+function goBack() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/today');
+}
+
 /** Top bar, 44 high: title or Back on the left, Menu on the right. */
 export function TopBar({ title, back, right: rightProp = 'menu', onPressTitle, titleExtra }: Props) {
   // Website on a tablet or laptop: the sidebar has Menu, and the Menu is a page, not a cover.
@@ -24,7 +30,7 @@ export function TopBar({ title, back, right: rightProp = 'menu', onPressTitle, t
     <View style={styles.bar}>
       {back ? (
         <Pressable
-          onPress={back.onPress ?? (() => router.back())}
+          onPress={back.onPress ?? goBack}
           accessibilityRole="button"
           accessibilityLabel={back.chevron === false ? back.label : `Back to ${back.label}`}
           style={styles.side}
@@ -58,7 +64,7 @@ export function TopBar({ title, back, right: rightProp = 'menu', onPressTitle, t
         </Pressable>
       ) : right === 'close' ? (
         <Pressable
-          onPress={() => router.back()}
+          onPress={goBack}
           accessibilityRole="button"
           accessibilityLabel="Close menu"
           hitSlop={{ left: 12, right: 12 }}
