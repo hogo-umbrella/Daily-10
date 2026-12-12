@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts } from '@/theme';
 import { KeysSheet } from './KeysSheet';
+import { SignOutButton } from './SignOutButton';
 import { pressTodayTab } from './todayTab';
 import { useWebKeys } from './useWebKeys';
 import { WIDE } from './useWebLayout';
@@ -55,6 +56,7 @@ export function WideShell({ children, navKeys = false }: { children: ReactNode; 
             );
           })}
         </View>
+        <SignOutButton place="sidebar" />
         <Pressable onPress={() => setKeysOpen(true)} accessibilityRole="button" accessibilityLabel="Keys" style={styles.keysHint}>
           <Text style={styles.hint}>Press </Text>
           <View style={styles.kbd}>

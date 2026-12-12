@@ -1,7 +1,7 @@
 # Changelog
 
 ## Website: Sign out at the bottom of the Menu — 12 Dec 2026
-- On the website, the Menu ends with a red "Sign out" (with your Google address), below Account and data, so leaving a shared computer is easy (owner, 12 Dec 2026). It asks first ("Sign out?"); the browser's copy goes, everything stays online and on the phone, and the sign-in page opens.
+- On the website, "Sign out" sits in the sidebar just above "Press ? for keys" (owner, 12 Dec 2026: better there than at the bottom of the Menu), so leaving a shared computer is easy. On a phone-sized window, which has no sidebar, it ends the Menu in red with your Google address. It asks first ("Sign out?"); the browser's copy goes, everything stays online and on the phone, and the sign-in page opens.
 - "Are you sure" questions on the website are a 400 wide box instead of a band across a laptop screen.
 - Web: changed. Phone: same (the phone signs out in Account and data, as before).
 
