@@ -21,7 +21,7 @@ export const OKIDO_LATER = {
   parked: '{task}, parked since {month}.',
   pickUp: 'Pick up',
   /** Item 8, worded by the owner (12 Dec 2026): close it, or add a step. */
-  projectDone: { subtext: 'Close the project, or add a step?', close: 'Close project', addStep: 'Add a step' },
+  projectDone: { subtext: 'Close the project, or add a step?', close: 'Close project' },
 } as const;
 
 /** Item 8: every step of the project is ticked (and there is at least one). */

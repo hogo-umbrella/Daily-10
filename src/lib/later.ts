@@ -2,8 +2,6 @@
 // project cards (ten lines, only the next open step can go to a day, max three active).
 import { addDays, daysBetween, formatShortDay } from './dates';
 
-/** A project card holds ten steps (docs/03-data-model.md: position 1 to 10). */
-export const MAX_STEPS = 10;
 /** At most three active project cards. */
 export const MAX_ACTIVE_PROJECTS = 3;
 
@@ -69,17 +67,6 @@ export function canPlanStep(steps: StepLike[], stepId: string): boolean {
   return firstOpenStep(steps)?.id === stepId;
 }
 
-/** "3 lines free. Tap a step to change it." */
-export function linesFreeText(stepCount: number): string {
-  const free = Math.max(0, MAX_STEPS - stepCount);
-  if (free === 0) return 'The card is full. Tap a step to change it.';
-  return `${free} ${free === 1 ? 'line' : 'lines'} free. Tap a step to change it.`;
-}
-
-export function canAddStep(stepCount: number): boolean {
-  return stepCount < MAX_STEPS;
-}
-
 /** A new card starts active, or parked when three cards are already active. */
 export function newProjectStatus(activeCount: number): ProjectStatus {
   return activeCount >= MAX_ACTIVE_PROJECTS ? 'parked' : 'active';
@@ -94,6 +81,12 @@ export function canActivate(activeCount: number): boolean {
 export function deleteProjectText(name: string, stepCount: number): string {
   if (stepCount === 0) return `“${name}” will be removed.`;
   return `“${name}” and its ${stepCount} ${stepCount === 1 ? 'step' : 'steps'} will be removed.`;
+}
+
+/** Okido 8 and the card: "by Fri 31 Jul". A date key is shown as a day; older free text as typed. */
+export function byWhenLabel(byWhen: string | null, formatDay: (key: string) => string): string | null {
+  if (!byWhen) return null;
+  return /^\d{4}-\d{2}-\d{2}$/.test(byWhen) ? `by ${formatDay(byWhen)}` : `by ${byWhen}`;
 }
 
 /** Day chips for "Pick a day": today and the next two weeks. */

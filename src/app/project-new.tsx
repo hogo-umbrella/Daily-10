@@ -2,18 +2,20 @@ import { router } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { PrimaryButton } from '@/components/Buttons';
+import { DateField } from '@/components/DateField';
 import { Field } from '@/components/Field';
 import { Screen } from '@/components/Screen';
 import { STEP_BORDER, STEP_INK } from '@/components/StepList';
 import { TopBar } from '@/components/TopBar';
-import { notifyChanged, repo } from '@/data';
-import { MAX_ACTIVE_PROJECTS, MAX_STEPS } from '@/lib/later';
+import { notifyChanged, repo, useTodayKey } from '@/data';
+import { MAX_ACTIVE_PROJECTS } from '@/lib/later';
 import { colors, fonts, layout } from '@/theme';
 
 /** New project card (App-Project-New). No tab bar. */
 export default function NewProject() {
   const name = useRef('');
-  const byWhen = useRef('');
+  const [byWhen, setByWhen] = useState<string | null>(null);
+  const today = useTodayKey();
   // Step fields are uncontrolled; there is always one empty "Next step" field at the end.
   const steps = useRef<string[]>([]);
   const [rows, setRows] = useState(1);
@@ -26,7 +28,7 @@ export default function NewProject() {
       setMissingName(true);
       return;
     }
-    repo.createProject(name.current, byWhen.current, steps.current);
+    repo.createProject(name.current, byWhen, steps.current);
     notifyChanged();
     router.back();
   };
@@ -56,15 +58,7 @@ export default function NewProject() {
           returnKeyType="next"
           onSubmitEditing={() => inputs.current[0]?.focus()}
         />
-        <Field
-          label="Done by (optional)"
-          defaultValue=""
-          onChangeText={(t) => {
-            byWhen.current = t;
-          }}
-          returnKeyType="next"
-          onSubmitEditing={() => inputs.current[0]?.focus()}
-        />
+        <DateField label="Done by (optional)" value={byWhen} today={today} onChange={setByWhen} />
         <View style={styles.group}>
           <Text style={styles.label}>First steps</Text>
           <View style={styles.card}>
@@ -79,7 +73,7 @@ export default function NewProject() {
                   onChangeText={(t) => {
                     steps.current[i] = t;
                     // Typing on the last field opens a new empty one under it.
-                    if (i === rows - 1 && t.trim() && rows < MAX_STEPS) setRows(rows + 1);
+                    if (i === rows - 1 && t.trim()) setRows(rows + 1);
                   }}
                   placeholder="Next step"
                   placeholderTextColor={colors.placeholder}
@@ -95,7 +89,6 @@ export default function NewProject() {
               </View>
             ))}
           </View>
-          <Text style={styles.small}>A card holds ten.</Text>
         </View>
         {activeCount >= MAX_ACTIVE_PROJECTS ? (
           <Text style={styles.note}>

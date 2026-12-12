@@ -1,8 +1,12 @@
 # Changelog
 
+## Projects: no step limit, Done by from a calendar — 12 Dec 2026
+- A project can have any number of steps (owner, 12 Dec 2026). Gone: the ten-step limit, "A card holds ten." on a new project and "4 lines free. Tap a step to change it." under the card.
+- "Done by (optional)" on a new project and in "Rename or change the date" is now a date field: tap it for a month calendar, tap a day; Clear removes it. Stored as YYYY-MM-DD and shown as "by Thu 31 Dec"; a date typed before (e.g. "July") still shows as typed until a day is picked (src/components/DateField.tsx).
+
 ## Okido 8: a finished project — 12 Dec 2026
-- When every step of a project is ticked, the project card shows the happy Okido: "All six steps done." / "Close the project, or add a step?" with **Close project** and **Add a step** (owner's wording, 12 Dec 2026). Phone and website.
-- Close project hides the project from Projects (status `done`, which also frees one of the three active places). It is not deleted: it stays in the data and syncs. Undo shows on the Projects list for 5 seconds. Add a step opens the step field; if the card has ten steps, only Close shows.
+- When every step of a project is ticked, the project card shows the happy Okido: "All six steps done." / "Close the project, or add a step?" with **Close project** (owner's wording, 12 Dec 2026; adding a step is the card's own "+ Add a step" row). Phone and website.
+- Close project hides the project from Projects (status `done`, which also frees one of the three active places). It is not deleted: it stays in the data and syncs. Undo shows on the Projects list for 5 seconds.
 
 ## No tips or resolutions hint under Today — 12 Dec 2026
 - Removed on the phone and the website (owner, 12 Dec 2026): the first-days tips under Today ("Tap a task to move or repeat it." and the others, line 5) and the grey "Add your resolutions in Menu → Resolutions and habits." line.

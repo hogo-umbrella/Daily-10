@@ -2,13 +2,11 @@ import {
   bundleLabel,
   rowNote,
   canActivate,
-  canAddStep,
   canPlanStep,
   deleteProjectText,
   firstOpenStep,
   fromLabel,
   laterPlaceText,
-  linesFreeText,
   MAX_ACTIVE_PROJECTS,
   newProjectStatus,
   pickDayOptions,
@@ -57,14 +55,6 @@ describe('project cards: ten lines, max three active', () => {
     expect(newProjectStatus(3)).toBe('parked');
     expect(canActivate(2)).toBe(true);
     expect(canActivate(3)).toBe(false);
-  });
-
-  it('a card holds ten steps', () => {
-    expect(canAddStep(9)).toBe(true);
-    expect(canAddStep(10)).toBe(false);
-    expect(linesFreeText(6)).toBe('4 lines free. Tap a step to change it.');
-    expect(linesFreeText(9)).toBe('1 line free. Tap a step to change it.');
-    expect(linesFreeText(10)).toBe('The card is full. Tap a step to change it.');
   });
 
   it('the delete question names the project and its number of steps', () => {
@@ -130,5 +120,14 @@ describe('row note with a repeating task', () => {
     expect(rowNote(null, 'every Thursday')).toBe('every Thursday');
     expect(rowNote('from Mon 15', null)).toBe('from Mon 15');
     expect(rowNote(null, undefined)).toBeNull();
+  });
+});
+
+describe('byWhenLabel', () => {
+  const { byWhenLabel } = jest.requireActual('../later') as typeof import('../later');
+  it('shows a picked date as a day, and older text as typed', () => {
+    expect(byWhenLabel(null, () => 'x')).toBeNull();
+    expect(byWhenLabel('2027-07-31', () => 'Sat 31 Jul')).toBe('by Sat 31 Jul');
+    expect(byWhenLabel('July', () => 'x')).toBe('by July');
   });
 });

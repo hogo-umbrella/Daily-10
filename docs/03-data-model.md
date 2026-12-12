@@ -9,7 +9,7 @@ Local SQLite first. Every row has `id`, `created_at`, `updated_at` so sync can b
 - **repeat_rule**: text, start_date, interval (1 or more), unit (day / week / month / year), weekdays (for week: any of Mon to Sun), month_mode (day_of_month / nth_weekday / last_day), day_of_month (1 to 31), nth (1 to 4, or -1 for last), weekday, month (for year), ends_type (never / on_date / after_count), end_date, count, ended_on (set by "Stop repeating").
 - **repeat_exception**: repeat_rule_id, occurrence_date, kind (deleted / moved). Stops a copy that was deleted or moved from being created again.
 - **project**: name, by_when, status (active / parked / done). Max 3 active.
-- **project_step**: project_id, position (1 to 10), text, done, planned_date, done_at (when ticked, null when open; phone only, migration 8). done_at and task.someday_since are kept right by database triggers on every path (sheet, swipe, Undo, sync); at the migration, steps already done and tasks already in Someday got their updated_at.
+- **project_step**: project_id, position (no limit on the number of steps, owner 12 Dec 2026), text, done, planned_date, done_at (when ticked, null when open; phone only, migration 8). done_at and task.someday_since are kept right by database triggers on every path (sheet, swipe, Undo, sync); at the migration, steps already done and tasks already in Someday got their updated_at.
 - **birthday**: name, day, month, birth_year (optional, for the age; 11 Dec 2026), source (owner / claude).
 - **birthday_dismissal**: birthday_id, date. The birthday box was closed ("×") on that date only (owner change, 5 Dec 2026).
 - **reminder**: kind (morning / evening), time, enabled.

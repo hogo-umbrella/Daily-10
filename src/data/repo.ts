@@ -2,7 +2,7 @@
 // The rules themselves live in src/lib (pure, tested); this file only applies them.
 import { addDays, dayAndMonth, daysFromUntil, weekStart } from '@/lib/dates';
 import { habitRhythmText, habitsForDay } from '@/lib/habits';
-import { canActivate, canAddStep, canPlanStep, MAX_STEPS, newProjectStatus } from '@/lib/later';
+import { canActivate, canPlanStep, newProjectStatus } from '@/lib/later';
 import {
   copiesForDay,
   describeRule,
@@ -909,7 +909,7 @@ export function createProject(name: string, byWhen: string | null, steps: string
       'INSERT INTO project (id, created_at, updated_at, name, by_when, status) VALUES (?, ?, ?, ?, ?, ?)',
       id, now, now, name.trim(), byWhen?.trim() || null, status,
     );
-    steps.map((s) => s.trim()).filter(Boolean).slice(0, MAX_STEPS).forEach((s, i) => insertStep(id, s, i));
+    steps.map((s) => s.trim()).filter(Boolean).forEach((s, i) => insertStep(id, s, i));
   });
   return id;
 }
@@ -950,7 +950,7 @@ export function deleteProject(id: string) {
 
 export function addStep(projectId: string, text: string): string | null {
   const steps = projectSteps(projectId);
-  if (!canAddStep(steps.length) || !text.trim()) return null;
+  if (!text.trim()) return null;
   const max = steps.reduce((m, s) => Math.max(m, s.position), -1);
   return insertStep(projectId, text, max + 1);
 }

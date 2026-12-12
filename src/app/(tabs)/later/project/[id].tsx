@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { PrimaryButton, SecondaryButton, TextButton } from '@/components/Buttons';
+import { DateField } from '@/components/DateField';
 import { Field } from '@/components/Field';
 import { OkidoLarge, OkidoLine } from '@/components/Okido';
 import { Screen } from '@/components/Screen';
@@ -12,10 +13,9 @@ import { UndoBar } from '@/components/UndoBar';
 import { handOffUndo, useLaterUndo } from '@/components/useLaterUndo';
 import { useReducedMotion } from '@/components/useReducedMotion';
 import { notifyChanged, repo, useDataVersion, useTodayKey } from '@/data';
-import { addDays, formatShortDay } from '@/lib/dates';
-import { canAddStep, firstOpenStep, linesFreeText, pickDayOptions } from '@/lib/later';
+import { addDays, formatDayMonth, formatShortDay } from '@/lib/dates';
+import { byWhenLabel, firstOpenStep, pickDayOptions } from '@/lib/later';
 import { allStepsDone, OKIDO_LATER, projectDoneTitle, projectStandsStill } from '@/lib/okidoLater';
-import { clickWords } from '@/lib/webWords';
 import { colors, fonts, layout, type } from '@/theme';
 
 /** A project card (App-Project-Card) with its step sheet (App-Project-Step). */
@@ -114,7 +114,6 @@ export function ProjectCard({ id, onClose, beside = false }: { id?: string; onCl
     setTimeout(() => {
       if (!addDraft.current) addRef.current?.clear();
     }, 0);
-    if (!canAddStep(steps.length + 1)) addRef.current?.blur();
   };
 
   const stepIndex = stepFor ? steps.findIndex((s) => s.id === stepFor) : -1;
@@ -146,16 +145,7 @@ export function ProjectCard({ id, onClose, beside = false }: { id?: string; onCl
               title={projectDoneTitle(steps.length)}
               subtext={OKIDO_LATER.projectDone.subtext}
             >
-              <View style={styles.doneButtons}>
-                <PrimaryButton label={OKIDO_LATER.projectDone.close} onPress={closeProject} style={styles.doneButton} />
-                {canAddStep(steps.length) ? (
-                  <SecondaryButton
-                    label={OKIDO_LATER.projectDone.addStep}
-                    onPress={() => setAdding(true)}
-                    style={styles.doneButton}
-                  />
-                ) : null}
-              </View>
+              <PrimaryButton label={OKIDO_LATER.projectDone.close} onPress={closeProject} style={styles.doneButton} />
             </OkidoLarge>
           </View>
         ) : null}
@@ -164,7 +154,7 @@ export function ProjectCard({ id, onClose, beside = false }: { id?: string; onCl
             <Text style={[type.cardLabel, styles.name]} accessibilityRole="header">
               {project.name}
             </Text>
-            {project.by_when ? <Text style={styles.byWhen}>by {project.by_when}</Text> : null}
+            {project.by_when ? <Text style={styles.byWhen}>{byWhenLabel(project.by_when, formatDayMonth)}</Text> : null}
           </View>
           <StepList
             steps={steps.map((s) => ({
@@ -188,8 +178,7 @@ export function ProjectCard({ id, onClose, beside = false }: { id?: string; onCl
             }}
             setScrollEnabled={setScrollEnabled}
           />
-          {canAddStep(steps.length) ? (
-            <Pressable
+          <Pressable
               onPress={() => setAdding(true)}
               accessibilityRole="button"
               accessibilityLabel="Add a step"
@@ -223,10 +212,6 @@ export function ProjectCard({ id, onClose, beside = false }: { id?: string; onCl
                 <Text style={styles.addText}>Add a step</Text>
               )}
             </Pressable>
-          ) : null}
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>{clickWords(linesFreeText(steps.length), Platform.OS === 'web')}</Text>
-          </View>
         </View>
 
         {next ? (
@@ -335,7 +320,8 @@ export function ProjectCard({ id, onClose, beside = false }: { id?: string; onCl
         key={renaming ? 'open' : 'closed'}
         visible={renaming}
         name={project.name}
-        byWhen={project.by_when ?? ''}
+        byWhen={project.by_when}
+        today={today}
         onClose={() => setRenaming(false)}
         onSave={(name, byWhen) => {
           repo.updateProject(project.id, name, byWhen);
@@ -412,17 +398,19 @@ function RenameSheet({
   visible,
   name,
   byWhen,
+  today,
   onClose,
   onSave,
 }: {
   visible: boolean;
   name: string;
-  byWhen: string;
+  byWhen: string | null;
+  today: string;
   onClose: () => void;
-  onSave: (name: string, byWhen: string) => void;
+  onSave: (name: string, byWhen: string | null) => void;
 }) {
   const nameRef = useRef(name);
-  const byRef = useRef(byWhen);
+  const [by, setBy] = useState(byWhen);
   return (
     <Sheet visible={visible} onClose={onClose} accessibilityLabel="Rename or change the date" style={styles.sheet}>
       <View style={styles.sheetHead}>
@@ -434,13 +422,8 @@ function RenameSheet({
         </Pressable>
       </View>
       <Field label="What is it?" defaultValue={name} onChangeText={(t) => (nameRef.current = t)} returnKeyType="done" />
-      <Field
-        label="Done by (optional)"
-        defaultValue={byWhen}
-        onChangeText={(t) => (byRef.current = t)}
-        returnKeyType="done"
-      />
-      <PrimaryButton label="Save" onPress={() => onSave(nameRef.current, byRef.current)} />
+      <DateField label="Done by (optional)" value={by} today={today} onChange={setBy} />
+      <PrimaryButton label="Save" onPress={() => onSave(nameRef.current, by)} />
     </Sheet>
   );
 }
@@ -457,8 +440,7 @@ const styles = StyleSheet.create({
   // OkidoLine brings its own 12 above; the content gap already gives the room.
   okidoLine: { marginTop: -12 },
   done: { marginBottom: 4 },
-  doneButtons: { flexDirection: 'row', gap: 8, marginTop: 8, alignSelf: 'stretch' },
-  doneButton: { flex: 1, paddingHorizontal: 8 },
+  doneButton: { marginTop: 8, alignSelf: 'stretch' },
   card: {
     backgroundColor: colors.project,
     borderRadius: layout.cardRadius,
@@ -492,14 +474,6 @@ const styles = StyleSheet.create({
   plus: { width: 12, textAlign: 'center', fontFamily: fonts.ui400, fontSize: 16, color: STEP_INK },
   addText: { fontFamily: fonts.ui400, fontSize: 15, color: STEP_INK },
   addInput: { flex: 1, minHeight: 48, fontFamily: fonts.ui400, fontSize: 15, color: colors.ink, padding: 0 },
-  footer: {
-    minHeight: 32,
-    justifyContent: 'center',
-    marginHorizontal: 20,
-    borderTopWidth: 1,
-    borderTopColor: STEP_BORDER,
-  },
-  footerText: { fontFamily: fonts.ui400, fontSize: 13, color: '#4E5A4F' },
   buttons: { flexDirection: 'row', gap: 8, marginTop: 2 },
   primary: { flex: 3, paddingHorizontal: 8 },
   secondary: { flex: 2, paddingHorizontal: 8 },
