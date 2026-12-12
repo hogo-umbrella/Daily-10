@@ -47,8 +47,11 @@ export function findMenuSection(slug: string): MenuSection | undefined {
   return MENU_SECTIONS.find((s) => s.slug === slug);
 }
 
-/** A repeating task still running from `today` on (for Menu → Repeating tasks). */
+/**
+ * A repeating task still running from `today` on (for Menu → Repeating tasks). A rule stopped
+ * today (it ends today, so today's copy stays) has left the list.
+ */
 export function ruleIsActive(r: RepeatPattern & { ended_on?: string | null }, today: string): boolean {
-  if (r.ended_on && r.ended_on < today) return false;
+  if (r.ended_on && r.ended_on <= today) return false;
   return firstOccurrenceOnOrAfter(r, today) !== null;
 }

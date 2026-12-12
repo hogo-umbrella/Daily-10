@@ -39,7 +39,24 @@ export type RepeatRule = RepeatPattern & {
   text: string;
   /** Set by "Stop repeating" or a change from a day on: the last day the rule still counts. */
   ended_on: string | null;
+  /** Who made the rule (migration 10): the owner, or Claude through the connector. */
+  source?: 'owner' | 'claude';
 };
+
+/** A repeat_rule row as SQLite (or the server's copy of it) holds it: weekdays as JSON text. */
+export type RepeatRuleRow = Omit<RepeatRule, 'weekdays' | 'source'> & { id: string; weekdays: string | null; source?: string | null };
+
+/** A stored row as a rule. A row without source (before migration 10) is the owner's. */
+export function ruleFromRow(r: RepeatRuleRow): RepeatRule & { id: string } {
+  let weekdays: number[] = [];
+  try {
+    const w = JSON.parse(r.weekdays || '[]');
+    if (Array.isArray(w)) weekdays = w.map(Number);
+  } catch {
+    weekdays = [];
+  }
+  return { ...r, weekdays, source: r.source === 'claude' ? 'claude' : 'owner' };
+}
 
 // ---------- calendar helpers (whole days, no time zones) ----------
 
@@ -450,7 +467,8 @@ export { MONTH_NAMES, WEEKDAY_NAMES };
 // ---------- copies, changes, stopping ----------
 
 type CopyKey = { repeat_rule_id: string | null; occurrence_date: string | null };
-export type NewCopy = { repeat_rule_id: string; text: string; occurrence_date: string };
+/** A new copy; a copy of a rule Claude added is "from Claude" too. */
+export type NewCopy = { repeat_rule_id: string; text: string; occurrence_date: string; source: 'owner' | 'claude' };
 
 /**
  * The copies to create when a day is opened or reached (never ahead of that). A copy is made
@@ -472,14 +490,98 @@ export function copiesForDay(
     if (day < today && isDroppedWhenMissed(r)) continue;
     if (taken.has(`${r.id}|${day}`)) continue;
     if (!occursOn(r, day)) continue;
-    out.push({ repeat_rule_id: r.id, text: r.text, occurrence_date: day });
+    out.push({ repeat_rule_id: r.id, text: r.text, occurrence_date: day, source: r.source === 'claude' ? 'claude' : 'owner' });
   }
   return out;
 }
 
-/** "Stop repeating" on a day: the rule ends the day before (past days keep their copies). */
+/** A copy of a repeating task as the pile-up rule needs to see it. */
+export type CopyRow = {
+  id: string;
+  repeat_rule_id: string;
+  list: 'day' | 'next' | 'someday';
+  date: string | null;
+  occurrence_date: string | null;
+  done: boolean;
+  deleted_at: string | null;
+};
+
+export type DayCopyPlan = {
+  create: NewCopy[];
+  /** An open earlier copy that becomes this day's line (same id and source; its old day gets a 'moved' exception). */
+  move: { id: string; repeat_rule_id: string; from_occurrence: string | null }[];
+  /** Extra open copies of the same rule: taken away, so the task shows once. */
+  remove: string[];
+};
+
+/**
+ * The copies for a day, with the pile-up rule (owner, 12 Dec 2026). For every rule that goes to
+ * Next when missed (every week, month, year…; not every day / every weekday) on a day that has
+ * come (today or a passed day): when an earlier copy of the same rule is still open (in Next, in
+ * Someday or on an earlier card), no second line is made. That open copy becomes this day's
+ * line instead, so the task shows once. Should there be more than one open copy (two phones
+ * before a sync), one stays: the one already on this day, else the latest; the others go.
+ * The same for every phone and the website, so they agree after a sync. Days ahead, and every
+ * day / every weekday rules, get their copies as before (copiesForDay).
+ */
+export function planDayCopies(
+  rules: RepeatRule[],
+  day: string,
+  today: string,
+  copies: CopyRow[],
+  exceptions: CopyKey[],
+): DayCopyPlan {
+  const plan: DayCopyPlan = { create: [], move: [], remove: [] };
+  const excepted = new Set(exceptions.map((e) => `${e.repeat_rule_id}|${e.occurrence_date}`));
+  const plain: RepeatRule[] = [];
+  for (const r of rules) {
+    if (!r.id) continue;
+    if (day > today || isDroppedWhenMissed(r)) {
+      plain.push(r);
+      continue;
+    }
+    if (!occursOn(r, day)) continue;
+    const mine = copies.filter((c) => c.repeat_rule_id === r.id);
+    const open = mine.filter(
+      (c) =>
+        !c.done &&
+        !c.deleted_at &&
+        c.occurrence_date !== null &&
+        c.occurrence_date <= day &&
+        (c.list !== 'day' || (c.date !== null && c.date <= day)),
+    );
+    if (!open.length) {
+      plain.push(r);
+      continue;
+    }
+    // The owner already dealt with this day's copy (deleted, moved, done): leave everything.
+    if (excepted.has(`${r.id}|${day}`)) continue;
+    const onDay = open.filter((c) => c.list === 'day' && c.date === day);
+    if (!onDay.length && mine.some((c) => c.occurrence_date === day)) continue;
+    const byId = (a: CopyRow, b: CopyRow) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    const keeper = onDay.length
+      ? [...onDay].sort((a, b) => Number(b.occurrence_date === day) - Number(a.occurrence_date === day) || byId(a, b))[0]
+      : [...open].sort((a, b) => (b.occurrence_date ?? '').localeCompare(a.occurrence_date ?? '') || byId(a, b))[0];
+    if (keeper.list !== 'day' || keeper.date !== day || keeper.occurrence_date !== day) {
+      plan.move.push({ id: keeper.id, repeat_rule_id: r.id, from_occurrence: keeper.occurrence_date });
+    }
+    for (const c of open) if (c.id !== keeper.id) plan.remove.push(c.id);
+  }
+  plan.create = copiesForDay(plain, day, today, copies, exceptions);
+  return plan;
+}
+
+/** A change from a day on: the old rule ends the day before (past days keep their copies). */
 export function stopRepeating(_r: RepeatRule, day: string): { ended_on: string } {
   return { ended_on: fromDayNum(dayNum(day) - 1) };
+}
+
+/**
+ * "Stop repeating" (owner, 12 Dec 2026): the rule's last day is `day` (today, or the day of the
+ * copy it was stopped from). That day and the past keep their copies; only later ones go.
+ */
+export function stopAfter(day: string): { ended_on: string } {
+  return { ended_on: day };
 }
 
 export type RuleChangePlan =

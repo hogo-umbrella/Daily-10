@@ -6,8 +6,8 @@ export type RepeatDeleteAsk = { id: string; name: string; sentence: string };
 
 /**
  * Deleting a repeating task asks which (App-Task-Sheet, third phone):
- * "Only today's" deletes this copy, "Stop repeating" ends the rule the day before and
- * removes this copy, "Cancel" keeps everything. A question, so no Undo.
+ * "Only today's" deletes this copy, "Stop repeating" ends the rule on this copy's day (earlier
+ * days keep theirs, later ones go) and removes this copy, "Cancel" keeps everything. A question, so no Undo.
  * Okido 12: the flat alert Okido before the title and one line of explanation.
  */
 export function RepeatDeleteDialog({

@@ -15,7 +15,7 @@ import {
   type ReminderSetting,
   type ReviewSetting,
 } from '@/lib/reminders';
-import { planRuleChange, ruleFromMenu, shortRhythm, stopRepeating, type RepeatPattern, type RepeatRule } from '@/lib/repeat';
+import { planRuleChange, ruleFromMenu, shortRhythm, stopAfter, type RepeatPattern, type RepeatRule } from '@/lib/repeat';
 import {
   draftFromHabit,
   habitChange,
@@ -288,20 +288,23 @@ export function addRepeatingTask(text: string, pattern: RepeatPattern | null, to
 
 export type StoppedRule = { rule: RepeatRule & { id: string }; removed: string[] };
 
-/** Swipe left: stop repeating. The rule ends yesterday; today's and later untouched copies go. */
+/**
+ * Swipe left: stop repeating (owner, 12 Dec 2026). The rule ends today: today's copy and the
+ * past stay; untouched copies already made for later days go.
+ */
 export function stopRule(ruleId: string, today: string): StoppedRule | null {
   const rule = getRule(ruleId);
   if (!rule) return null;
   const d = getDb();
   const removed = d
     .getAllSync<{ id: string }>(
-      `SELECT id FROM task WHERE repeat_rule_id = ? AND list = 'day' AND date >= ? AND done = 0 AND is_highlight = 0 AND deleted_at IS NULL`,
+      `SELECT id FROM task WHERE repeat_rule_id = ? AND list = 'day' AND date > ? AND done = 0 AND is_highlight = 0 AND deleted_at IS NULL`,
       ruleId, today,
     )
     .map((r) => r.id);
   const now = nowIso();
   d.withTransactionSync(() => {
-    d.runSync('UPDATE repeat_rule SET ended_on = ?, updated_at = ? WHERE id = ?', stopRepeating(rule, today).ended_on, now, ruleId);
+    d.runSync('UPDATE repeat_rule SET ended_on = ?, updated_at = ? WHERE id = ?', stopAfter(today).ended_on, now, ruleId);
     for (const id of removed) d.runSync('UPDATE task SET deleted_at = ?, updated_at = ? WHERE id = ?', now, now, id);
   });
   return { rule: rule as RepeatRule & { id: string }, removed };

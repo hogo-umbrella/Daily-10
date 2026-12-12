@@ -312,8 +312,8 @@ describe('copies are created only when a day is opened or reached', () => {
 
   it('gives copies for that one day only, never ahead', () => {
     expect(copiesForDay([invoice, daily], '2027-05-01', '2027-05-01', [], [])).toEqual([
-      { repeat_rule_id: 'r1', text: 'Send invoice', occurrence_date: '2027-05-01' },
-      { repeat_rule_id: 'r2', text: 'Water plants', occurrence_date: '2027-05-01' },
+      { repeat_rule_id: 'r1', text: 'Send invoice', occurrence_date: '2027-05-01', source: 'owner' },
+      { repeat_rule_id: 'r2', text: 'Water plants', occurrence_date: '2027-05-01', source: 'owner' },
     ]);
     expect(copiesForDay([invoice], '2027-05-02', '2027-05-01', [], [])).toEqual([]);
   });
@@ -331,7 +331,7 @@ describe('copies are created only when a day is opened or reached', () => {
 
   it('a passed day that was never opened gets the copies of rhythms that go to Next, not of every-day ones', () => {
     expect(copiesForDay([invoice, daily], '2027-05-01', '2027-05-03', [], [])).toEqual([
-      { repeat_rule_id: 'r1', text: 'Send invoice', occurrence_date: '2027-05-01' },
+      { repeat_rule_id: 'r1', text: 'Send invoice', occurrence_date: '2027-05-01', source: 'owner' },
     ]);
   });
 
@@ -465,7 +465,7 @@ describe('Menu → Repeating tasks → Add a repeating task (owner change, 5 Dec
       if (!c.rule || c.key === 'weekday') continue;
       const r = ruleFromMenu('Task', { ...c.rule, start_date: today }, today)!;
       const copies = copiesForDay([{ ...r, id: 'new' }], today, today, [], []);
-      expect(copies).toEqual([{ repeat_rule_id: 'new', text: 'Task', occurrence_date: today }]);
+      expect(copies).toEqual([{ repeat_rule_id: 'new', text: 'Task', occurrence_date: today, source: 'owner' }]);
     }
   });
 

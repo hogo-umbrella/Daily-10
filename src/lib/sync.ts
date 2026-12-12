@@ -205,6 +205,9 @@ export function outgoingChange(
     for (const c of LOCAL_ONLY_TASK_COLUMNS) delete sent[c];
     return sent;
   }
+  // A repeat rule carries its source (migration 10: a rule Claude added stays "from Claude");
+  // the server decides it anyway, so a phone can never make a rule look like Claude's.
+  if (kind === 'repeat_rule') return { ...row, table: kind, deleted_at: null };
   const { source: _source, ...rest } = row;
   return { ...rest, table: kind, deleted_at: null };
 }

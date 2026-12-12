@@ -366,5 +366,17 @@ ${RECORD_TABLES.map((t) => `INSERT OR REPLACE INTO sync_outbox (kind, row_id, go
 UPDATE sync_state SET value = '0' WHERE key = 'cursor';
 `;
 
+/**
+ * Migration 10 (repeating tasks from Claude, 12 Dec 2026): repeat_rule.source, 'owner' or
+ * 'claude'. Every rule already here is the owner's. Copies of a rule Claude added are marked
+ * "from Claude" like other tasks from Claude. Adds a column, changes nothing else.
+ */
+export const MIGRATION_10 = `
+ALTER TABLE repeat_rule ADD COLUMN source TEXT NOT NULL DEFAULT 'owner';
+`;
+
 /** Ordered migrations; index + 1 is the user_version after running it. */
-export const MIGRATIONS = [MIGRATION_1, MIGRATION_2, MIGRATION_3, MIGRATION_4, MIGRATION_5, MIGRATION_6, MIGRATION_7, MIGRATION_8, MIGRATION_9];
+export const MIGRATIONS = [
+  MIGRATION_1, MIGRATION_2, MIGRATION_3, MIGRATION_4, MIGRATION_5, MIGRATION_6, MIGRATION_7, MIGRATION_8, MIGRATION_9,
+  MIGRATION_10,
+];
