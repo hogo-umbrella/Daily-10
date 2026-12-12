@@ -105,7 +105,7 @@ export function redirectMatches(registered: string[], uri: string): boolean {
 type Client = { client_id: string; client_name: string; redirect_uris: string[] };
 
 async function getClient(db: Db, clientId: string): Promise<Client | null> {
-  if (clientId === APP_CLIENT_ID) return { client_id: APP_CLIENT_ID, client_name: 'Daily 10 on your phone', redirect_uris: [] };
+  if (clientId === APP_CLIENT_ID) return { client_id: APP_CLIENT_ID, client_name: 'Okido on your phone', redirect_uris: [] };
   const { rows } = await db.query<{ client_id: string; client_name: string; redirect_uris: string }>(
     'SELECT * FROM oauth_client WHERE client_id = $1',
     [clientId],
@@ -226,7 +226,7 @@ button.primary{background:#3F7D4E;border-color:#3F7D4E;color:#fff}
 }
 
 function errorPage(res: Response, status: number, message: string) {
-  res.status(status).type('html').send(page('Daily 10', `<h1>Daily 10</h1><p>${esc(message)}</p>`));
+  res.status(status).type('html').send(page('Okido', `<h1>Okido</h1><p>${esc(message)}</p>`));
 }
 
 // ---------- router ----------
@@ -256,7 +256,7 @@ export function oauthRouter(db: Db, config: Config, google: GoogleVerifier): Rou
     authorization_servers: [issuer],
     scopes_supported: [SCOPE],
     bearer_methods_supported: ['header'],
-    resource_name: 'Daily 10',
+    resource_name: 'Okido',
   });
   r.get('/.well-known/oauth-protected-resource', (_q, s) => void s.json(protectedResource(res_.mcp)));
   r.get('/.well-known/oauth-protected-resource/mcp', (_q, s) => void s.json(protectedResource(res_.mcp)));
@@ -399,14 +399,14 @@ export function oauthRouter(db: Db, config: Config, google: GoogleVerifier): Rou
     }
     if (!who.email_verified || who.email.trim().toLowerCase() !== config.ownerEmail) {
       await db.query('DELETE FROM auth_request WHERE id = $1', [pend.id]);
-      return errorPage(res, 403, 'This Google account cannot use this Daily 10.');
+      return errorPage(res, 403, 'This Google account cannot use this Okido.');
     }
     await db.query('UPDATE auth_request SET owner_ok = true WHERE id = $1', [pend.id]);
     const client = await getClient(db, pend.p.client_id);
     const name = client?.client_name ?? 'An app';
     const what =
       pend.p.client_id === APP_CLIENT_ID
-        ? 'Sign in Daily 10 on your phone, so your tasks are also kept online and Claude’s tasks reach your card.'
+        ? 'Sign in Okido on your phone, so your tasks are also kept online and Claude’s tasks reach your card.'
         : `Let ${esc(name)} see your day cards and Next, and add tasks (marked “from Claude”). It cannot tick off, change or delete anything.`;
     res.type('html').send(
       page(

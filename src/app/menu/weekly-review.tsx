@@ -55,7 +55,7 @@ export default function WeeklyReviewSettings() {
             />
           </View>
           {denied ? (
-            <Text style={styles.denied}>Notifications for Daily 10 are off in the phone’s Settings, so only the bar on Today shows.</Text>
+            <Text style={styles.denied}>Notifications for Okido are off in the phone’s Settings, so only the bar on Today shows.</Text>
           ) : null}
           <View style={{ height: 8 }} />
           <GroupLabel>Day</GroupLabel>

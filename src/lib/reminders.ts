@@ -90,15 +90,15 @@ export function planNotifications(
       if (r.kind === 'evening' && day === today && opts.openToday === 0) continue;
       out.push(
         r.kind === 'morning'
-          ? { id: `morning-${day}`, kind: 'morning', at: when, title: 'Daily 10', body: 'Your card for today' }
-          : { id: `evening-${day}`, kind: 'evening', at: when, title: 'Daily 10', body: 'What is still open today' },
+          ? { id: `morning-${day}`, kind: 'morning', at: when, title: 'Okido', body: 'Your card for today' }
+          : { id: `evening-${day}`, kind: 'evening', at: when, title: 'Okido', body: 'What is still open today' },
       );
     }
     if (review.remind_me && isoWeekday(day) === review.weekday) {
       const when = at(day, review.time);
       const weekMonday = addDays(day, 1 - isoWeekday(day));
       if (when && when > now && !opts.reviewedWeeks?.has(weekMonday)) {
-        out.push({ id: `review-${day}`, kind: 'review', at: when, title: 'Daily 10', body: 'This week is ready to review' });
+        out.push({ id: `review-${day}`, kind: 'review', at: when, title: 'Okido', body: 'This week is ready to review' });
       }
     }
   }

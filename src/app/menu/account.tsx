@@ -38,7 +38,7 @@ export default function Account() {
   const exportData = async () => {
     setNote(null);
     try {
-      await Share.share({ title: 'Daily 10 data', message: menu.exportJson() });
+      await Share.share({ title: 'Okido data', message: menu.exportJson() });
     } catch {
       setNote('The share sheet could not open.');
     }
@@ -79,7 +79,7 @@ export default function Account() {
         <View style={{ height: 20 }} />
         <MenuRow title="Delete everything…" color={colors.delete} borderTop={false} onPress={() => setAskDelete(true)} />
         <View style={{ flex: 1 }} />
-        <Text style={styles.version}>Daily 10, version {version.replace(/\.0$/, '')}</Text>
+        <Text style={styles.version}>Okido, version {version.replace(/\.0$/, '')}</Text>
       </ScrollView>
       <DeleteSheet
         visible={askDelete}

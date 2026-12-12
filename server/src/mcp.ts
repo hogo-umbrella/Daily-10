@@ -67,10 +67,10 @@ const bad = (text: string) => ({ content: [{ type: 'text' as const, text }], isE
 
 export function buildMcpServer(db: Db, tz: string): McpServer {
   const server = new McpServer(
-    { name: 'daily-10', version: '1.1.0' },
+    { name: 'okido', title: 'Okido', version: '1.2.0' },
     {
       instructions:
-        `Daily 10 is the owner's to-do app: each day is a card with ten lines (ten is the standard, not a limit), ` +
+        `Okido (formerly Daily 10) is the owner's to-do app: each day is a card with ten lines (ten is the standard, not a limit), ` +
         `and unfinished tasks wait in a list called Next. Dates are in the owner's time zone (${tz}).\n` +
         `Three kinds of things can be added, and each has its own place:\n` +
         `- A task (add_task) is something to do. It takes a line on the card and moves to Next if it is not done. ` +

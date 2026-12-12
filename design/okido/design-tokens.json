@@ -1,0 +1,53 @@
+{
+  "about": "Values read from the approved design. Sizes are in points. The colours and fonts below the 'app' key are the app's existing ones, listed so Okido matches them; if the code uses different values, the code wins.",
+  "app": {
+    "colors": {
+      "page": "#F6F2EA",
+      "card": "#FFFDF8",
+      "ink": "#25221D",
+      "text_secondary": "#4B453C",
+      "text_muted": "#655E53",
+      "rule": "#E5DFD3",
+      "rule_strong": "#DAD3C5",
+      "done_green": "#3F5B45",
+      "link_green": "#34503A",
+      "next_card": "#EFE6D2",
+      "danger": "#9B4B3B"
+    },
+    "fonts": {"serif": "Newsreader", "sans": "Instrument Sans"}
+  },
+  "okido": {
+    "mood_colors": {"calm": "#FFFDF8", "happy": "#E9BC4E", "alert": "#A994C8", "fedup": "#D4674F", "unimpressed": "#A9AE62", "sad": "#8DAECB"},
+    "face_color": "#25221D",
+    "flat_image_scale": 1.2,
+    "use_3d_from_pt": 96,
+    "line": {
+      "icon_column_pt": 30,
+      "icon_named_size_pt": 30,
+      "calm_tile_size_pt": 28,
+      "text_start_from_card_edge_pt": 43,
+      "gap_card_to_line_pt": 12,
+      "min_height_pt": 44,
+      "text": {"font": "Newsreader", "size_pt": 16, "color": "#3A352E", "max_lines": 1},
+      "action": {"font": "Instrument Sans", "size_pt": 14, "weight": 600, "color": "#34503A", "min_tap_height_pt": 44},
+      "max_chars_with_action": 32,
+      "max_chars_without_action": 44,
+      "max_chars_action": 12
+    },
+    "toast": {"icon_named_size_pt": 40},
+    "panel": {
+      "background": "#FFFDF8",
+      "radius_pt": 10,
+      "padding_pt": 14,
+      "icon_named_size_pt": 34,
+      "row_gap_pt": 12,
+      "text": {"font": "Newsreader", "size_pt": 17, "color": "#25221D", "max_lines": 1},
+      "button": {"height_pt": 48, "gap_pt": 8, "radius_pt": 8, "primary_bg": "#25221D", "primary_text": "#FFFDF8", "secondary_border": "#25221D"}
+    },
+    "large3d": {
+      "subtext": {"font": "Instrument Sans", "size_pt": 15, "color": "#4B453C"},
+      "title_font": "Newsreader"
+    },
+    "app_icon": {"file": "assets/app-icon/okido-app-icon-1024.png", "background": "#EFE6D2"}
+  }
+}

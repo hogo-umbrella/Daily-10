@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { OkidoImage } from '@/components/Okido';
 import { colors, fonts } from '@/theme';
 
 // Sample lines in handwriting, from design/source/Flow-01-Welcome.dc.html.
@@ -22,7 +23,7 @@ export function WelcomeCardStack() {
       style={styles.stage}
       accessible
       accessibilityRole="image"
-      accessibilityLabel="A paper day card with ten lines"
+      accessibilityLabel="A paper day card with ten lines, with Okido standing beside it"
     >
       <View style={[styles.back, styles.someday]} />
       <View style={[styles.back, styles.next]} />
@@ -46,6 +47,10 @@ export function WelcomeCardStack() {
           </View>
         ))}
       </View>
+      {/* Okido, calm, in 3D at the bottom right of the stack (okido-lines.json A9, 150 pt). */}
+      <View style={styles.okido} pointerEvents="none">
+        <OkidoImage mood="calm" size={150} decorative />
+      </View>
     </View>
   );
 }
@@ -54,6 +59,7 @@ const W = 268;
 
 const styles = StyleSheet.create({
   stage: { width: 390, height: 420, alignSelf: 'center' },
+  okido: { position: 'absolute', left: 222, top: 276 },
   back: {
     position: 'absolute',
     width: W,

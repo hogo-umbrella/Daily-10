@@ -1,5 +1,11 @@
 # Changelog
 
+## Okido, step 1: name, icon and first page — 12 Dec 2026
+- The app is now called Okido: name under the icon, notifications, Account and data, export file, and the server's pages and Claude connector ("Okido (formerly Daily 10)"). The places where "Daily 10" stays on purpose are listed at the top of docs/09-okido.md.
+- New app icon (Okido, calm) and launch screen (Okido in 3D).
+- First page: the handwritten Okido wordmark replaces the "Daily 10" title; Okido (calm, 3D, 150 pt) stands at the bottom right of the card stack.
+- Okido's four building blocks in `src/components/Okido.tsx` (line, toast icon, panel, large 3D) and rules in `src/lib/okido.ts` (flat below 96 pt, 3D from 96; one line with an ellipsis on the task name) with tests. Not used on other screens yet: that is step 2 onwards.
+
 ## Server security — 12 Dec 2026
 - Sign-in: a refresh token whose answer was lost (phone signed out while the free server woke up) can be used again when its replacement was never used.
 - The phone app may only return to daily10://auth (Expo Go's exp:// addresses no longer accepted).

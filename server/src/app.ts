@@ -28,8 +28,8 @@ export function buildApp(db: Db, config: Config, google: GoogleVerifier) {
     const missing = missingSettings(config);
     res.type('html').send(
       page(
-        'Daily 10',
-        `<h1>Daily 10</h1><p>This is the server for the Daily 10 app and its Claude connector.</p>` +
+        'Okido',
+        `<h1>Okido</h1><p>This is the server for the Okido app and its Claude connector.</p>` +
           (missing.length ? `<p class="muted">Not set up yet: ${missing.join(', ')}.</p>` : `<p class="muted">Ready.</p>`),
       ),
     );

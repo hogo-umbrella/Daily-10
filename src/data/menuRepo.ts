@@ -588,7 +588,7 @@ export function exportJson(): string {
   const d = getDb();
   const data: Record<string, unknown[]> = {};
   for (const t of TABLES) data[t] = d.getAllSync(`SELECT * FROM ${t}`);
-  return JSON.stringify({ app: 'Daily 10', exported_at: nowIso(), version: 1, data }, null, 2);
+  return JSON.stringify({ app: 'Okido', exported_at: nowIso(), version: 1, data }, null, 2);
 }
 
 /** Delete everything…: every table is emptied; the app starts again at Welcome. */

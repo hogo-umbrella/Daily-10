@@ -63,7 +63,7 @@ export default function Reminders() {
         })}
         <EndLine />
         {denied ? (
-          <Text style={styles.denied}>Notifications for Daily 10 are off in the phone’s Settings, so nothing is sent.</Text>
+          <Text style={styles.denied}>Notifications for Okido are off in the phone’s Settings, so nothing is sent.</Text>
         ) : null}
       </ScrollView>
       <TimeSheet
