@@ -40,7 +40,7 @@ export default function Later() {
   const [list, setList] = useState<List>(
     LISTS.includes(params.list as List) ? (params.list as List) : 'Next',
   );
-  const u = useLaterUndo(today);
+  const u = useLaterUndo(today, true);
   const clearUndo = u.clear;
   // Switch tab when Today asks again (React's "adjust state while rendering" pattern).
   const request = `${params.list ?? ''}|${params.at ?? ''}`;

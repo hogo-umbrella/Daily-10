@@ -1,5 +1,9 @@
 # Changelog
 
+## Okido 8: a finished project — 12 Dec 2026
+- When every step of a project is ticked, the project card shows the happy Okido: "All six steps done." / "Close the project, or add a step?" with **Close project** and **Add a step** (owner's wording, 12 Dec 2026). Phone and website.
+- Close project hides the project from Projects (status `done`, which also frees one of the three active places). It is not deleted: it stays in the data and syncs. Undo shows on the Projects list for 5 seconds. Add a step opens the step field; if the card has ten steps, only Close shows.
+
 ## No tips or resolutions hint under Today — 12 Dec 2026
 - Removed on the phone and the website (owner, 12 Dec 2026): the first-days tips under Today ("Tap a task to move or repeat it." and the others, line 5) and the grey "Add your resolutions in Menu → Resolutions and habits." line.
 

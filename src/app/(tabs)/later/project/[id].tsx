@@ -3,18 +3,18 @@ import { useMemo, useRef, useState, type ComponentRef, type ReactNode } from 're
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { PrimaryButton, SecondaryButton, TextButton } from '@/components/Buttons';
 import { Field } from '@/components/Field';
-import { OkidoLine } from '@/components/Okido';
+import { OkidoLarge, OkidoLine } from '@/components/Okido';
 import { Screen } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
 import { STEP_BORDER, STEP_INK, StepList } from '@/components/StepList';
 import { TopBar } from '@/components/TopBar';
 import { UndoBar } from '@/components/UndoBar';
-import { useLaterUndo } from '@/components/useLaterUndo';
+import { handOffUndo, useLaterUndo } from '@/components/useLaterUndo';
 import { useReducedMotion } from '@/components/useReducedMotion';
 import { notifyChanged, repo, useDataVersion, useTodayKey } from '@/data';
 import { addDays, formatShortDay } from '@/lib/dates';
 import { canAddStep, firstOpenStep, linesFreeText, pickDayOptions } from '@/lib/later';
-import { OKIDO_LATER, projectStandsStill } from '@/lib/okidoLater';
+import { allStepsDone, OKIDO_LATER, projectDoneTitle, projectStandsStill } from '@/lib/okidoLater';
 import { clickWords } from '@/lib/webWords';
 import { colors, fonts, layout, type } from '@/theme';
 
@@ -82,6 +82,17 @@ export function ProjectCard({ id, onClose, beside = false }: { id?: string; onCl
     return <Outer>{head}</Outer>;
   }
 
+  // Okido 8: every step ticked. Close hides the project (kept in the data); Add a step goes on.
+  const finished = allStepsDone(steps);
+  const closeProject = () => {
+    const before = repo.closeProject(project.id);
+    if (!before) return;
+    const name = project.name;
+    const pid = project.id;
+    onClose();
+    handOffUndo(`${name} closed`, () => repo.reopenProject(pid, before));
+  };
+
   const plan = (stepId: string, date: string) => {
     const step = steps.find((s) => s.id === stepId);
     const r = repo.planStep(stepId, date, today);
@@ -123,6 +134,29 @@ export function ProjectCard({ id, onClose, beside = false }: { id?: string; onCl
         {standsStill ? (
           <View style={styles.okidoLine}>
             <OkidoLine mood="fedup" text={OKIDO_LATER.standingStill} />
+          </View>
+        ) : null}
+        {finished ? (
+          <View style={styles.done}>
+            <OkidoLarge
+              mood="happy"
+              size={116}
+              layout="row"
+              titleSize={22}
+              title={projectDoneTitle(steps.length)}
+              subtext={OKIDO_LATER.projectDone.subtext}
+            >
+              <View style={styles.doneButtons}>
+                <PrimaryButton label={OKIDO_LATER.projectDone.close} onPress={closeProject} style={styles.doneButton} />
+                {canAddStep(steps.length) ? (
+                  <SecondaryButton
+                    label={OKIDO_LATER.projectDone.addStep}
+                    onPress={() => setAdding(true)}
+                    style={styles.doneButton}
+                  />
+                ) : null}
+              </View>
+            </OkidoLarge>
           </View>
         ) : null}
         <View style={styles.card}>
@@ -422,6 +456,9 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: layout.padX, paddingTop: 12, paddingBottom: 96, gap: 12 },
   // OkidoLine brings its own 12 above; the content gap already gives the room.
   okidoLine: { marginTop: -12 },
+  done: { marginBottom: 4 },
+  doneButtons: { flexDirection: 'row', gap: 8, marginTop: 8, alignSelf: 'stretch' },
+  doneButton: { flex: 1, paddingHorizontal: 8 },
   card: {
     backgroundColor: colors.project,
     borderRadius: layout.cardRadius,

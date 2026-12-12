@@ -1,5 +1,5 @@
 import { OKIDO_LIMITS } from '../okido';
-import { monthsBefore, oldestParked, parkedLine, projectStandsStill, reviewClearedNow } from '../okidoLater';
+import { allStepsDone, monthsBefore, oldestParked, parkedLine, projectDoneTitle, projectStandsStill, reviewClearedNow } from '../okidoLater';
 import { LOCAL_ONLY_TASK_COLUMNS, outgoingChange } from '../sync';
 
 // Local noon, as an ISO timestamp (the phone stores UTC; days are local).
@@ -76,5 +76,17 @@ describe('phone-only task columns', () => {
     const sent = outgoingChange('task', 't', row, 'now');
     for (const c of LOCAL_ONLY_TASK_COLUMNS) expect(sent).not.toHaveProperty(c);
     expect(sent).toMatchObject({ id: 't', text: 'A', list: 'someday', table: 'task' });
+  });
+});
+
+describe('item 8: a finished project', () => {
+  it('is finished only when every step is ticked', () => {
+    expect(allStepsDone([])).toBe(false);
+    expect(allStepsDone([{ done: true }, { done: false }])).toBe(false);
+    expect(allStepsDone([{ done: true }, { done: true }])).toBe(true);
+  });
+  it('says how many steps are done, in words', () => {
+    expect(projectDoneTitle(7)).toBe('All seven steps done.');
+    expect(projectDoneTitle(1)).toBe('The step is done.');
   });
 });

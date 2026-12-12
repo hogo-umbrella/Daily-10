@@ -2,6 +2,7 @@
 // Pure rules only, so they can be tested without React Native. Texts from design/okido/okido-lines.json.
 import { daysBetween, toDateKey } from './dates';
 import { fillLine, OKIDO_LIMITS } from './okido';
+import { numberWord } from './okidoToday';
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -19,7 +20,19 @@ export const OKIDO_LATER = {
   standingStill: 'No step ticked in three weeks.',
   parked: '{task}, parked since {month}.',
   pickUp: 'Pick up',
+  /** Item 8, worded by the owner (12 Dec 2026): close it, or add a step. */
+  projectDone: { subtext: 'Close the project, or add a step?', close: 'Close project', addStep: 'Add a step' },
 } as const;
+
+/** Item 8: every step of the project is ticked (and there is at least one). */
+export function allStepsDone(steps: readonly { done: boolean }[]): boolean {
+  return steps.length > 0 && steps.every((s) => s.done);
+}
+
+/** Item 8's title: "All seven steps done." ("The step is done." for one). */
+export function projectDoneTitle(n: number): string {
+  return n === 1 ? 'The step is done.' : `All ${numberWord(n)} steps done.`;
+}
 
 /** Item 13: three weeks without a ticked step. */
 export const STANDING_STILL_DAYS = 21;

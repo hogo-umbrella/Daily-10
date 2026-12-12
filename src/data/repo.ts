@@ -927,6 +927,22 @@ export function setProjectStatus(id: string, status: 'active' | 'parked'): boole
   return true;
 }
 
+/**
+ * Okido 8: close a finished project. It leaves Later (and frees an active place) but stays in
+ * the data, synced, as status 'done'. Returns the status before, for Undo.
+ */
+export function closeProject(id: string): 'active' | 'parked' | null {
+  const p = getProject(id);
+  if (!p || p.status === 'done') return null;
+  getDb().runSync("UPDATE project SET status = 'done', updated_at = ? WHERE id = ?", nowIso(), id);
+  return p.status;
+}
+
+/** Undo of closeProject: back to how it was. */
+export function reopenProject(id: string, status: 'active' | 'parked') {
+  getDb().runSync('UPDATE project SET status = ?, updated_at = ? WHERE id = ?', status, nowIso(), id);
+}
+
 /** Delete a project and its steps (asked first). Tasks already on a day stay there. */
 export function deleteProject(id: string) {
   getDb().runSync('DELETE FROM project WHERE id = ?', id);

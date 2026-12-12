@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { notifyChanged, repo } from '@/data';
+import { notifyChanged, repo, useDataVersion } from '@/data';
 import { moveMessage, type MoveTarget } from '@/lib/tasks';
 
 export type Undo = { key: number; message: string; restore: () => void };
@@ -7,12 +7,35 @@ export type Undo = { key: number; message: string; restore: () => void };
 let undoSeq = 0;
 const nextUndoKey = () => ++undoSeq;
 
+/** An Undo started on a screen that closes right away (a closed project): the Later list shows it. */
+let handedOff: Undo | null = null;
+
+/** Show this Undo on the Later list once the current screen has closed. */
+export function handOffUndo(message: string, restore: () => void) {
+  handedOff = { key: nextUndoKey(), message, restore };
+  notifyChanged();
+}
+
+function takeHandedOff(): Undo | null {
+  const u = handedOff;
+  handedOff = null;
+  return u;
+}
+
 /**
  * Undo for the Later screens: every action that acts at once keeps what was there before
  * and shows the Undo bar for 5 seconds.
  */
-export function useLaterUndo(today: string) {
+export function useLaterUndo(today: string, takesHandOff = false) {
   const [undo, setUndo] = useState<Undo | null>(null);
+  // A handed-off Undo is taken when the data changes (React's "adjust state while rendering").
+  const version = useDataVersion();
+  const [seen, setSeen] = useState(version);
+  if (seen !== version) {
+    setSeen(version);
+    const taken = takesHandOff ? takeHandedOff() : null;
+    if (taken) setUndo(taken);
+  }
 
   const show = useCallback((message: string, restore: () => void) => {
     notifyChanged();
