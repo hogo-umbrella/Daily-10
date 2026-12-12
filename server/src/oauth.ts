@@ -48,17 +48,42 @@ export function allowedForRegistration(uri: string): boolean {
   }
 }
 
-/** The phone app returns to Expo Go (exp://…/--/auth) or, in a real build, daily10://auth. */
+/**
+ * The phone app returns to daily10://auth only. (Until 12 Dec 2026 Expo Go's exp://…/--/auth was
+ * allowed too, for development; a crafted exp:// address on another host could catch the code.)
+ */
 export function allowedForApp(uri: string): boolean {
   try {
     const u = new URL(uri);
-    if (u.protocol === 'daily10:') return true;
-    if (u.protocol === 'exp:' || u.protocol === 'exps:') return u.pathname.endsWith('/--/auth') || u.pathname === '/--/auth';
-    return false;
+    if (u.protocol !== 'daily10:' || u.search || u.hash || u.username || u.password || u.port) return false;
+    return (u.hostname === 'auth' && (u.pathname === '' || u.pathname === '/')) || (u.hostname === '' && u.pathname === '/auth');
   } catch {
     return false;
   }
 }
+
+/**
+ * A simple speed limit per address (kept in memory; the server is one instance). Returns
+ * middleware that answers 429 once an address made more than `max` requests in `windowMs`.
+ */
+export function rateLimit(max: number, windowMs: number) {
+  const seen = new Map<string, { n: number; until: number }>();
+  return (req: Request, res: Response, next: NextFunction) => {
+    const now = Date.now();
+    if (seen.size > 10_000) for (const [k, v] of seen) if (v.until <= now) seen.delete(k);
+    const key = req.ip ?? 'unknown';
+    const e = seen.get(key);
+    if (!e || e.until <= now) seen.set(key, { n: 1, until: now + windowMs });
+    else if (++e.n > max) {
+      res.setHeader('Retry-After', String(Math.ceil((e.until - now) / 1000)));
+      res.status(429).json({ error: 'slow_down', error_description: 'Too many requests. Try again later.' });
+      return;
+    }
+    next();
+  };
+}
+
+const MAX_PENDING_SIGNINS = 200;
 
 /** Exact match, except loopback addresses where the port may differ (RFC 8252). */
 export function redirectMatches(registered: string[], uri: string): boolean {
@@ -217,6 +242,11 @@ type PendingRequest = {
 
 export function oauthRouter(db: Db, config: Config, google: GoogleVerifier): Router {
   const r = express.Router();
+  // Speed limits per address: sign-in pages and tokens, and (stricter) registering a new client.
+  const signInLimit = rateLimit(60, 10 * 60_000);
+  const registerLimit = rateLimit(10, 60 * 60_000);
+  r.use(['/authorize', '/auth/google/callback', '/consent', '/token', '/revoke'], signInLimit);
+  r.use('/register', registerLimit);
   const res_ = resources(config);
   const issuer = config.publicUrl;
   const googleRedirect = `${config.publicUrl}/auth/google/callback`;
@@ -262,8 +292,18 @@ export function oauthRouter(db: Db, config: Config, google: GoogleVerifier): Rou
     }
     const { rows } = await db.query<{ n: string }>('SELECT COUNT(*) AS n FROM oauth_client');
     if (Number(rows[0].n) >= MAX_CLIENTS) {
-      // Keep the table small: forget the oldest registration.
-      await db.query('DELETE FROM oauth_client WHERE client_id = (SELECT client_id FROM oauth_client ORDER BY created_at LIMIT 1)');
+      // Keep the table small: forget the oldest registration that holds no live token, so a
+      // flood of registrations cannot push out Claude's working connection.
+      const gone = await db.query(
+        `DELETE FROM oauth_client WHERE client_id = (
+           SELECT c.client_id FROM oauth_client c
+           WHERE NOT EXISTS (SELECT 1 FROM oauth_token t WHERE t.client_id = c.client_id AND NOT t.revoked AND t.expires_at > now())
+           ORDER BY c.created_at LIMIT 1) RETURNING client_id`,
+      );
+      if (!gone.rows.length) {
+        res.status(503).json({ error: 'temporarily_unavailable', error_description: 'Too many registered clients.' });
+        return;
+      }
     }
     const name = typeof body.client_name === 'string' && body.client_name.trim() ? body.client_name.trim().slice(0, 80) : 'Claude';
     const clientId = `c_${randomToken(16)}`;
@@ -313,6 +353,8 @@ export function oauthRouter(db: Db, config: Config, google: GoogleVerifier): Rou
     };
     const id = randomToken(24);
     await db.query(`DELETE FROM auth_request WHERE expires_at < now()`);
+    const open = await db.query<{ n: string }>('SELECT COUNT(*) AS n FROM auth_request');
+    if (Number(open.rows[0].n) >= MAX_PENDING_SIGNINS) return errorPage(res, 503, 'Too many sign-ins at once. Try again in a few minutes.');
     await db.query(`INSERT INTO auth_request (id, params, expires_at) VALUES ($1, $2, now() + make_interval(secs => $3))`, [
       id,
       JSON.stringify(pending),

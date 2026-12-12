@@ -13,6 +13,16 @@ export function buildApp(db: Db, config: Config, google: GoogleVerifier) {
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
+  // Standard browser protections: no framing (the Allow page cannot be shown inside another
+  // site), HTTPS only, no content-type guessing, no address leaking to other sites.
+  app.use((_req, res, next) => {
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    next();
+  });
 
   app.get('/', (_req, res) => {
     const missing = missingSettings(config);

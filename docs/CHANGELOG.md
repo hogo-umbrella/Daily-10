@@ -1,5 +1,12 @@
 # Changelog
 
+## Server security — 12 Dec 2026
+- Sign-in: a refresh token whose answer was lost (phone signed out while the free server woke up) can be used again when its replacement was never used.
+- The phone app may only return to daily10://auth (Expo Go's exp:// addresses no longer accepted).
+- Speed limits per address on the sign-in pages, /token and /revoke (60 per 10 minutes) and on registering a client (10 per hour); at most 200 unfinished sign-ins; a full client list never pushes out a client that holds a live pass.
+- Browser protections on every page: no framing, HTTPS only (HSTS), nosniff, no referrer.
+- Expired passes, codes and unfinished sign-ins are removed at start-up and every hour.
+
 ## Claude adds birthdays and good-to-knows — 11 Dec 2026
 - Claude connector: new `add_birthday` (name, day, month, optional birth year; repeats every year, shows in the birthday box), `add_good_to_know` (text, a day today or later, optional every year) and `list_birthdays`. `list_day` also lists the day's birthdays (with the age) and good-to-knows. No duplicates (same name and day/month; same text on the same day). The connector's description explains when to use a task, a birthday or a good-to-know. Claude still cannot tick off, change or delete anything.
 - Birthdays and Good to know notes now sync with the server like tasks (migration 7 on the phone; new server tables). Older app builds keep syncing tasks.

@@ -138,12 +138,48 @@ describe('sign-in', () => {
     const r2 = await request(app).post('/token').type('form').send({ grant_type: 'refresh_token', refresh_token: t.refresh_token, client_id: APP_CLIENT_ID });
     expect(r2.status).toBe(200);
   });
-  it('the phone app may only return to Expo Go or daily10://', async () => {
+  it('the phone app may only return to daily10://auth', async () => {
     const { challenge } = pkce();
-    const bad = await request(app).get('/authorize').query({ response_type: 'code', client_id: APP_CLIENT_ID, redirect_uri: 'https://evil.example/', code_challenge: challenge, code_challenge_method: 'S256' });
-    expect(bad.status).toBe(400);
-    const t = await tokens(APP_CLIENT_ID, 'exp://192.168.1.20:8081/--/auth', 'https://d10.test/api');
+    for (const uri of ['https://evil.example/', 'exp://evil.example:8081/--/auth', 'daily10://evil', 'daily10://auth?x=1']) {
+      const bad = await request(app).get('/authorize').query({ response_type: 'code', client_id: APP_CLIENT_ID, redirect_uri: uri, code_challenge: challenge, code_challenge_method: 'S256' });
+      expect(bad.status).toBe(400);
+    }
+    const t = await tokens(APP_CLIENT_ID, 'daily10://auth', 'https://d10.test/api');
     expect(t.access_token).toBeTruthy();
+  });
+  it('pages carry the browser protections', async () => {
+    const r = await request(app).get('/');
+    expect(r.headers['x-frame-options']).toBe('DENY');
+    expect(r.headers['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(r.headers['strict-transport-security']).toBeTruthy();
+  });
+  it('registering is speed-limited per address', async () => {
+    const send = () => request(app).post('/register').send({ redirect_uris: [CLAUDE_CB], token_endpoint_auth_method: 'none' });
+    for (let i = 0; i < 10; i++) expect((await send()).status).toBe(201);
+    expect((await send()).status).toBe(429);
+  });
+  it('a full client list never pushes out a client that holds a live pass', async () => {
+    const id = await register();
+    await tokens(id, CLAUDE_CB, 'https://d10.test/mcp');
+    for (let i = 0; i < 49; i++) {
+      await db.query(`INSERT INTO oauth_client (client_id, client_name, redirect_uris, created_at) VALUES ($1, 'x', '[]', now() + make_interval(secs => $2))`, [`spam${i}`, i + 1]);
+    }
+    const fresh = buildApp(db, config, async () => googleAnswer);
+    const r = await request(fresh).post('/register').send({ redirect_uris: [CLAUDE_CB], token_endpoint_auth_method: 'none' });
+    expect(r.status).toBe(201);
+    const { rows } = await db.query(`SELECT client_id FROM oauth_client WHERE client_id = $1`, [id]);
+    expect(rows).toHaveLength(1);
+    const spam0 = await db.query(`SELECT client_id FROM oauth_client WHERE client_id = 'spam0'`);
+    expect(spam0.rows).toHaveLength(0);
+  });
+  it('expired sign-in data is cleaned up', async () => {
+    const { removeExpiredSignIns } = await import('../src/cleanup.js');
+    const id = await register();
+    await tokens(id, CLAUDE_CB, 'https://d10.test/mcp');
+    await db.query(`UPDATE oauth_token SET expires_at = now() - interval '2 days' WHERE kind = 'access'`);
+    await removeExpiredSignIns(db);
+    const { rows } = await db.query<{ kind: string }>(`SELECT kind FROM oauth_token`);
+    expect(rows.map((r) => r.kind)).toEqual(['refresh']);
   });
 });
 

@@ -18,6 +18,16 @@ export const JARIG_TASK_IDS = [
   '86cde7dd-a9ee-4ed5-8fd5-15e1c9f45883', 'b1a3c2b0-443a-4ffe-ac1c-903e03a31d62',
 ];
 
+/**
+ * Forget sign-in data that can no longer be used: passes expired over a day ago, used or expired
+ * one-time codes, and sign-ins that were never finished. Runs at start-up and every hour.
+ */
+export async function removeExpiredSignIns(db: Db): Promise<void> {
+  await db.query(`DELETE FROM oauth_token WHERE expires_at < now() - interval '1 day'`);
+  await db.query(`DELETE FROM oauth_code WHERE expires_at < now()`);
+  await db.query(`DELETE FROM auth_request WHERE expires_at < now()`);
+}
+
 /** Returns how many tasks were marked deleted this time (0 after the first run). */
 export async function removeJarigTasks(db: Db, now = new Date()): Promise<number> {
   const { rows } = await db.query<{ id: string }>(
