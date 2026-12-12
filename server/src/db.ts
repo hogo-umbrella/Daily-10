@@ -125,6 +125,8 @@ CREATE TABLE IF NOT EXISTS oauth_token (
   replaced_at TIMESTAMPTZ,
   revoked BOOLEAN NOT NULL DEFAULT false
 );
+-- 12 Dec 2026: which refresh token replaced this one (a lost answer can then be retried).
+ALTER TABLE oauth_token ADD COLUMN IF NOT EXISTS replaced_by TEXT;
 `;
 
 export async function migrate(db: Db) {

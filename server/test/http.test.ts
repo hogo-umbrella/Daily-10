@@ -116,8 +116,27 @@ describe('sign-in', () => {
     expect(r1.status).toBe(200);
     expect(r1.body.access_token).not.toBe(t.access_token);
     await db.query(`UPDATE oauth_token SET replaced_at = now() - interval '10 minutes' WHERE replaced_at IS NOT NULL`);
+    // r1's answer counts as lost while its new refresh token was never used: the old one works once more.
     const r2 = await request(app).post('/token').type('form').send({ grant_type: 'refresh_token', refresh_token: t.refresh_token, client_id: id });
-    expect(r2.status).toBe(400);
+    expect(r2.status).toBe(200);
+    const lostOne = await request(app).post('/token').type('form').send({ grant_type: 'refresh_token', refresh_token: r1.body.refresh_token, client_id: id });
+    expect(lostOne.status).toBe(400);
+    // Once the new refresh token has been used, the old one is dead for good.
+    const r3 = await request(app).post('/token').type('form').send({ grant_type: 'refresh_token', refresh_token: r2.body.refresh_token, client_id: id });
+    expect(r3.status).toBe(200);
+    await db.query(`UPDATE oauth_token SET replaced_at = now() - interval '10 minutes' WHERE replaced_at IS NOT NULL`);
+    const r4 = await request(app).post('/token').type('form').send({ grant_type: 'refresh_token', refresh_token: t.refresh_token, client_id: id });
+    expect(r4.status).toBe(400);
+  });
+  it('a token from before replaced_by: matched by time when its replacement was never used', async () => {
+    await db.query(`UPDATE oauth_token SET revoked = true WHERE client_id = $1`, [APP_CLIENT_ID]);
+    const t = await tokens(APP_CLIENT_ID, 'daily10://auth', 'https://d10.test/api');
+    const r1 = await request(app).post('/token').type('form').send({ grant_type: 'refresh_token', refresh_token: t.refresh_token, client_id: APP_CLIENT_ID });
+    expect(r1.status).toBe(200);
+    await db.query(`UPDATE oauth_token SET replaced_by = NULL, replaced_at = now() - interval '10 minutes' WHERE replaced_at IS NOT NULL`);
+    await db.query(`UPDATE oauth_token SET expires_at = expires_at - interval '10 minutes' WHERE kind = 'refresh' AND replaced_at IS NULL AND revoked = false AND client_id = $1`, [APP_CLIENT_ID]);
+    const r2 = await request(app).post('/token').type('form').send({ grant_type: 'refresh_token', refresh_token: t.refresh_token, client_id: APP_CLIENT_ID });
+    expect(r2.status).toBe(200);
   });
   it('the phone app may only return to Expo Go or daily10://', async () => {
     const { challenge } = pkce();

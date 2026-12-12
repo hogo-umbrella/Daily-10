@@ -107,7 +107,38 @@ async function issueTokens(db: Db, clientId: string, resource: string, scope: st
             ($2, 'refresh', $3, $4, $5, now() + make_interval(secs => $7))`,
     [sha256(access), sha256(refresh), clientId, resource, scope, ACCESS_TTL_S, refreshTtl],
   );
-  return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_TTL_S, refresh_token: refresh, scope };
+  return {
+    body: { access_token: access, token_type: 'Bearer', expires_in: ACCESS_TTL_S, refresh_token: refresh, scope },
+    refreshHash: sha256(refresh),
+  };
+}
+
+/**
+ * A refresh token that was already exchanged may be used again only when the answer to that
+ * exchange evidently never arrived: the token it was replaced by has itself never been used.
+ * That replacement is then withdrawn. (12 Dec 2026: the phone lost the answer once, when the
+ * free server was waking up, and was signed out for good.) Tokens from before replaced_by existed
+ * are matched by time: the client's refresh token issued within seconds of the exchange.
+ */
+async function unusedReplacement(
+  db: Db,
+  t: { token_hash: string; client_id: string; resource: string; replaced_at: Date | string; replaced_by: string | null },
+): Promise<string | null> {
+  const ttl = t.client_id === APP_CLIENT_ID ? REFRESH_TTL_S.app : REFRESH_TTL_S.other;
+  const { rows } = t.replaced_by
+    ? await db.query<{ token_hash: string; replaced_at: Date | null; revoked: boolean }>(
+        `SELECT token_hash, replaced_at, revoked FROM oauth_token WHERE token_hash = $1`,
+        [t.replaced_by],
+      )
+    : await db.query<{ token_hash: string; replaced_at: Date | null; revoked: boolean }>(
+        `SELECT token_hash, replaced_at, revoked FROM oauth_token
+         WHERE kind = 'refresh' AND client_id = $1 AND resource = $2 AND token_hash <> $3 AND NOT revoked
+           AND expires_at - make_interval(secs => $4) BETWEEN $5::timestamptz - interval '5 seconds' AND $5::timestamptz + interval '5 seconds'`,
+        [t.client_id, t.resource, t.token_hash, ttl, new Date(t.replaced_at).toISOString()],
+      );
+  if (rows.length !== 1) return null;
+  const next = rows[0];
+  return !next.revoked && next.replaced_at === null ? next.token_hash : null;
 }
 
 /** Look up an access token. Returns null when unknown, expired or revoked. */
@@ -390,25 +421,33 @@ export function oauthRouter(db: Db, config: Config, google: GoogleVerifier): Rou
       if (!c || c.client_id !== client.client_id || c.redirect_uri !== b.redirect_uri) return fail(400, 'invalid_grant', 'The code is not valid.');
       if (s256(b.code_verifier) !== c.code_challenge) return fail(400, 'invalid_grant', 'PKCE check failed.');
       if (wantResource && wantResource !== c.resource) return fail(400, 'invalid_target', 'Resource does not match.');
-      return void res.json(await issueTokens(db, client.client_id, c.resource, c.scope));
+      return void res.json((await issueTokens(db, client.client_id, c.resource, c.scope)).body);
     }
 
     if (b.grant_type === 'refresh_token') {
       if (!b.refresh_token) return fail(400, 'invalid_request', 'refresh_token is required.');
-      const { rows } = await db.query<{ token_hash: string; client_id: string; resource: string; scope: string; replaced_at: Date | null }>(
-        `SELECT token_hash, client_id, resource, scope, replaced_at FROM oauth_token
+      const { rows } = await db.query<{
+        token_hash: string; client_id: string; resource: string; scope: string; replaced_at: Date | null; replaced_by: string | null;
+      }>(
+        `SELECT token_hash, client_id, resource, scope, replaced_at, replaced_by FROM oauth_token
          WHERE token_hash = $1 AND kind = 'refresh' AND revoked = false AND expires_at > now()`,
         [sha256(b.refresh_token)],
       );
       const t = rows[0];
       if (!t || t.client_id !== client.client_id) return fail(400, 'invalid_grant', 'The refresh token is not valid.');
       // Rotation: a used refresh token stops working, with a short grace for a lost response.
-      if (t.replaced_at && Date.now() - new Date(t.replaced_at).getTime() > ROTATION_GRACE_S * 1000) {
-        return fail(400, 'invalid_grant', 'The refresh token was already used.');
-      }
       if (wantResource && wantResource !== t.resource) return fail(400, 'invalid_target', 'Resource does not match.');
-      await db.query('UPDATE oauth_token SET replaced_at = COALESCE(replaced_at, now()) WHERE token_hash = $1', [t.token_hash]);
-      return void res.json(await issueTokens(db, client.client_id, t.resource, t.scope));
+      if (t.replaced_at && Date.now() - new Date(t.replaced_at).getTime() > ROTATION_GRACE_S * 1000) {
+        const lost = await unusedReplacement(db, { ...t, replaced_at: t.replaced_at });
+        if (!lost) return fail(400, 'invalid_grant', 'The refresh token was already used.');
+        await db.query(`UPDATE oauth_token SET revoked = true WHERE token_hash = $1`, [lost]);
+      }
+      const issued = await issueTokens(db, client.client_id, t.resource, t.scope);
+      await db.query('UPDATE oauth_token SET replaced_at = COALESCE(replaced_at, now()), replaced_by = $2 WHERE token_hash = $1', [
+        t.token_hash,
+        issued.refreshHash,
+      ]);
+      return void res.json(issued.body);
     }
 
     return fail(400, 'unsupported_grant_type', 'Use authorization_code or refresh_token.');
