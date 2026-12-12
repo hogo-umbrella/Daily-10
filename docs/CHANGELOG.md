@@ -1,5 +1,8 @@
 # Changelog
 
+## Sign-in fix — 12 Dec 2026
+- Sign-in (phone app and Claude) stopped after Allow: the browser protection `form-action 'self'` from the security update also blocked the redirect back to the app (daily10://auth) or Claude, so the first tap did nothing and a second said "This sign-in has expired". That rule is removed; the other protections stay.
+
 ## Okido, steps 2 to 6: Okido across the app — 12 Dec 2026
 - First page: the owner's chosen title (tilted Okido with a black underline), drawn from SVG.
 - Today: one Okido line under the card, by priority: yesterday's highlight is open (To today), not synced (Retry), Claude added tasks (Show), back after three or more days (Open Next), no highlight yet (Choose one: lists every open line on the card, habits and repeating tasks included, scrolls), first-days tips. Nothing else to say means no line.

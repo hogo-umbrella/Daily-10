@@ -17,7 +17,9 @@ export function buildApp(db: Db, config: Config, google: GoogleVerifier) {
   // site), HTTPS only, no content-type guessing, no address leaking to other sites.
   app.use((_req, res, next) => {
     res.setHeader('X-Frame-Options', 'DENY');
-    res.setHeader('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    // No form-action here: after Allow, /consent redirects to the app (daily10://auth) or to Claude,
+    // and browsers apply form-action to that redirect too, which silently blocked the sign-in.
+    res.setHeader('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'none'");
     res.setHeader('Strict-Transport-Security', 'max-age=31536000');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');

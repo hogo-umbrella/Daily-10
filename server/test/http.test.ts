@@ -151,6 +151,8 @@ describe('sign-in', () => {
     const r = await request(app).get('/');
     expect(r.headers['x-frame-options']).toBe('DENY');
     expect(r.headers['content-security-policy']).toContain("frame-ancestors 'none'");
+    // form-action would block the redirect after Allow back to daily10://auth or to Claude.
+    expect(r.headers['content-security-policy']).not.toContain('form-action');
     expect(r.headers['strict-transport-security']).toBeTruthy();
   });
   it('registering is speed-limited per address', async () => {
