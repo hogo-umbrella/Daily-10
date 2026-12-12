@@ -4,6 +4,7 @@
 - Keys on Today (design page "Mouse and keyboard"): ← → day before / after, T today, ↑ ↓ point at a line (green 2 px ring), Space done / not done, Enter opens the task sheet, Alt ↑ ↓ moves the line, ⌫ deletes it (Undo for 5 seconds), N types a new task (Enter adds it, Esc stops typing), ⌘Z (Ctrl+Z) undoes while the bar shows, Esc forgets the pointed line. 1 2 3 go to Today, Later, Progress; M opens the Menu. Keys only work outside text fields and while no sheet is open. Rules in src/lib/webKeys.ts, with tests.
 - Mouse: pointing at a line tints it faintly and shows Done, Open and a grip that drags the line up or down straight away. ‹ › next to the date go a day back or forward; Today appears on any other day. The task sheet has a Close (×) button; Esc closes it too.
 - Not yet: the ? list of keys, day addresses (/day/…), the 0.15 s tick, the darker orange and the laptop layout (step 6).
+- Website first page: "Continue with Google" now sits right under the card at any window height, instead of at the bottom of the window (owner, 12 Dec 2026).
 - A second tab of okidooo.be no longer stays blank: it says "Okido is open in another tab" and opens by itself once that tab is closed (the browser lets one tab at a time use the database; src/data/tabLock.ts).
 - Web: changed. Phone: same (all of it shows on the website only).
 
