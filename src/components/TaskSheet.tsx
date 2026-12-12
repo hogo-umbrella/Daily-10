@@ -1,10 +1,12 @@
 import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { HIGHLIGHT_SWAP, TOMORROW_NUDGE } from '@/lib/okidoTasks';
 import type { RepeatPattern } from '@/lib/repeat';
 import type { MoveTarget } from '@/lib/tasks';
 import { colors, fonts, layout } from '@/theme';
 import { PrimaryButton } from './Buttons';
 import { MoveDatePanel } from './MoveDatePanel';
+import { OkidoPanel } from './Okido';
 import { RepeatPanel } from './RepeatPanel';
 import { Sheet } from './Sheet';
 import { Switch } from './Switch';
@@ -23,9 +25,19 @@ type Props = {
   onClose: () => void;
   onRename?: (text: string) => void;
   highlight?: boolean;
-  /** "<Day> already has a highlight: <name>. One highlight a day." */
-  highlightError?: string | null;
   onHighlight?: (on: boolean) => void;
+  /**
+   * Okido 11: the switch was turned on while the day already has a highlight. The alert
+   * panel "One highlight a day. Swap it?" shows under the switch (in place of the old error).
+   */
+  highlightConflict?: boolean;
+  onSwapHighlight?: () => void;
+  onKeepHighlight?: () => void;
+  /**
+   * Okido 15: "Fourth time to tomorrow." when this task was moved to tomorrow three times or
+   * more. Tomorrow then shows the panel first; "Move anyway" moves it, "Make it smaller" opens Rename.
+   */
+  tomorrowNudge?: string | null;
   /** Right side of "Repeat…", e.g. "Never", "Every month on the 1st". */
   repeatText?: string;
   /** The day the Repeat choices are worked out from, the current rule, and saving it. */
@@ -59,6 +71,7 @@ export function TaskSheet(props: Props) {
   const [shownFor, setShownFor] = useState<string | null>(null);
   const [repeatOpen, setRepeatOpen] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
+  const [nudgeOpen, setNudgeOpen] = useState(false);
 
   // Start fresh each time the sheet opens for a task.
   const key = visible ? name : null;
@@ -67,7 +80,19 @@ export function TaskSheet(props: Props) {
     setEditing(false);
     setRepeatOpen(false);
     setDateOpen(false);
+    setNudgeOpen(false);
   }
+
+  const startRename = () => {
+    draft.current = name;
+    setEditing(true);
+  };
+
+  const onChip = (key: MoveTarget) => {
+    if (key === 'date') setDateOpen(true);
+    else if (key === 'tomorrow' && props.tomorrowNudge) setNudgeOpen(true);
+    else props.onMove?.(key);
+  };
 
   const saveRename = () => {
     if (!editing) return;
@@ -139,10 +164,7 @@ export function TaskSheet(props: Props) {
         )}
         {props.onRename && kind !== 'habit' && !editing ? (
           <Pressable
-            onPress={() => {
-              draft.current = name;
-              setEditing(true);
-            }}
+            onPress={startRename}
             accessibilityRole="button"
             accessibilityLabel={`Rename ${name}`}
             hitSlop={{ left: 8, right: 8 }}
@@ -173,10 +195,15 @@ export function TaskSheet(props: Props) {
                   accessibilityLabel="Today’s highlight"
                 />
               </View>
-              {props.highlightError ? (
-                <Text style={styles.error} accessibilityLiveRegion="polite">
-                  {props.highlightError}
-                </Text>
+              {props.highlightConflict ? (
+                <View style={styles.panel} accessibilityLiveRegion="polite">
+                  <OkidoPanel
+                    mood="alert"
+                    text={HIGHLIGHT_SWAP.text}
+                    primary={{ label: HIGHLIGHT_SWAP.primary, onPress: () => props.onSwapHighlight?.() }}
+                    secondary={{ label: HIGHLIGHT_SWAP.secondary, onPress: () => props.onKeepHighlight?.() }}
+                  />
+                </View>
               ) : null}
             </>
           ) : null}
@@ -195,7 +222,7 @@ export function TaskSheet(props: Props) {
             {props.moveTargets.map((m) => (
               <Pressable
                 key={m.key}
-                onPress={() => (m.key === 'date' ? setDateOpen(true) : props.onMove?.(m.key))}
+                onPress={() => onChip(m.key)}
                 accessibilityRole="button"
                 accessibilityLabel={`Move to ${m.label}`}
                 style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
@@ -204,6 +231,29 @@ export function TaskSheet(props: Props) {
               </Pressable>
             ))}
           </View>
+        </View>
+      ) : null}
+
+      {nudgeOpen && props.tomorrowNudge ? (
+        <View accessibilityLiveRegion="polite">
+          <OkidoPanel
+            mood="unimpressed"
+            text={props.tomorrowNudge}
+            primary={{
+              label: TOMORROW_NUDGE.primary,
+              onPress: () => {
+                setNudgeOpen(false);
+                startRename();
+              },
+            }}
+            secondary={{
+              label: TOMORROW_NUDGE.secondary,
+              onPress: () => {
+                setNudgeOpen(false);
+                props.onMove?.('tomorrow');
+              },
+            }}
+          />
         </View>
       ) : null}
 
@@ -278,14 +328,7 @@ const styles = StyleSheet.create({
   value: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   valueText: { flexShrink: 1, fontFamily: fonts.ui400, fontSize: 14, color: colors.ink },
   chevron: { fontFamily: fonts.ui400, fontSize: 18, color: colors.ink },
-  error: {
-    marginTop: -2,
-    marginBottom: 6,
-    fontFamily: fonts.ui400,
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.mutedStrong,
-  },
+  panel: { marginTop: 2, marginBottom: 6 },
   chips: { flexDirection: 'row', gap: 8, flexShrink: 1, flexWrap: 'wrap', justifyContent: 'flex-end' },
   chip: {
     height: 44,

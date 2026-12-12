@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, layout } from '@/theme';
 import { SecondaryButton, TextButton } from './Buttons';
@@ -14,18 +15,23 @@ type Props = {
    * With it, Cancel becomes plain text (App-Task-Sheet, third phone).
    */
   extra?: { label: string; onPress: () => void };
+  /** Shown before the title (Okido 12: the flat alert Okido). */
+  icon?: ReactNode;
 };
 
 /** Centred question that asks first (App-Later-Someday: "Delete this project?"). */
-export function ConfirmDialog({ visible, title, text, confirmLabel, onConfirm, onCancel, extra }: Props) {
+export function ConfirmDialog({ visible, title, text, confirmLabel, onConfirm, onCancel, extra, icon }: Props) {
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onCancel} statusBarTranslucent>
       <View style={styles.dim}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} accessibilityLabel="Cancel" />
         <View style={styles.card} accessibilityViewIsModal>
-          <Text style={styles.title} accessibilityRole="header">
-            {title}
-          </Text>
+          <View style={styles.titleRow}>
+            {icon}
+            <Text style={styles.title} accessibilityRole="header">
+              {title}
+            </Text>
+          </View>
           <Text style={styles.text}>{text}</Text>
           <View style={styles.buttons}>
             {extra ? <SecondaryButton label={extra.label} onPress={extra.onPress} /> : null}
@@ -58,7 +64,8 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     gap: 10,
   },
-  title: { fontFamily: fonts.serif500, fontSize: 22, color: colors.ink },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  title: { flexShrink: 1, fontFamily: fonts.serif500, fontSize: 22, color: colors.ink },
   text: { fontFamily: fonts.ui400, fontSize: 14, lineHeight: 20, color: colors.mutedStrong },
   buttons: { gap: 10, marginTop: 8 },
   danger: {

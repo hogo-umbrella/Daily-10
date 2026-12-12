@@ -1,8 +1,8 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
 import { PrimaryButton, SecondaryButton, TextButton } from '@/components/Buttons';
+import { OkidoLarge, OkidoLine } from '@/components/Okido';
 import { Screen } from '@/components/Screen';
 import { UndoBar } from '@/components/UndoBar';
 import { menu, notifyChanged, repo, review, useTodayKey } from '@/data';
@@ -16,6 +16,7 @@ import {
   type HabitReviewRow,
 } from '@/lib/review';
 import { formatShortDay } from '@/lib/dates';
+import { pickHabitNudge, weekReviewedMood, weekReviewedText } from '@/lib/okidoReview';
 import type { Task } from '@/lib/types';
 import { colors, fonts, layout, scoreColours } from '@/theme';
 
@@ -183,6 +184,8 @@ const DOT_WORDS: Record<DayDot, string> = { done: 'done', missed: 'missed', none
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 function HabitReview({ monday, rows, onNext }: { monday: string; rows: HabitReviewRow[]; onNext: () => void }) {
+  // Okido 16: under the habit done on the smallest share of its days, when under half.
+  const nudge = useMemo(() => pickHabitNudge(rows), [rows]);
   return (
     <View style={styles.flex}>
       <ScrollView style={styles.flex} contentContainerStyle={{ paddingBottom: 16 }} showsVerticalScrollIndicator={false}>
@@ -193,8 +196,8 @@ function HabitReview({ monday, rows, onNext }: { monday: string; rows: HabitRevi
         <View style={{ height: 14 }} />
         {rows.length === 0 ? <Text style={[styles.habitRow, styles.empty]}>No habit lines this week.</Text> : null}
         {rows.map((r) => (
+          <View key={r.habitId}>
           <View
-            key={r.habitId}
             style={styles.habitRow}
             accessible
             accessibilityLabel={`${r.name}, ${r.done} of ${r.planned}, ${r.colour === 'green' ? 'on track' : r.colour === 'orange' ? 'a bit behind' : 'behind'}. ${r.days
@@ -214,6 +217,20 @@ function HabitReview({ monday, rows, onNext }: { monday: string; rows: HabitRevi
                 {r.done}/{r.planned}
               </Text>
             </View>
+          </View>
+          {nudge?.habitId === r.habitId ? (
+            <View style={styles.nudge}>
+              <OkidoLine
+                mood="unimpressed"
+                text={nudge.text}
+                action={{
+                  label: 'Adjust',
+                  // The habit's rhythm, with the lower number filled in (saved only on Save).
+                  onPress: () => router.push(`/menu/habit?id=${r.habitId}&from=review&suggest=${nudge.lower}` as Href),
+                }}
+              />
+            </View>
+          ) : null}
           </View>
         ))}
         <View style={styles.endLine} />
@@ -316,18 +333,18 @@ function TaskScreen({
 function Reviewed({ monday, today }: { monday: string; today: string }) {
   const summary = useMemo(() => review.weekSummary(monday, today), [monday, today]);
   const words = summary.colour === 'green' ? 'on track' : summary.colour === 'orange' ? 'a bit behind' : 'behind';
+  // Okido A7 replaces the coloured ring; its mood follows the ring's colour.
+  const mood = weekReviewedMood(summary.colour);
+  const text = weekReviewedText(mood);
   return (
     <View style={styles.flex}>
       <View style={styles.flex} />
-      <View style={styles.reviewedBlock}>
-        <View accessible accessibilityLabel={`This week’s ring: ${words}, ${summary.done} of ${summary.planned} habit lines`}>
-          <Svg width={190} height={190} viewBox="0 0 190 190">
-            <Circle cx={95} cy={95} r={77.8} fill="none" stroke={scoreColours[summary.colour]} strokeWidth={30.4} />
-          </Svg>
-        </View>
-        <Text style={styles.reviewedTitle} accessibilityRole="header">
-          Week reviewed
-        </Text>
+      <View
+        style={styles.reviewedBlock}
+        accessible
+        accessibilityLabel={`${text.title}. ${text.subtext ? `${text.subtext} ` : ''}This week: ${words}, ${summary.done} of ${summary.planned} habit lines.`}
+      >
+        <OkidoLarge mood={mood} size={190} title={text.title} subtext={text.subtext ?? undefined} titleSize={28} />
       </View>
       <View style={styles.flex} />
       <PrimaryButton label="Back to Today" onPress={() => router.dismissTo('/today' as Href)} />
@@ -411,7 +428,7 @@ const styles = StyleSheet.create({
   dayText: { fontFamily: fonts.ui500, fontSize: 15, color: colors.ink },
   dayTextOn: { fontFamily: fonts.ui600, color: colors.card },
 
-  reviewedBlock: { alignItems: 'center', gap: 44 },
-  reviewedTitle: { fontFamily: fonts.serif500, fontSize: 28, color: colors.ink },
+  reviewedBlock: { alignItems: 'center' },
+  nudge: { marginTop: -12, paddingBottom: 2 },
   undo: { position: 'absolute', left: layout.padX, right: layout.padX, bottom: 90 },
 });

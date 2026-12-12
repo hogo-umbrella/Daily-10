@@ -1,5 +1,16 @@
 # Changelog
 
+## Okido, steps 2 to 6: Okido across the app — 12 Dec 2026
+- First page: the owner's chosen title (tilted Okido with a black underline), drawn from SVG.
+- Today: one Okido line under the card, by priority: yesterday's highlight is open (To today), not synced (Retry), Claude added tasks (Show), back after three or more days (Open Next), no highlight yet (Choose one: lists every open line on the card, habits and repeating tasks included, scrolls), first-days tips. Nothing else to say means no line.
+- A1 ("{n} lines are still free today.") is dropped by the owner: Okido never shows it. A3 ("due tomorrow") is skipped.
+- Toasts: Okido in the tick toast, "Highlight done", "<task> repeats · Back …" after setting a repeat (the task sheet now closes then). All done: the 3D Okido under the card.
+- Later: fed-up Okido on the waiting-over-a-week row, "Nothing has waited over a week." after clearing it, empty Next and Someday with the 3D Okido, an idea parked six months or more (Pick up). Project card: "No step ticked in three weeks." Later switches tab when Today asks.
+- Task sheet: "One highlight a day. Swap it?" (Swap / Keep) instead of the error; "Fourth time to tomorrow." (Make it smaller / Move anyway) from the fourth move. Repeating-task delete dialog: Okido and "Stopping removes every future one."
+- Weekly review: Okido replaces the ring on Week reviewed (happy, calm or sad); habit review suggests fewer days for a habit done on under half its days (Adjust pre-fills, saves only on Save). Milestone card: the 3D Okido.
+- Data (migration 8, local only, never sent to the server): when a project step was ticked, when a task went into Someday, how often a task moved to tomorrow. Items 13, 14 and 15 count from this version on.
+- Item 8 ("project is done" / Close this project) is on hold until the owner decides.
+
 ## Okido, step 1: name, icon and first page — 12 Dec 2026
 - The app is now called Okido: name under the icon, notifications, Account and data, export file, and the server's pages and Claude connector ("Okido (formerly Daily 10)"). The places where "Daily 10" stays on purpose are listed at the top of docs/09-okido.md.
 - New app icon (Okido, calm) and launch screen (Okido in 3D).

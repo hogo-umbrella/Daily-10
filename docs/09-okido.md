@@ -3,6 +3,8 @@ reference images are in design/okido/. Owner's decisions on 12 Dec 2026:
 - Build step by step: one phase at a time, owner checks each before the next.
 - A3 ("due tomorrow") is skipped: tasks have no due date. Items 13, 14 and 15 get the data they need
   recorded from now on (step last ticked, date into Someday, times moved to tomorrow).
+- A1 ("{n} lines are still free today.") is dropped (owner, 12 Dec 2026): Okido never shows it. With
+  nothing else to say, Today shows no Okido line.
 - The Claude connection is renamed to Okido too (server texts and connector name).
 - The web, laptop and tablet designs get Okido as well (design only for now).
 Places where "Daily 10" stays on purpose: the bundle identifier (com.rindertdalstra.daily10), the Expo
@@ -124,7 +126,7 @@ Each item in `okido-lines.json` has a `phase`. Build in this order.
 | Phase | What | Items |
 |---|---|---|
 | 1 | Foundation: add the assets, build the four components, set the new app icon, change the display name to Okido, update the welcome screen | A9 |
-| 2 | Today: the line with its priority order, and the toasts | A1, A2, A3, A4, 1, 2, 3, 4, 6, 17, 18 |
+| 2 | Today: the line with its priority order, and the toasts | A2, A3, A4, 1, 2, 3, 4, 6, 17, 18 |
 | 3 | Later and projects | A5, A6, 7, 8, 9, 13, 14 |
 | 4 | Sheets and dialogs | 11, 12, 15 |
 | 5 | Weekly review and milestone | A7, A8, 16 |

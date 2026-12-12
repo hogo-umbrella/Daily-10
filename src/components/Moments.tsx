@@ -7,7 +7,7 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 import type { OkidoMood } from '@/lib/okido';
 import { MOMENT_MS } from '@/lib/progress';
-import { OkidoToastIcon } from './Okido';
+import { OkidoImage, OkidoToastIcon } from './Okido';
 import { colors, fonts } from '@/theme';
 
 /** mood: Okido in the bar (happy after a tick, calm after setting a repeat). */
@@ -79,11 +79,17 @@ export function MilestoneCard({
 }) {
   return (
     <View style={styles.card} accessibilityRole="summary">
-      <View style={styles.cardHead} accessible accessibilityLabel={name}>
-        <RingsIcon />
-        <Text style={styles.cardName}>{name}</Text>
+      {/* Okido A8: the 3D happy Okido at the top right of the card (04-other-moments, phone 4). */}
+      <View style={styles.okidoCorner} pointerEvents="none">
+        <OkidoImage mood="happy" size={92} force3d decorative />
       </View>
-      <Text style={styles.cardTitle}>{title}</Text>
+      <View style={styles.besideOkido}>
+        <View style={styles.cardHead} accessible accessibilityLabel={name}>
+          <RingsIcon />
+          <Text style={styles.cardName}>{name}</Text>
+        </View>
+        <Text style={styles.cardTitle}>{title}</Text>
+      </View>
       <Text style={styles.cardSub}>{sub}</Text>
       <View style={{ flexDirection: 'row', paddingTop: 4 }}>
         <Pressable
@@ -119,6 +125,8 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.ui600, fontSize: 15, color: colors.bg },
   sub: { fontFamily: fonts.ui400, fontSize: 13, color: colors.bg, opacity: 0.75 },
   card: { backgroundColor: colors.green, borderRadius: 10, padding: 18, gap: 10 },
+  okidoCorner: { position: 'absolute', top: 8, right: 10 },
+  besideOkido: { gap: 10, paddingRight: 86 },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   cardName: { fontFamily: fonts.ui400, fontSize: 13, color: colors.bg, opacity: 0.85 },
   cardTitle: { fontFamily: fonts.serif500, fontSize: 22, lineHeight: 27.5, color: colors.bg },

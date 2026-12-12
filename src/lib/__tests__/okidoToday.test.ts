@@ -1,4 +1,5 @@
 import {
+  highlightChoices,
   claudeShowTarget,
   lineFor,
   numberWord,
@@ -11,7 +12,7 @@ import {
 import { OKIDO_LIMITS } from '../okido';
 import { backPhrase, type RepeatPattern } from '../repeat';
 
-const open = (n: number, extra: Partial<{ done: boolean; isHabit: boolean; highlight: boolean }> = {}) =>
+const open = (n: number, extra: Partial<{ done: boolean; isHabit: boolean; highlight: boolean; skipped: boolean }> = {}) =>
   Array.from({ length: n }, () => ({ done: false, isHabit: false, highlight: false, ...extra }));
 
 const facts = (f: Partial<TodayFacts> = {}): TodayFacts => ({
@@ -47,7 +48,7 @@ describe('the Okido line on Today', () => {
     expect(pickTodayOkido(facts({ isToday: false, syncFailed: true }))).toBeNull();
   });
 
-  it('follows the priority 17, 18, 2, 4, 1, 5, A1', () => {
+  it('follows the priority 17, 18, 2, 4, 1, 5 (no A1)', () => {
     const all: Partial<TodayFacts> = {
       yesterdayHighlightOpen: true,
       syncFailed: true,
@@ -62,8 +63,8 @@ describe('the Okido line on Today', () => {
     expect(lineId({ ...all, yesterdayHighlightOpen: false, syncFailed: false })).toBe('2');
     expect(lineId({ ...all, yesterdayHighlightOpen: false, syncFailed: false, claudeAdded: 0 })).toBe('4');
     expect(lineId({ ...all, yesterdayHighlightOpen: false, syncFailed: false, claudeAdded: 0, nextCount: 0 })).toBe('1');
-    expect(lineId({ lines: open(3, { isHabit: true }), daysSinceInstall: 0 })).toBe('5');
-    expect(lineId({ lines: open(3, { isHabit: true }) })).toBe('A1');
+    expect(lineId({ lines: [...open(2), { done: false, isHabit: false, highlight: true }], daysSinceInstall: 0 })).toBe('5');
+    expect(lineId({ lines: [...open(2), { done: false, isHabit: false, highlight: true }] })).toBeNull();
   });
 
   it('writes the texts as in okido-lines.json, with numbers as words', () => {
@@ -75,12 +76,11 @@ describe('the Okido line on Today', () => {
     expect(lineFor('2', facts({ claudeAdded: 1 }))?.text).toBe('Claude added a task.');
     expect(lineFor('4', facts({ daysSincePreviousOpen: 3, nextCount: 5 }))?.text).toBe('Five tasks waited in Next.');
     expect(lineFor('1', facts({ lines: open(2) }))?.action?.label).toBe('Choose one');
-    expect(lineFor('A1', facts({ lines: open(7, { isHabit: true }) }))?.text).toBe('Three lines are still free today.');
   });
 
   it('keeps every line within its limit', () => {
     const f = facts({ yesterdayHighlightOpen: true, syncFailed: true, claudeAdded: 11, daysSincePreviousOpen: 9, nextCount: 12, lines: [] });
-    for (const id of ['17', '18', '2', '4', '1', '5', 'A1'] as const) {
+    for (const id of ['17', '18', '2', '4', '1', '5'] as const) {
       const l = lineFor(id, { ...f, daysSinceInstall: 1 });
       if (!l) continue;
       expect(l.text.length).toBeLessThanOrEqual(l.action ? OKIDO_LIMITS.withAction : OKIDO_LIMITS.withoutAction);
@@ -95,10 +95,11 @@ describe('the Okido line on Today', () => {
     expect(lineFor('4', facts({ daysSincePreviousOpen: 3, nextCount: 5, nextSeenToday: true }))).toBeNull();
   });
 
-  it('1: tasks but no highlight; habit lines alone do not count', () => {
+  it('1: open lines but no highlight; habit lines count too', () => {
     expect(lineFor('1', facts({ lines: open(2) }))).not.toBeNull();
     expect(lineFor('1', facts({ lines: [...open(2), { done: false, isHabit: false, highlight: true }] }))).toBeNull();
-    expect(lineFor('1', facts({ lines: open(2, { isHabit: true }) }))).toBeNull();
+    expect(lineFor('1', facts({ lines: open(2, { isHabit: true }) }))).not.toBeNull();
+    expect(lineFor('1', facts({ lines: open(2, { isHabit: true, skipped: true }) }))).toBeNull();
     expect(lineFor('1', facts({ lines: open(2, { done: true }) }))).toBeNull();
   });
 
@@ -110,10 +111,9 @@ describe('the Okido line on Today', () => {
     expect(lineFor('5', facts({ daysSinceInstall: null }))).toBeNull();
   });
 
-  it('A1: before the first tick, with at least three free lines', () => {
-    expect(lineFor('A1', facts({ lines: open(8, { isHabit: true }) }))).toBeNull();
-    expect(lineFor('A1', facts({ lines: [...open(2, { isHabit: true }), { done: true, isHabit: true, highlight: false }] }))).toBeNull();
-    expect(lineFor('A1', facts({ lines: [] }))?.text).toBe('Ten lines are still free today.');
+  it('A1 is gone: nothing else applies, so no line', () => {
+    expect(lineId({ lines: [] })).toBeNull();
+    expect(lineId({ lines: [...open(2), { done: false, isHabit: false, highlight: true }] })).toBeNull();
   });
 
   it('A4: every line done shows "All n done." instead of a line', () => {
@@ -122,7 +122,19 @@ describe('the Okido line on Today', () => {
       title: 'All nine done.',
       subtext: 'Nice day. See you tomorrow.',
     });
-    expect(lineId({ lines: [] })).toBe('A1');
+  });
+});
+
+describe('highlightChoices', () => {
+  it('lists every open line in card order, habits included; done and skipped left out', () => {
+    const lines = [
+      { id: 'a', done: false, habit: true },
+      { id: 'b', done: true },
+      { id: 'c', done: false, skipped: true, habit: true },
+      { id: 'd', done: false },
+      { id: 'e', done: false, repeat: true },
+    ];
+    expect(highlightChoices(lines).map((l) => l.id)).toEqual(['a', 'd', 'e']);
   });
 });
 

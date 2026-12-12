@@ -596,6 +596,24 @@ export function setHighlight(id: string, on: boolean): HighlightCheck {
   return { ok: true };
 }
 
+/**
+ * Okido 11, "Swap": this task becomes its day's highlight and the other one loses the switch.
+ */
+export function swapHighlight(id: string) {
+  const t = getDb().getFirstSync<TaskRow>('SELECT * FROM task WHERE id = ?', id);
+  if (!t || !t.date || t.list !== 'day') return;
+  const now = nowIso();
+  getDb().withTransactionSync(() => {
+    getDb().runSync(
+      `UPDATE task SET is_highlight = 0, updated_at = ? WHERE list = 'day' AND date = ? AND is_highlight = 1 AND deleted_at IS NULL AND id != ?`,
+      now,
+      t.date,
+      id,
+    );
+    getDb().runSync('UPDATE task SET is_highlight = 1, updated_at = ? WHERE id = ?', now, id);
+  });
+}
+
 // ---------- birthdays ----------
 
 /** age: what they turn in this day's year, null without a birth year. */

@@ -38,14 +38,16 @@ type ImageProps = {
   onDark?: boolean;
   /** Hide from screen readers when the sentence beside it already says everything. */
   decorative?: boolean;
+  /** Use the 3D character below 96 points, where okido-lines.json asks for it (A8, 92 pt). */
+  force3d?: boolean;
 };
 
 /** One Okido image, in the right version and drawn size. */
-export function OkidoImage({ mood, size, onDark, decorative }: ImageProps) {
-  const flat = isFlat(size);
+export function OkidoImage({ mood, size, onDark, decorative, force3d }: ImageProps) {
+  const flat = !force3d && isFlat(size);
   const tile = flat && mood === 'calm' && !onDark;
   const source = flat ? (tile ? FLAT.calmTile : FLAT[mood]) : THREE_D[mood];
-  const drawn = drawnSize(size, { tile });
+  const drawn = flat ? drawnSize(size, { tile }) : size;
   return (
     <Image
       source={source}
@@ -118,7 +120,7 @@ type PanelProps = {
   secondary: PanelButton;
 };
 
-/** Form 3, the panel: a small box inside a sheet or dialog the user already opened. */
+/** Form 3, the panel: a small box inside a sheet or dialog the user already opened. The primary button is on the left (07, 08). */
 export function OkidoPanel({ mood, text, primary, secondary }: PanelProps) {
   return (
     <View style={panel.box}>
@@ -131,20 +133,20 @@ export function OkidoPanel({ mood, text, primary, secondary }: PanelProps) {
       <View style={panel.buttons}>
         <Pressable
           accessibilityRole="button"
-          onPress={secondary.onPress}
-          style={({ pressed }) => [panel.button, panel.secondary, pressed && { opacity: 0.7 }]}
-        >
-          <Text style={[panel.buttonText, { color: colors.ink }]} maxFontSizeMultiplier={1.3}>
-            {secondary.label}
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
           onPress={primary.onPress}
           style={({ pressed }) => [panel.button, panel.primary, pressed && { opacity: 0.85 }]}
         >
           <Text style={[panel.buttonText, { color: colors.card }]} maxFontSizeMultiplier={1.3}>
             {primary.label}
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={secondary.onPress}
+          style={({ pressed }) => [panel.button, panel.secondary, pressed && { opacity: 0.7 }]}
+        >
+          <Text style={[panel.buttonText, { color: colors.ink }]} maxFontSizeMultiplier={1.3}>
+            {secondary.label}
           </Text>
         </Pressable>
       </View>

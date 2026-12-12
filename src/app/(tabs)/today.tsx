@@ -56,7 +56,8 @@ import { syncNow, useSyncStatus } from "@/data/sync";
 import { addDays, formatDayTitle, fromDateKey } from "@/lib/dates";
 import { milestoneText, momentText, shouldShowMoment } from "@/lib/progress";
 import { rowNote } from "@/lib/later";
-import { claudeShowTarget, pickTodayOkido, tickToast, type TodayLineId } from "@/lib/okidoToday";
+import { isMoveToTomorrow, tomorrowNudge } from "@/lib/okidoTasks";
+import { claudeShowTarget, highlightChoices, pickTodayOkido, tickToast, type TodayLineId } from "@/lib/okidoToday";
 import { backPhrase, samePattern } from "@/lib/repeat";
 import { displayText, moveItem } from "@/lib/rules";
 import { moveMessage, type MoveTarget } from "@/lib/tasks";
@@ -426,14 +427,15 @@ export default function Today() {
     ? lines.find((l) => l.id === chooseFor)
     : undefined;
   const sheetLine = sheetFor ? lines.find((l) => l.id === sheetFor) : undefined;
-  const [highlightError, setHighlightError] = useState<string | null>(null);
+  // Okido 11: the switch was turned on while the day already has a highlight (Swap / Keep).
+  const [highlightConflict, setHighlightConflict] = useState(false);
   const habit = sheetLine?.habit_id ? repo.habitInfo(sheetLine.habit_id) : null;
   const repeat = sheetLine?.repeat_rule_id ? repo.repeatInfo(sheetLine.id) : null;
   // "Delete" on a repeating task asks first: Only today's / Stop repeating / Cancel.
   const [askDelete, setAskDelete] = useState<RepeatDeleteAsk | null>(null);
   const closeSheet = () => {
     setSheetFor(null);
-    setHighlightError(null);
+    setHighlightConflict(false);
   };
   const sheetMove = (target: MoveTarget, day?: string) => {
     if (!sheetLine) return;
@@ -442,6 +444,8 @@ export default function Today() {
     const before = repo.getTask(sheetLine.id);
     const r = repo.moveTask(sheetLine.id, target, today, day);
     if (!r || !before) return;
+    // Okido 15: every move to tomorrow is counted (Undo puts the count back with the task).
+    if (isMoveToTomorrow(target, before, r.landedOn, today)) repo.recordMoveToTomorrow(sheetLine.id);
     notifyChanged();
     setUndo({
       key: nextUndoKey(),
@@ -465,7 +469,7 @@ export default function Today() {
     const claude = okido.claudeAddedSinceOpen();
     const view = pickTodayOkido({
       isToday: true,
-      lines: lines.map((l) => ({ done: l.done, isHabit: !!l.habit_id, highlight: l.is_highlight })),
+      lines: lines.map((l) => ({ done: l.done, isHabit: !!l.habit_id, highlight: l.is_highlight, skipped: l.skipped })),
       maxLines: rules.maxLines,
       yesterdayHighlightOpen: !!okido.openYesterdayHighlight(today),
       syncFailed: sync.signedIn && !!sync.error && !sync.busy,
@@ -478,9 +482,8 @@ export default function Today() {
     return { view, claude };
   }, [date, today, version, lines, sync.signedIn, sync.error, sync.busy]);
   const okidoView = okidoState?.view ?? null;
-  const highlightChoices = lines
-    .filter((l) => !l.habit_id && !l.done)
-    .map((l) => ({ id: l.id, text: displayText(l) }));
+  // Every open line on the card, habits and repeating tasks too, in card order (okidoToday.highlightChoices).
+  const highlightOptions = highlightChoices(lines).map((l) => ({ id: l.id, text: displayText(l) }));
 
   const okidoAction = (id: TodayLineId) => {
     switch (id) {
@@ -506,14 +509,14 @@ export default function Today() {
             setDate(target.date);
           }
         } else if (target) {
-          router.navigate({ pathname: "/later", params: { list: target.kind === "next" ? "Next" : "Someday" } });
+          router.navigate({ pathname: "/later", params: { list: target.kind === "next" ? "Next" : "Someday", at: String(Date.now()) } });
         }
         return;
       }
       case "4":
         okido.markNextSeen(today);
         notifyChanged();
-        router.navigate({ pathname: "/later", params: { list: "Next" } });
+        router.navigate({ pathname: "/later", params: { list: "Next", at: String(Date.now()) } });
         return;
       case "1":
         setPickHighlight(true);
@@ -726,7 +729,7 @@ export default function Today() {
       />
       <HighlightPickSheet
         visible={pickHighlight}
-        tasks={highlightChoices}
+        tasks={highlightOptions}
         onClose={() => setPickHighlight(false)}
         onPick={(id) => {
           repo.setHighlight(id, true);
@@ -766,13 +769,21 @@ export default function Today() {
           notifyChanged();
         }}
         highlight={sheetLine?.is_highlight}
-        highlightError={highlightError}
+        highlightConflict={highlightConflict}
         onHighlight={(on) => {
           if (!sheetLine) return;
           const r = repo.setHighlight(sheetLine.id, on);
-          setHighlightError(r.ok ? null : r.message);
+          setHighlightConflict(!r.ok);
           notifyChanged();
         }}
+        onSwapHighlight={() => {
+          if (!sheetLine) return;
+          repo.swapHighlight(sheetLine.id);
+          setHighlightConflict(false);
+          notifyChanged();
+        }}
+        onKeepHighlight={() => setHighlightConflict(false)}
+        tomorrowNudge={sheetLine ? tomorrowNudge(sheetLine.tomorrow_moves) : null}
         repeatText={repeat?.sentence ?? "Never"}
         repeatDay={date}
         repeatRule={repeat?.rule ?? null}

@@ -31,11 +31,24 @@ export default function Later() {
   const today = useTodayKey();
   const version = useDataVersion();
   const reduced = useReducedMotion();
-  const params = useLocalSearchParams<{ list?: string }>();
+  // `list` picks the tab; `at` changes on every request from Today ("Show", "Open Next"), so the
+  // same list asked for again still switches to it.
+  const params = useLocalSearchParams<{ list?: string; at?: string }>();
   const [list, setList] = useState<List>(
     LISTS.includes(params.list as List) ? (params.list as List) : 'Next',
   );
   const u = useLaterUndo(today);
+  const clearUndo = u.clear;
+  // Switch tab when Today asks again (React's "adjust state while rendering" pattern).
+  const request = `${params.list ?? ''}|${params.at ?? ''}`;
+  const [seenRequest, setSeenRequest] = useState(request);
+  if (request !== seenRequest) {
+    setSeenRequest(request);
+    if (LISTS.includes(params.list as List)) setList(params.list as List);
+  }
+  useEffect(() => {
+    if (LISTS.includes(params.list as List)) clearUndo();
+  }, [params.list, params.at, clearUndo]);
 
   const data = useMemo(() => {
     void version;

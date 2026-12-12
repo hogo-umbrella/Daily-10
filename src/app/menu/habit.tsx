@@ -29,12 +29,23 @@ const RHYTHMS: { key: RhythmType; label: string }[] = [
  */
 export default function HabitScreen() {
   const today = useTodayKey();
-  const { id, resolution, from } = useLocalSearchParams<{ id?: string; resolution?: string; from?: string }>();
+  const { id, resolution, from, suggest } = useLocalSearchParams<{
+    id?: string;
+    resolution?: string;
+    from?: string;
+    /** Okido 16 ("Adjust" in the weekly review): a lower number of days a week, filled in, not saved. */
+    suggest?: string;
+  }>();
   const [habit] = useState(() => (id ? menu.getHabit(id) : null));
   const [resolutionName] = useState(() =>
     habit ? habit.resolutionName : resolution ? (menu.getResolution(resolution)?.name ?? '') : '',
   );
-  const [draft, setDraft] = useState<HabitDraft>(() => (habit ? draftFromHabit(habit) : blankHabitDraft()));
+  const [draft, setDraft] = useState<HabitDraft>(() => {
+    if (!habit) return blankHabitDraft();
+    const d = draftFromHabit(habit);
+    const n = Number(suggest);
+    return Number.isInteger(n) && n >= 1 && n <= 6 ? { ...d, rhythm_type: 'times_per_week', times_per_week: n } : d;
+  });
   const [problem, setProblem] = useState<string | null>(null);
   const [askDelete, setAskDelete] = useState(false);
   const [addingChoice, setAddingChoice] = useState(false);
@@ -42,6 +53,7 @@ export default function HabitScreen() {
   const choiceRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const isNew = !habit;
+  const backLabel = from === 'today' ? 'Today' : from === 'review' ? 'Habit review' : 'Resolutions and habits';
   const set = (patch: Partial<HabitDraft>) => {
     setProblem(null);
     setDraft((d) => ({ ...d, ...patch }));
@@ -74,7 +86,7 @@ export default function HabitScreen() {
   if (id && !habit) {
     return (
       <Screen>
-        <MenuHeader title="Habit" back={from === 'today' ? 'Today' : 'Resolutions and habits'} />
+        <MenuHeader title="Habit" back={backLabel} />
         <Text style={styles.problem}>This habit is no longer there.</Text>
       </Screen>
     );
@@ -92,7 +104,7 @@ export default function HabitScreen() {
         >
           <MenuHeader
             title={isNew ? 'New habit' : 'Habit'}
-            back={from === 'today' ? 'Today' : 'Resolutions and habits'}
+            back={backLabel}
             description={resolutionName ? `For your resolution ${resolutionName}` : undefined}
           />
           <View style={{ height: 6 }} />

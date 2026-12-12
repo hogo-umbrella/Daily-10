@@ -1,5 +1,6 @@
 import { notifyChanged, repo } from '@/data';
 import { ConfirmDialog } from './ConfirmDialog';
+import { OkidoImage } from './Okido';
 
 export type RepeatDeleteAsk = { id: string; name: string; sentence: string };
 
@@ -7,6 +8,7 @@ export type RepeatDeleteAsk = { id: string; name: string; sentence: string };
  * Deleting a repeating task asks which (App-Task-Sheet, third phone):
  * "Only today's" deletes this copy, "Stop repeating" ends the rule the day before and
  * removes this copy, "Cancel" keeps everything. A question, so no Undo.
+ * Okido 12: the flat alert Okido before the title and one line of explanation.
  */
 export function RepeatDeleteDialog({
   ask,
@@ -17,12 +19,12 @@ export function RepeatDeleteDialog({
   today: string;
   onClose: () => void;
 }) {
-  const sentence = ask ? ask.sentence.charAt(0).toLowerCase() + ask.sentence.slice(1) : '';
   return (
     <ConfirmDialog
       visible={!!ask}
       title={ask ? `Delete “${ask.name}”?` : ''}
-      text={ask ? `It repeats ${sentence}.` : ''}
+      icon={<OkidoImage mood="alert" size={34} decorative />}
+      text="Stopping removes every future one."
       extra={{
         label: 'Only today’s',
         onPress: () => {

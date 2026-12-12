@@ -8,9 +8,9 @@
     "unimpressed": {"meaning": "You keep avoiding it", "flat_color": "#A9AE62", "flat_file": "okido-flat-unimpressed.svg", "file_3d": "okido-3d-unimpressed.png"},
     "sad": {"meaning": "Something slipped", "flat_color": "#8DAECB", "flat_file": "okido-flat-sad.svg", "file_3d": "okido-3d-sad.png"}
   },
-  "today_line_priority": ["A3", "17", "18", "2", "4", "1", "5", "A1"],
+  "today_line_priority": ["A3", "17", "18", "2", "4", "1", "5"],
+  "dropped": ["A1: removed by the owner on 12 Dec 2026, Okido never shows it"],
   "items": [
-    {"id": "A1", "phase": 2, "mood": "calm", "form": "line", "screen": "Today", "trigger": "Before the first tick of the day, when at least three lines are free and no other line applies.", "text": "{n} lines are still free today.", "action": null, "reference": "03-today-four-moments.png, phone 1"},
     {"id": "A2", "phase": 2, "mood": "happy", "form": "toast", "screen": "Today", "trigger": "A habit is ticked. This is the existing tick toast: keep its behaviour and its two text lines, and replace the green circle with the tick by the flat happy Okido.", "text": "(existing toast text)", "action": null, "reference": "03-today-four-moments.png, phone 2"},
     {"id": "A3", "phase": 2, "mood": "alert", "form": "line", "screen": "Today", "trigger": "A task on today's card is due today or tomorrow and is not done. Only if the data model has due dates; if it has none, skip this item and say so.", "text": "{task}, due tomorrow.", "text_variant_today": "{task}, due today.", "action": {"label": "Move up", "does": "Moves that task to the top of today's card."}, "reference": "03-today-four-moments.png, phone 3"},
     {"id": "A4", "phase": 2, "mood": "happy", "form": "large3d", "screen": "Today", "trigger": "Every task on today's card is done. Shown below the card, which stays untouched.", "text": "All {n} done.", "subtext": "Nice day. See you tomorrow.", "action": null, "size_pt": 124, "reference": "03-today-four-moments.png, phone 4"},

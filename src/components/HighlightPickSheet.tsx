@@ -1,4 +1,5 @@
-// Okido item 1, "Choose one": a small sheet with today's open tasks; tapping one makes it
+// Okido item 1, "Choose one": a small sheet with every open line on today's card (habits,
+// repeating and one-off tasks, in card order); tapping one makes it
 // today's highlight (the usual one-highlight rule in repo.setHighlight still applies).
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts } from '@/theme';
@@ -18,7 +19,7 @@ export function HighlightPickSheet({ visible, tasks, onPick, onClose }: Props) {
       <Text style={styles.title} accessibilityRole="header">
         Today’s highlight
       </Text>
-      <ScrollView style={styles.list} bounces={false}>
+      <ScrollView style={styles.list} bounces={false} persistentScrollbar showsVerticalScrollIndicator>
         {tasks.map((t) => (
           <Pressable
             key={t.id}
@@ -28,7 +29,7 @@ export function HighlightPickSheet({ visible, tasks, onPick, onClose }: Props) {
             style={({ pressed }) => [styles.option, pressed && { backgroundColor: colors.greenTint }]}
           >
             <View style={styles.circle} />
-            <Text style={styles.optionText} numberOfLines={1}>
+            <Text style={styles.optionText}>
               {t.text}
             </Text>
           </Pressable>
@@ -46,6 +47,7 @@ const styles = StyleSheet.create({
   list: { maxHeight: 52 * 7 },
   option: {
     minHeight: 52,
+    paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,

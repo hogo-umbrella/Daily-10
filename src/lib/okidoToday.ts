@@ -3,8 +3,8 @@
 // A3 ("due tomorrow") is never built (owner, 12 Dec 2026).
 import { fillLine, OKIDO_LIMITS, type OkidoMood } from './okido';
 
-/** today_line_priority without A3. */
-export const TODAY_LINE_PRIORITY = ['17', '18', '2', '4', '1', '5', 'A1'] as const;
+/** today_line_priority without A3 (skipped) and A1 (dropped by the owner, 12 Dec 2026). */
+export const TODAY_LINE_PRIORITY = ['17', '18', '2', '4', '1', '5'] as const;
 export type TodayLineId = (typeof TODAY_LINE_PRIORITY)[number];
 
 /** Item 5: the three tips, one a day on the first three days after install. */
@@ -12,9 +12,6 @@ export const TIPS = ['Tap a task to move or repeat it.', 'Swipe left for tomorro
 
 /** Item 4: the app was not opened for this many days or more. */
 export const AWAY_DAYS = 3;
-
-/** Item A1: at least this many free lines. */
-export const A1_MIN_FREE = 3;
 
 const WORDS = [
   'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
@@ -26,7 +23,7 @@ export function numberWord(n: number, capital = false): string {
   return capital ? w.charAt(0).toUpperCase() + w.slice(1) : w;
 }
 
-export type TodayCardLine = { done: boolean; isHabit: boolean; highlight: boolean };
+export type TodayCardLine = { done: boolean; isHabit: boolean; highlight: boolean; skipped?: boolean };
 
 export type TodayFacts = {
   /** Today's card is on screen (not another day). */
@@ -89,19 +86,14 @@ export function lineFor(id: TodayLineId, f: TodayFacts): TodayLine | null {
       );
     case '1': {
       const hasHighlight = f.lines.some((l) => l.highlight);
-      const pickable = f.lines.some((l) => !l.isHabit && !l.done);
+      // Any open line can be the highlight: habits, repeating and one-off tasks (owner, 12 Dec 2026).
+      const pickable = f.lines.some((l) => !l.done && !l.skipped);
       return !hasHighlight && pickable ? line('1', 'calm', 'No highlight yet.', {}, 'Choose one') : null;
     }
     case '5': {
       const d = f.daysSinceInstall;
       if (d == null || d < 0 || d >= TIPS.length) return null;
       return line('5', 'calm', TIPS[d], {});
-    }
-    case 'A1': {
-      if (f.lines.some((l) => l.done)) return null;
-      const free = Math.max(0, f.maxLines - f.lines.length);
-      if (free < A1_MIN_FREE) return null;
-      return line('A1', 'calm', '{n} lines are still free today.', { n: numberWord(free, true) });
     }
   }
 }
@@ -164,4 +156,9 @@ export function tickToast(l: { done: boolean; highlight: boolean; isHabit: boole
   if (l.highlight) return 'highlight';
   if (l.isHabit) return 'habit';
   return null;
+}
+
+/** Item 1, "Choose one": every open line on today's card, in card order; done and skipped lines left out. */
+export function highlightChoices<T extends { done: boolean; skipped?: boolean }>(lines: T[]): T[] {
+  return lines.filter((l) => !l.done && !l.skipped);
 }
