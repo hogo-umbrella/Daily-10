@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, layout, type } from '@/theme';
 
@@ -10,10 +11,12 @@ type Props = {
   /** Right side: Menu (default), Close, or nothing. */
   right?: 'menu' | 'close' | 'none';
   onPressTitle?: () => void;
+  /** Website: buttons right after the title (Today: ‹ › and Today). */
+  titleExtra?: ReactNode;
 };
 
 /** Top bar, 44 high: title or Back on the left, Menu on the right. */
-export function TopBar({ title, back, right = 'menu', onPressTitle }: Props) {
+export function TopBar({ title, back, right = 'menu', onPressTitle, titleExtra }: Props) {
   return (
     <View style={styles.bar}>
       {back ? (
@@ -39,6 +42,7 @@ export function TopBar({ title, back, right = 'menu', onPressTitle }: Props) {
           </Text>
         </Pressable>
       )}
+      {titleExtra ? <View style={styles.extra}>{titleExtra}</View> : null}
       {right === 'menu' ? (
         <Pressable
           onPress={() => router.push('/menu')}
@@ -73,5 +77,6 @@ const styles = StyleSheet.create({
   },
   titleWrap: { flexShrink: 1, minHeight: layout.touch, justifyContent: 'center' },
   side: { minHeight: layout.touch, justifyContent: 'center' },
+  extra: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4, marginHorizontal: 16 },
   link: { fontFamily: fonts.ui500, fontSize: 14, color: colors.ink },
 });

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -31,6 +32,11 @@ type Props = {
   /** Extra VoiceOver / TalkBack actions on the line (Move up, Move down, Delete). */
   accessibilityActions?: AccessibilityActionInfo[];
   onAccessibilityAction?: (e: AccessibilityActionEvent) => void;
+  /** Website: the keyboard points at this line (green 2 px ring). */
+  focused?: boolean;
+  /** Website: the mouse is over this line (faint tint, and `tools` on the right). */
+  hovered?: boolean;
+  tools?: ReactNode;
 };
 
 /** One 56-high line on a day card. */
@@ -43,10 +49,13 @@ export function CardLine({
   lifted,
   accessibilityActions,
   onAccessibilityAction,
+  focused,
+  hovered,
+  tools,
 }: Props) {
   const done = !!line.done;
   return (
-    <View style={[styles.row, !first && styles.border]}>
+    <View style={[styles.row, !first && styles.border, hovered && styles.hovered]}>
       <Pressable
         onPress={() => onToggle?.(line.id)}
         hitSlop={{ top: 16, bottom: 16, left: 20, right: 6 }}
@@ -87,7 +96,9 @@ export function CardLine({
           <Text style={styles.chooseText}>Choose</Text>
         </Pressable>
       ) : null}
-      {line.rhythm ? <Text style={styles.rhythm}>{line.rhythm}</Text> : null}
+      {line.rhythm && !tools ? <Text style={styles.rhythm}>{line.rhythm}</Text> : null}
+      {tools}
+      {focused ? <View pointerEvents="none" style={styles.focusRing} /> : null}
       {lifted ? (
         <View style={styles.grip} accessibilityElementsHidden importantForAccessibility="no">
           <View style={styles.gripLine} />
@@ -146,6 +157,17 @@ const styles = StyleSheet.create({
     paddingRight: 6,
   },
   border: { borderTopWidth: 1, borderTopColor: colors.cardLine },
+  hovered: { backgroundColor: '#FBF8F1' },
+  focusRing: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    borderWidth: 2,
+    borderColor: colors.green,
+    borderRadius: 2,
+  },
   circleHit: { width: CIRCLE, height: layout.cardRow, justifyContent: 'center' },
   circle: {
     width: CIRCLE,

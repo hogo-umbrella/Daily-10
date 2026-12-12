@@ -1,5 +1,11 @@
 # Changelog
 
+## Website, step 2: Today with mouse and keys — 12 Dec 2026
+- Keys on Today (design page "Mouse and keyboard"): ← → day before / after, T today, ↑ ↓ point at a line (green 2 px ring), Space done / not done, Enter opens the task sheet, Alt ↑ ↓ moves the line, ⌫ deletes it (Undo for 5 seconds), N types a new task (Enter adds it, Esc stops typing), ⌘Z (Ctrl+Z) undoes while the bar shows, Esc forgets the pointed line. 1 2 3 go to Today, Later, Progress; M opens the Menu. Keys only work outside text fields and while no sheet is open. Rules in src/lib/webKeys.ts, with tests.
+- Mouse: pointing at a line tints it faintly and shows Done, Open and a grip that drags the line up or down straight away. ‹ › next to the date go a day back or forward; Today appears on any other day. The task sheet has a Close (×) button; Esc closes it too.
+- Not yet: the ? list of keys, day addresses (/day/…), the 0.15 s tick, the darker orange and the laptop layout (step 6).
+- Web: changed. Phone: same (all of it shows on the website only).
+
 ## Website, step 1: sign-in and your data in the browser — 12 Dec 2026
 - The app now also builds as a website (react-native-web; `npx expo export --platform web`), for https://okidooo.be. Details and the owner's web decisions: docs/10-web.md.
 - Website first page: the Okido title, the card stack and "Continue with Google"; every other address shows it until signed in. After signing in, /auth fetches everything from the server, then opens Today.

@@ -47,5 +47,6 @@ separate site. Web-only code lives in files ending in `.web.ts(x)`. Design: the 
 
 ## Steps
 1. Sign-in and the first page with your data (12 Dec 2026).
-2. Today with mouse and keys. 3. Later and projects. 4. Progress, Menu, weekly review.
+2. Today with mouse and keys (12 Dec 2026): src/lib/webKeys.ts, src/components/useWebKeys.ts.
+3. Later and projects. 4. Progress, Menu, weekly review.
 5. Okido on the web. 6. Laptop and tablet layout.

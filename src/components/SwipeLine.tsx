@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, useWindowDimensions } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   runOnJS,
@@ -46,7 +46,11 @@ type Props = {
   onDrop: () => void;
   onPressText?: (id: string) => void;
   onPressChoose?: (id: string) => void;
+  /** Website: the keyboard points at this line. */
+  focused?: boolean;
 };
+
+const WEB = Platform.OS === "web";
 
 function haptic() {
   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -73,10 +77,13 @@ export function SwipeLine({
   onDrop,
   onPressText,
   onPressChoose,
+  focused,
 }: Props) {
   const { width } = useWindowDimensions();
   const tx = useSharedValue(0);
   const [lifted, setLifted] = useState(false);
+  // Website: the mouse is over the line (a mouse only; a finger on a phone browser swipes).
+  const [hovered, setHovered] = useState(false);
   const dur = reduced ? 0 : 180;
   const id = line.id;
 
@@ -177,6 +184,59 @@ export function SwipeLine({
 
   const gesture = Gesture.Race(reorder, swipe);
 
+  // Website: the grip that shows under the mouse drags the line straight away (no hold).
+  const gripDrag = Gesture.Pan()
+    .minDistance(2)
+    .onStart((e) => {
+      drag.from.set(index);
+      drag.to.set(index);
+      drag.fingerY.set(0);
+      drag.offset.set(0);
+      drag.absY.set(e.absoluteY);
+      runOnJS(lift)();
+    })
+    .onUpdate((e) => {
+      if (drag.from.value !== index) return;
+      drag.fingerY.set(e.translationY);
+      drag.absY.set(e.absoluteY);
+    })
+    .onFinalize(() => {
+      if (drag.from.value !== index) return;
+      runOnJS(drop)(index, drag.to.value);
+    });
+
+  // Website: finish, open and drag, on the line under the mouse only (no tooltips).
+  const tools =
+    WEB && (hovered || lifted) ? (
+      <View style={styles.tools}>
+        <Pressable
+          onPress={() => onToggle(id)}
+          accessibilityRole="button"
+          accessibilityLabel={line.done ? `${line.text}: not done` : `${line.text}: done`}
+          style={({ hovered: h }: { hovered?: boolean }) => [styles.tool, h && styles.toolHover]}
+        >
+          <Text style={styles.toolText}>{line.done ? "Not done" : "Done"}</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => onPressText?.(id)}
+          accessibilityRole="button"
+          accessibilityLabel={`Open ${line.text}`}
+          style={({ hovered: h }: { hovered?: boolean }) => [styles.tool, h && styles.toolHover]}
+        >
+          <Text style={styles.toolText}>Open</Text>
+        </Pressable>
+        <GestureDetector gesture={gripDrag}>
+          <View
+            accessibilityLabel={`Drag ${line.text} up or down`}
+            style={[styles.tool, styles.gripTool]}
+          >
+            <View style={styles.gripLine} />
+            <View style={styles.gripLine} />
+          </View>
+        </GestureDetector>
+      </View>
+    ) : undefined;
+
   // Lines make room for the lifted one; the lifted one follows the finger.
   const rowStyle = useAnimatedStyle(() => {
     const from = drag.from.value;
@@ -210,7 +270,13 @@ export function SwipeLine({
   ];
 
   return (
-    <Animated.View style={[styles.wrap, rowStyle]}>
+    <Animated.View
+      style={[styles.wrap, rowStyle]}
+      onPointerEnter={WEB ? (e) => {
+        if (e.nativeEvent.pointerType === "mouse") setHovered(true);
+      } : undefined}
+      onPointerLeave={WEB ? () => setHovered(false) : undefined}
+    >
       {/* Revealed under the line while swiping. */}
       <Animated.View style={[StyleSheet.absoluteFill, styles.doneBg, doneBg]}>
         <Pressable
@@ -251,7 +317,10 @@ export function SwipeLine({
           <CardLine
             line={line}
             first={first || lifted}
-            lifted={lifted}
+            lifted={lifted && !WEB}
+            focused={focused}
+            hovered={WEB && hovered && !lifted}
+            tools={tools}
             onToggle={onToggle}
             onPressText={(lid) =>
               openId ? setOpenId(null) : onPressText?.(lid)
@@ -302,6 +371,19 @@ const styles = StyleSheet.create({
   },
   skipBtn: { backgroundColor: colors.mutedStrong },
   actionText: { fontFamily: fonts.ui600, fontSize: 14, color: "#FFFFFF" },
+  tools: { flexDirection: "row", alignItems: "center", gap: 4, paddingRight: 4 },
+  tool: {
+    height: 32,
+    minWidth: 32,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  toolHover: { backgroundColor: colors.greenTint },
+  toolText: { fontFamily: fonts.ui500, fontSize: 13, color: colors.green },
+  gripTool: { gap: 4, cursor: "grab" } as object,
+  gripLine: { width: 16, height: 2, borderRadius: 1, backgroundColor: colors.muted },
 });
 
 export const LINE_HEIGHT = ROW;

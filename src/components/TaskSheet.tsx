@@ -1,5 +1,5 @@
 import { useRef, useState, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { HIGHLIGHT_SWAP, TOMORROW_NUDGE } from '@/lib/okidoTasks';
 import type { RepeatPattern } from '@/lib/repeat';
 import type { MoveTarget } from '@/lib/tasks';
@@ -173,6 +173,17 @@ export function TaskSheet(props: Props) {
             <Text style={styles.link}>Rename…</Text>
           </Pressable>
         ) : null}
+        {Platform.OS === 'web' && !editing ? (
+          // Website: a Close button (owner's choice, 12 Dec 2026); on the phone you swipe the sheet down.
+          <Pressable
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+            style={({ hovered }: { hovered?: boolean }) => [styles.close, hovered && styles.closeHover]}
+          >
+            <Text style={styles.closeText}>×</Text>
+          </Pressable>
+        ) : null}
       </View>
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
 
@@ -316,6 +327,9 @@ const styles = StyleSheet.create({
   },
   side: { minHeight: layout.touch, justifyContent: 'center' },
   link: { fontFamily: fonts.ui500, fontSize: 14, color: colors.ink },
+  close: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  closeHover: { backgroundColor: colors.card },
+  closeText: { fontFamily: fonts.ui400, fontSize: 24, lineHeight: 26, color: colors.ink },
   subtitle: { marginTop: -6, fontFamily: fonts.ui400, fontSize: 13, color: colors.mutedStrong },
   row: {
     minHeight: 48,

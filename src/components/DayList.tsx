@@ -37,6 +37,8 @@ type Props = {
   onPressText: (id: string) => void;
   onPressChoose: (id: string) => void;
   setScrollEnabled: (on: boolean) => void;
+  /** Website: the line the keyboard points at. */
+  focusId?: string | null;
 };
 
 const EDGE = 60;
@@ -58,6 +60,7 @@ export function DayList({
   onPressText,
   onPressChoose,
   setScrollEnabled,
+  focusId,
 }: Props) {
   const [openId, setOpenId] = useState<string | null>(null);
   const drag: DragState = {
@@ -128,6 +131,7 @@ export function DayList({
             }}
             onPressText={onPressText}
             onPressChoose={onPressChoose}
+            focused={focusId === line.id}
           />
         ))}
         {Array.from({ length: empties }, (_, i) => (

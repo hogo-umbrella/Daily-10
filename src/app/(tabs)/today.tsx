@@ -50,6 +50,7 @@ import { TopBar } from "@/components/TopBar";
 import { onTodayTabPress } from "@/components/todayTab";
 import { UndoBar } from "@/components/UndoBar";
 import { useReducedMotion } from "@/components/useReducedMotion";
+import { useWebKeys } from "@/components/useWebKeys";
 import { menu, notifyChanged, progress, repo, useDataVersion, useTodayKey } from "@/data";
 import * as okido from "@/data/okidoRepo";
 import { syncNow, useSyncStatus } from "@/data/sync";
@@ -61,6 +62,7 @@ import { claudeShowTarget, highlightChoices, pickTodayOkido, tickToast, type Tod
 import { backPhrase, samePattern } from "@/lib/repeat";
 import { displayText, moveItem } from "@/lib/rules";
 import { moveMessage, type MoveTarget } from "@/lib/tasks";
+import { keepFocus, stepFocus } from "@/lib/webKeys";
 import { colors, fonts, layout, rules } from "@/theme";
 
 type Undo = {
@@ -78,6 +80,7 @@ let momentSeq = 0;
 let undoSeq = 0;
 const nextUndoKey = () => ++undoSeq;
 
+const WEB = Platform.OS === "web";
 const BAR_H = 61; // bar above the keyboard: 8 + 44 + 8 + 1 border
 
 /** Today (App-Home, App-Today-Gestures, App-Today-Long, App-Today-Order, Flow-07c-Task). */
@@ -135,6 +138,9 @@ export default function Today() {
   const [undo, setUndo] = useState<Undo | null>(null);
   const [sheetFor, setSheetFor] = useState<string | null>(null);
   const [chooseFor, setChooseFor] = useState<string | null>(null);
+  // Website: the line the keyboard points at (↑ ↓). Forgotten when that line is gone.
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const focus = focusId && lines.some((l) => l.id === focusId) ? focusId : null;
 
   // ----- Moments: the bar after ticking a habit line, milestones -----
   const [moment, setMoment] = useState<Moment | null>(null);
@@ -353,6 +359,7 @@ export default function Today() {
   const changeDay = (dir: number) => {
     pendingDir.set(dir);
     setUndo(null);
+    setFocusId(null);
     setDate((d) => addDays(d, dir));
   };
   useEffect(() => {
@@ -404,8 +411,58 @@ export default function Today() {
   const goToday = () => {
     if (date === today) return;
     setUndo(null);
+    setFocusId(null);
     setDate(today);
   };
+
+  // Website keys (lib/webKeys; 1 2 3 and M are in the tab layout). Each does what a swipe or tap does.
+  useWebKeys((a) => {
+    const ids = lines.map((l) => l.id);
+    switch (a) {
+      case "prevDay":
+        changeDay(-1);
+        return true;
+      case "nextDay":
+        changeDay(1);
+        return true;
+      case "today":
+        goToday();
+        return true;
+      case "up":
+      case "down":
+        setFocusId(stepFocus(ids, focus, a === "up" ? -1 : 1));
+        return true;
+      case "add":
+        startAdd();
+        return true;
+      case "undo":
+        if (!undo) return false;
+        onUndo();
+        return true;
+    }
+    if (!focus) return false;
+    const i = ids.indexOf(focus);
+    switch (a) {
+      case "toggle":
+        toggle(focus);
+        return true;
+      case "open":
+        setSheetFor(focus);
+        return true;
+      case "moveUp":
+      case "moveDown":
+        move(i, a === "moveUp" ? i - 1 : i + 1);
+        return true;
+      case "remove":
+        setFocusId(keepFocus(ids, ids.filter((x) => x !== focus), focus));
+        remove(focus);
+        return true;
+      case "clearFocus":
+        setFocusId(null);
+        return true;
+    }
+    return false;
+  });
 
   // Tapping the Today tab always comes back to today's card, at the top.
   const todayRef = useRef(today);
@@ -416,6 +473,7 @@ export default function Today() {
     () =>
       onTodayTabPress(() => {
         setUndo(null);
+        setFocusId(null);
         pageX.set(0);
         setDate(todayRef.current);
         scrollRef.current?.scrollTo({ y: 0, animated: false });
@@ -545,6 +603,10 @@ export default function Today() {
               setTyping(false);
             }}
             onSubmitEditing={submit}
+            onKeyPress={(e) => {
+              // Website: Esc stops typing (the text stays, as when the phone's keyboard closes).
+              if (WEB && e.nativeEvent.key === "Escape") inputRef.current?.blur();
+            }}
             returnKeyType="done"
             submitBehavior="blurAndSubmit"
             autoCapitalize="sentences"
@@ -561,6 +623,15 @@ export default function Today() {
             <TopBar
               title={formatDayTitle(fromDateKey(date))}
               onPressTitle={date === today ? undefined : goToday}
+              titleExtra={
+                WEB ? (
+                  <>
+                    {date !== today ? <DayButton label="Today" onPress={goToday} /> : null}
+                    <DayButton label="‹" name="Previous day" onPress={() => changeDay(-1)} />
+                    <DayButton label="›" name="Next day" onPress={() => changeDay(1)} />
+                  </>
+                ) : undefined
+              }
             />
             <View
               ref={scrollAreaRef}
@@ -636,6 +707,7 @@ export default function Today() {
                           setChooseFor(id);
                         }}
                         setScrollEnabled={setScrollEnabled}
+                        focusId={focus}
                       />
                       {okidoView?.kind === "line" ? (
                         <OkidoLine
@@ -847,6 +919,24 @@ export default function Today() {
   );
 }
 
+/** Website: ‹ › and Today next to the date (owner's choice, 12 Dec 2026). */
+function DayButton({ label, name, onPress }: { label: string; name?: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={name ?? label}
+      style={({ hovered }: { hovered?: boolean }) => [
+        styles.dayButton,
+        label.length > 1 && styles.dayButtonWide,
+        hovered && styles.dayButtonHover,
+      ]}
+    >
+      <Text style={label.length > 1 ? styles.dayButtonText : styles.dayButtonArrow}>{label}</Text>
+    </Pressable>
+  );
+}
+
 /** Soft fade in the background colour where the list continues. */
 function Fade({
   direction,
@@ -879,6 +969,19 @@ function Fade({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  dayButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dayButtonWide: { width: "auto", paddingHorizontal: 12 },
+  dayButtonHover: { backgroundColor: colors.card },
+  dayButtonArrow: { fontFamily: fonts.ui400, fontSize: 20, lineHeight: 22, color: colors.ink },
+  dayButtonText: { fontFamily: fonts.ui500, fontSize: 14, color: colors.ink },
   // Opaque, so the parked bar behind it stays hidden.
   page_: {
     flex: 1,
