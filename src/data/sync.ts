@@ -15,11 +15,14 @@ import {
   outgoingChange,
   planApply,
   planApplySimple,
+  RECORD_KINDS,
+  sortRecords,
   SYNC_COLUMNS,
   toBase64Url,
   type BirthdaySyncRow,
   type NoteSyncRow,
   type OutboxKind,
+  type RecordSyncRow,
   type SyncRow,
 } from '@/lib/sync';
 import { getDb, nowIso } from './db';
@@ -221,6 +224,7 @@ export async function signIn(): Promise<string | null> {
     d.runSync("INSERT OR REPLACE INTO sync_outbox (kind, row_id, gone) SELECT 'task', id, 0 FROM task");
     d.runSync("INSERT OR REPLACE INTO sync_outbox (kind, row_id, gone) SELECT 'birthday', id, 0 FROM birthday");
     d.runSync("INSERT OR REPLACE INTO sync_outbox (kind, row_id, gone) SELECT 'good_to_know', id, 0 FROM good_to_know");
+    for (const k of RECORD_KINDS) d.runSync(`INSERT OR REPLACE INTO sync_outbox (kind, row_id, gone) SELECT '${k}', id, 0 FROM ${k}`);
   });
   emit();
   void syncNow();
@@ -260,7 +264,12 @@ export function syncNow(): Promise<void> {
 
 type OutboxRow = { seq: number; kind: OutboxKind; row_id: string; gone: number };
 
-const TABLE_OF: Record<OutboxKind, string> = { task: 'task', birthday: 'birthday', good_to_know: 'good_to_know' };
+/** Every outbox kind is a table of the same name (checked, since it goes into SQL). */
+const KNOWN_TABLES = new Set<string>(['task', 'birthday', 'good_to_know', ...RECORD_KINDS]);
+const tableOf = (k: OutboxKind): string => {
+  if (!KNOWN_TABLES.has(k)) throw new Error(`unknown table ${k}`);
+  return k;
+};
 
 async function runSync() {
   const d = getDb();
@@ -270,16 +279,25 @@ async function runSync() {
       const outbox = d.getAllSync<OutboxRow>('SELECT seq, kind, row_id, gone FROM sync_outbox ORDER BY seq LIMIT ?', BATCH);
       const now = nowIso();
       const changes = outbox.map((o) => {
-        const row = o.gone ? null : d.getFirstSync<Record<string, unknown>>(`SELECT * FROM ${TABLE_OF[o.kind]} WHERE id = ?`, o.row_id);
+        const row = o.gone ? null : d.getFirstSync<Record<string, unknown>>(`SELECT * FROM ${tableOf(o.kind)} WHERE id = ?`, o.row_id);
         return outgoingChange(o.kind, o.row_id, row, now);
       });
       const cursor = Number(getState('cursor') ?? 0);
       const r = await api('/sync', { cursor, changes });
-      const j = (await r.json()) as { rows: SyncRow[]; birthdays?: BirthdaySyncRow[]; notes?: NoteSyncRow[]; cursor: number; more: boolean };
+      const j = (await r.json()) as {
+        rows: SyncRow[];
+        birthdays?: BirthdaySyncRow[];
+        notes?: NoteSyncRow[];
+        records?: RecordSyncRow[];
+        cursor: number;
+        more: boolean;
+      };
       const maxSeq = outbox.length ? outbox[outbox.length - 1].seq : 0;
-      if (applyRows(j.rows, j.birthdays ?? [], j.notes ?? [], maxSeq, j.cursor)) changedHere = true;
+      if (applyRows(j.rows, j.birthdays ?? [], j.notes ?? [], j.records ?? [], maxSeq, j.cursor)) changedHere = true;
       if (!j.more && outbox.length < BATCH) break;
     }
+    // Everything has come in: links to a habit, rule or step that still is not here are cleared.
+    if (clearDanglingLinks()) changedHere = true;
     setState('last_sync', nowIso());
     setState('last_error', null);
   } catch (e) {
@@ -326,8 +344,99 @@ function applySimple<R extends { id: string; updated_at: string; deleted_at: str
   return actions.length > 0;
 }
 
+/** The columns this phone's table has (a newer phone may send more; those are left out). */
+const columnCache = new Map<string, string[]>();
+function columnsOf(table: string): string[] {
+  let c = columnCache.get(table);
+  if (!c) {
+    c = getDb().getAllSync<{ name: string }>(`PRAGMA table_info(${table})`).map((r) => r.name);
+    columnCache.set(table, c);
+  }
+  return c;
+}
+
+/** Write record rows of one table from the server (last write wins, like birthdays). */
+function applyRecords(table: string, rows: RecordSyncRow[], pending: Set<string>): boolean {
+  const d = getDb();
+  const actions = planApplySimple(sortRecords(rows), {
+    updatedAt: (id) => d.getFirstSync<{ updated_at: string }>(`SELECT updated_at FROM ${table} WHERE id = ?`, id)?.updated_at,
+    pending,
+  });
+  const have = columnsOf(table);
+  for (const a of actions) {
+    if (a.kind === 'delete') {
+      d.runSync(`DELETE FROM ${table} WHERE id = ?`, a.id);
+      continue;
+    }
+    const row = a.row as Record<string, unknown>;
+    const cols = have.filter((c) => c in row);
+    const v = (c: string) => {
+      const x = row[c];
+      return typeof x === 'boolean' ? (x ? 1 : 0) : ((x ?? null) as string | number | null);
+    };
+    const sets = cols.filter((c) => c !== 'id').map((c) => `${c} = excluded.${c}`).join(', ');
+    try {
+      d.runSync(
+        `INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})
+         ON CONFLICT(id) DO UPDATE SET ${sets}`,
+        ...cols.map(v),
+      );
+    } catch (e) {
+      // e.g. the same birthday box closed on two phones under two ids: keep this phone's row
+      // rather than stop the whole sync.
+      console.warn(`sync: skipped a ${table} row`, e);
+    }
+  }
+  return actions.length > 0;
+}
+
+/**
+ * After a full sync: a task pointing to a habit, repeat rule or project step this phone still
+ * does not have loses that link (the old rule, now applied once everything has arrived).
+ */
+function clearDanglingLinks(): boolean {
+  const d = getDb();
+  let n = 0;
+  d.withTransactionSync(() => {
+    setState('applying', '1');
+    n += d.runSync('UPDATE task SET habit_id = NULL WHERE habit_id IS NOT NULL AND habit_id NOT IN (SELECT id FROM habit)').changes;
+    n += d.runSync('UPDATE task SET repeat_rule_id = NULL WHERE repeat_rule_id IS NOT NULL AND repeat_rule_id NOT IN (SELECT id FROM repeat_rule)').changes;
+    n += d.runSync('UPDATE task SET project_step_id = NULL WHERE project_step_id IS NOT NULL AND project_step_id NOT IN (SELECT id FROM project_step)').changes;
+    setState('applying', null);
+  });
+  return n > 0;
+}
+
 /** Apply server rows in one transaction, with the triggers off. Returns whether anything changed. */
-function applyRows(rows: SyncRow[], birthdays: BirthdaySyncRow[], notes: NoteSyncRow[], sentUpTo: number, cursor: number): boolean {
+function applyRows(
+  rows: SyncRow[],
+  birthdays: BirthdaySyncRow[],
+  notes: NoteSyncRow[],
+  records: RecordSyncRow[],
+  sentUpTo: number,
+  cursor: number,
+): boolean {
+  const d = getDb();
+  let changed = false;
+  // A row may arrive before the row it points to (a later page): foreign keys are checked off
+  // while applying, and links still missing at the end are cleared (clearDanglingLinks).
+  d.execSync('PRAGMA foreign_keys = OFF');
+  try {
+    changed = applyInTransaction(rows, birthdays, notes, records, sentUpTo, cursor);
+  } finally {
+    d.execSync('PRAGMA foreign_keys = ON');
+  }
+  return changed;
+}
+
+function applyInTransaction(
+  rows: SyncRow[],
+  birthdays: BirthdaySyncRow[],
+  notes: NoteSyncRow[],
+  records: RecordSyncRow[],
+  sentUpTo: number,
+  cursor: number,
+): boolean {
   const d = getDb();
   let changed = false;
   d.withTransactionSync(() => {
@@ -336,8 +445,14 @@ function applyRows(rows: SyncRow[], birthdays: BirthdaySyncRow[], notes: NoteSyn
     const ids = (sql: string) => new Set(d.getAllSync<{ id: string }>(sql).map((r) => r.id));
     const waiting = (kind: OutboxKind) =>
       new Set(d.getAllSync<{ row_id: string }>('SELECT row_id FROM sync_outbox WHERE kind = ?', kind).map((r) => r.row_id));
+    // Resolutions, habits, projects… first, so tasks find what they point to.
+    for (const kind of RECORD_KINDS) {
+      const mine = records.filter((r) => r.table === kind);
+      if (mine.length && applyRecords(kind, mine, waiting(kind))) changed = true;
+    }
     const pending = waiting('task');
     const actions = planApply(rows, {
+      keepLinks: true,
       updatedAt: (id) => d.getFirstSync<{ updated_at: string }>('SELECT updated_at FROM task WHERE id = ?', id)?.updated_at,
       pending,
       habitIds: ids('SELECT id FROM habit'),

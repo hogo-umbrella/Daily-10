@@ -1,5 +1,10 @@
 # Changelog
 
+## Everything syncs — 12 Dec 2026
+- Besides tasks, birthdays and good-to-knows, the phone now keeps everything else on the server: resolutions and habits (with their changes), repeating tasks, projects and steps, reminder and weekly-review settings, finished reviews, milestones and closed birthday boxes. Deleting the app and signing in again brings it all back. Migration 9 on the phone (queues everything once when signed in); new server table `sync_record`.
+- Settings rows have fixed ids and 1970-dated defaults, so saved settings win over a new install's defaults.
+- A full sync keeps a task's link to its habit, repeating task or project step even if that arrives later in the same sync (foreign keys are off while applying; links still missing at the end are cleared). Today does not remove a habit line whose habit is not on the phone yet.
+
 ## Sign-in fix — 12 Dec 2026
 - Sign-in (phone app and Claude) stopped after Allow: the browser protection `form-action 'self'` from the security update also blocked the redirect back to the app (daily10://auth) or Claude, so the first tap did nothing and a second said "This sign-in has expired". That rule is removed; the other protections stay.
 

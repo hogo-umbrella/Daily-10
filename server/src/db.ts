@@ -85,6 +85,19 @@ CREATE TABLE IF NOT EXISTS good_to_know (
 );
 CREATE INDEX IF NOT EXISTS good_to_know_rev_idx ON good_to_know(rev);
 
+-- Everything else on the phone (resolutions, habits, projects, settings, reviews…): the phone's
+-- row as JSON, keyed by its table and id, same rev sequence, so one cursor covers it all.
+CREATE TABLE IF NOT EXISTS sync_record (
+  tbl TEXT NOT NULL,
+  id TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  data JSONB NOT NULL,
+  deleted_at TEXT,
+  rev BIGINT NOT NULL DEFAULT nextval('task_rev'),
+  PRIMARY KEY (tbl, id)
+);
+CREATE INDEX IF NOT EXISTS sync_record_rev_idx ON sync_record(rev);
+
 CREATE TABLE IF NOT EXISTS server_secret (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL

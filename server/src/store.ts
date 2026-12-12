@@ -19,6 +19,7 @@ import {
   type BirthdayRow,
   type NoteRow,
   type PushChange,
+  type RecordTable,
   type TaskRow,
 } from './rules.js';
 
@@ -82,6 +83,18 @@ const noteFromDb = (r: Record<string, unknown>): NoteRow & { rev: number } => ({
   repeats_yearly: Number(r.repeats_yearly),
   rev: Number(r.rev),
 });
+function recordFromDb(r: Record<string, unknown>): RecordOut & { rev: number } {
+  const data = (typeof r.data === 'string' ? JSON.parse(r.data) : r.data) as Record<string, unknown>;
+  return {
+    ...data,
+    table: String(r.tbl),
+    id: String(r.id),
+    updated_at: String(r.updated_at),
+    deleted_at: (r.deleted_at as string | null) ?? null,
+    rev: Number(r.rev),
+  };
+}
+
 const strip = <T extends { rev: number }>({ rev: _rev, ...r }: T) => r;
 
 export type DayBirthday = BirthdayRow & { age: number | null };
@@ -208,7 +221,9 @@ export async function pushChanges(db: Db, changes: unknown[]): Promise<{ accepte
       continue;
     }
     if (c.table === 'task') await pushTask(db, c.change);
-    else if (c.kind === 'gone') await markGone(db, c.table, c.id, c.updated_at);
+    else if (c.kind === 'record') await pushRecord(db, c.table, c.id, c.updated_at, c.data);
+    else if (c.kind === 'gone' && isRecord(c.table)) await recordGone(db, c.table, c.id, c.updated_at);
+    else if (c.kind === 'gone') await markGone(db, c.table as SyncTable, c.id, c.updated_at);
     else if (c.table === 'birthday') await db.query(BIRTHDAY_UPSERT, BIRTHDAY_COLUMNS.map((k) => c.row[k]));
     else await db.query(NOTE_UPSERT, NOTE_COLUMNS.map((k) => c.row[k]));
     accepted++;
@@ -216,9 +231,40 @@ export async function pushChanges(db: Db, changes: unknown[]): Promise<{ accepte
   return { accepted, refused };
 }
 
+const isRecord = (t: string): t is RecordTable => t !== 'task' && t !== 'birthday' && t !== 'good_to_know';
+
+/** Store a phone row (last write wins, like tasks). A row deleted earlier comes back if newer. */
+async function pushRecord(db: Db, table: RecordTable, id: string, updatedAt: string, data: Record<string, unknown>) {
+  await db.query(
+    `INSERT INTO sync_record (tbl, id, updated_at, data, deleted_at, rev) VALUES ($1, $2, $3, $4, NULL, nextval('task_rev'))
+     ON CONFLICT (tbl, id) DO UPDATE SET updated_at = EXCLUDED.updated_at, data = EXCLUDED.data, deleted_at = NULL,
+       rev = nextval('task_rev')
+     WHERE sync_record.updated_at <= EXCLUDED.updated_at`,
+    [table, id, updatedAt, JSON.stringify(data)],
+  );
+}
+
+async function recordGone(db: Db, table: RecordTable, id: string, updatedAt: string) {
+  await db.query(
+    `UPDATE sync_record SET deleted_at = COALESCE(deleted_at, $3), updated_at = $3, rev = nextval('task_rev')
+     WHERE tbl = $1 AND id = $2 AND updated_at <= $3`,
+    [table, id, updatedAt],
+  );
+}
+
+/** A stored phone row as it goes back to a phone: its columns, plus table and deleted_at. */
+export type RecordOut = Record<string, unknown> & { table: string; id: string; updated_at: string; deleted_at: string | null };
+
 export const PULL_LIMIT = 500;
 
-export type Pulled = { rows: TaskRow[]; birthdays: BirthdayRow[]; notes: NoteRow[]; cursor: number; more: boolean };
+export type Pulled = {
+  rows: TaskRow[];
+  birthdays: BirthdayRow[];
+  notes: NoteRow[];
+  records: RecordOut[];
+  cursor: number;
+  more: boolean;
+};
 
 /**
  * Every row changed after `cursor` (tasks, birthdays, notes), oldest change first, at most
@@ -232,6 +278,12 @@ export async function pullSince(db: Db, cursor: number): Promise<Pulled> {
     ...(await get('task')).map((r) => ({ t: 'task' as const, r: fromDb(r) })),
     ...(await get('birthday')).map((r) => ({ t: 'birthday' as const, r: birthdayFromDb(r) })),
     ...(await get('good_to_know')).map((r) => ({ t: 'note' as const, r: noteFromDb(r) })),
+    ...(
+      await db.query(`SELECT tbl, id, updated_at, data, deleted_at, rev FROM sync_record WHERE rev > $1 ORDER BY rev LIMIT $2`, [
+        cursor,
+        PULL_LIMIT + 1,
+      ])
+    ).rows.map((r) => ({ t: 'record' as const, r: recordFromDb(r) })),
   ].sort((a, b) => a.r.rev - b.r.rev);
   const more = all.length > PULL_LIMIT;
   const page = all.slice(0, PULL_LIMIT);
@@ -240,6 +292,7 @@ export async function pullSince(db: Db, cursor: number): Promise<Pulled> {
     rows: page.filter((x) => x.t === 'task').map((x) => strip(x.r) as TaskRow),
     birthdays: page.filter((x) => x.t === 'birthday').map((x) => strip(x.r) as BirthdayRow),
     notes: page.filter((x) => x.t === 'note').map((x) => strip(x.r) as NoteRow),
+    records: page.filter((x) => x.t === 'record').map((x) => strip(x.r) as RecordOut),
     cursor: next,
     more,
   };

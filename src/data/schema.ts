@@ -324,5 +324,47 @@ WHEN NEW.list IS NOT OLD.list AND (NEW.list = 'someday' OR OLD.list = 'someday')
 BEGIN UPDATE task SET someday_since = CASE WHEN NEW.list = 'someday' THEN ${NOW_ISO} ELSE NULL END WHERE id = NEW.id; END;
 `;
 
+/**
+ * Migration 9 (sync everything, 12 Dec 2026): besides tasks, birthdays and notes, every other
+ * table that holds the owner's things syncs too, so a new install gets it all back after signing
+ * in: resolutions, habits (and their changes), repeating tasks (and exceptions), projects and
+ * steps, reminder and weekly-review settings, finished reviews, review bars, milestones and
+ * closed birthday boxes (RECORD_KINDS in lib/sync). opened_day and app_meta stay on this phone.
+ * - The settings rows get fixed ids ('reminder-morning', 'reminder-evening', 'review-settings'),
+ *   so two phones (or a phone before and after a reinstall) share one row instead of two.
+ * - Okido's done_at and someday_since triggers no longer fire while server rows are applied.
+ * - When already signed in: send every such row up once and pull everything again (cursor 0).
+ */
+const RECORD_TABLES = [
+  'resolution', 'habit', 'habit_change', 'repeat_rule', 'repeat_exception', 'project', 'project_step',
+  'reminder', 'review_settings', 'weekly_review', 'review_bar', 'milestone', 'birthday_dismissal',
+];
+const NOT_APPLYING = `(SELECT value FROM sync_state WHERE key = 'applying') IS NULL`;
+export const MIGRATION_9 = `
+DELETE FROM reminder WHERE rowid NOT IN (SELECT MIN(rowid) FROM reminder GROUP BY kind);
+UPDATE reminder SET id = 'reminder-' || kind;
+DELETE FROM review_settings WHERE rowid NOT IN (SELECT MIN(rowid) FROM review_settings);
+UPDATE review_settings SET id = 'review-settings';
+DROP TRIGGER IF EXISTS step_done_at_insert;
+DROP TRIGGER IF EXISTS step_done_at_update;
+DROP TRIGGER IF EXISTS task_someday_insert;
+DROP TRIGGER IF EXISTS task_someday_update;
+CREATE TRIGGER step_done_at_insert AFTER INSERT ON project_step
+WHEN NEW.done = 1 AND NEW.done_at IS NULL AND ${NOT_APPLYING}
+BEGIN UPDATE project_step SET done_at = ${NOW_ISO} WHERE id = NEW.id; END;
+CREATE TRIGGER step_done_at_update AFTER UPDATE OF done ON project_step
+WHEN NEW.done IS NOT OLD.done AND ${NOT_APPLYING}
+BEGIN UPDATE project_step SET done_at = CASE WHEN NEW.done = 1 THEN ${NOW_ISO} ELSE NULL END WHERE id = NEW.id; END;
+CREATE TRIGGER task_someday_insert AFTER INSERT ON task
+WHEN NEW.list = 'someday' AND NEW.someday_since IS NULL
+BEGIN UPDATE task SET someday_since = ${NOW_ISO} WHERE id = NEW.id; END;
+CREATE TRIGGER task_someday_update AFTER UPDATE OF list ON task
+WHEN NEW.list IS NOT OLD.list AND (NEW.list = 'someday' OR OLD.list = 'someday')
+BEGIN UPDATE task SET someday_since = CASE WHEN NEW.list = 'someday' THEN ${NOW_ISO} ELSE NULL END WHERE id = NEW.id; END;
+${RECORD_TABLES.map((t) => OUTBOX_TRIGGERS(t, t)).join('\n')}
+${RECORD_TABLES.map((t) => `INSERT OR REPLACE INTO sync_outbox (kind, row_id, gone) SELECT '${t}', id, 0 FROM ${t} WHERE ${SIGNED_IN};`).join('\n')}
+UPDATE sync_state SET value = '0' WHERE key = 'cursor';
+`;
+
 /** Ordered migrations; index + 1 is the user_version after running it. */
-export const MIGRATIONS = [MIGRATION_1, MIGRATION_2, MIGRATION_3, MIGRATION_4, MIGRATION_5, MIGRATION_6, MIGRATION_7, MIGRATION_8];
+export const MIGRATIONS = [MIGRATION_1, MIGRATION_2, MIGRATION_3, MIGRATION_4, MIGRATION_5, MIGRATION_6, MIGRATION_7, MIGRATION_8, MIGRATION_9];

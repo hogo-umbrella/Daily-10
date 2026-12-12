@@ -47,6 +47,8 @@ export type LocalView = {
   habitIds: Set<string>;
   ruleIds: Set<string>;
   stepIds: Set<string>;
+  /** Keep links to rows this phone does not have yet (full sync: they arrive in the same sync). */
+  keepLinks?: boolean;
 };
 
 /**
@@ -60,12 +62,15 @@ export function planApply(rows: SyncRow[], local: LocalView): ApplyAction[] {
   const out: ApplyAction[] = [];
   for (const raw of rows) {
     if (local.pending.has(raw.id)) continue;
+    // With keepLinks the links stay as they are: the habit, rule or step they point to comes
+    // in the same sync (possibly a later page); links still unknown at the end are cleared then.
+    const keep = local.keepLinks === true;
     const row: SyncRow = {
       ...raw,
       source: raw.source === 'claude' ? 'claude' : 'owner',
-      habit_id: raw.habit_id && local.habitIds.has(raw.habit_id) ? raw.habit_id : null,
-      repeat_rule_id: raw.repeat_rule_id && local.ruleIds.has(raw.repeat_rule_id) ? raw.repeat_rule_id : null,
-      project_step_id: raw.project_step_id && local.stepIds.has(raw.project_step_id) ? raw.project_step_id : null,
+      habit_id: raw.habit_id && (keep || local.habitIds.has(raw.habit_id)) ? raw.habit_id : null,
+      repeat_rule_id: raw.repeat_rule_id && (keep || local.ruleIds.has(raw.repeat_rule_id)) ? raw.repeat_rule_id : null,
+      project_step_id: raw.project_step_id && (keep || local.stepIds.has(raw.project_step_id)) ? raw.project_step_id : null,
     };
     const mine = local.updatedAt(row.id);
     if (mine === undefined) {
@@ -128,8 +133,37 @@ export const NOTE_SYNC_COLUMNS = [
   'id', 'created_at', 'updated_at', 'text', 'from_date', 'until_date', 'repeats_yearly', 'hidden_on', 'source',
 ] as const;
 
+/**
+ * Everything else on the phone that syncs (migration 9), each a table of the same name. In this
+ * order a row comes after the rows it points to (resolution before habit, and so on).
+ * Not synced: opened_day, app_meta and sync_state (this phone's own bookkeeping).
+ */
+export const RECORD_KINDS = [
+  'resolution', 'habit', 'habit_change', 'repeat_rule', 'repeat_exception', 'project', 'project_step',
+  'reminder', 'review_settings', 'weekly_review', 'review_bar', 'milestone', 'birthday_dismissal',
+] as const;
+export type RecordKind = (typeof RECORD_KINDS)[number];
+export const isRecordKind = (k: unknown): k is RecordKind => (RECORD_KINDS as readonly unknown[]).includes(k);
+
+/** A record row from the server: the phone's columns plus its table and deleted_at. */
+export type RecordSyncRow = Record<string, string | number | null> & {
+  table: string;
+  id: string;
+  updated_at: string;
+  deleted_at: string | null;
+};
+
+/** Server records sorted so a row comes after the rows it points to (stable within a kind). */
+export function sortRecords(rows: RecordSyncRow[]): RecordSyncRow[] {
+  const rank = (t: string) => {
+    const i = (RECORD_KINDS as readonly string[]).indexOf(t);
+    return i < 0 ? RECORD_KINDS.length : i;
+  };
+  return rows.map((r, i) => ({ r, i })).sort((a, b) => rank(a.r.table) - rank(b.r.table) || a.i - b.i).map((x) => x.r);
+}
+
 /** Which table a change in the outbox belongs to. */
-export type OutboxKind = 'task' | 'birthday' | 'good_to_know';
+export type OutboxKind = 'task' | 'birthday' | 'good_to_know' | RecordKind;
 
 export type RowAction<R> = { kind: 'insert'; row: R } | { kind: 'update'; row: R } | { kind: 'delete'; id: string };
 
@@ -138,7 +172,7 @@ export type RowAction<R> = { kind: 'insert'; row: R } | { kind: 'update'; row: R
  * is left alone; a known row is replaced when the server's copy is at least as new; an unknown
  * row is added unless it was deleted; a deletion removes the row here.
  */
-export function planApplySimple<R extends { id: string; updated_at: string; deleted_at: string | null; source: string }>(
+export function planApplySimple<R extends { id: string; updated_at: string; deleted_at: string | null; source?: string | number | null }>(
   rows: R[],
   local: Pick<LocalView, 'updatedAt' | 'pending'>,
 ): RowAction<R>[] {

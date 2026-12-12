@@ -399,8 +399,13 @@ export function ensureDay(date: string, today: string) {
     if (opened) {
       // Habit lines that are no longer due (week's count reached, habit paused or set aside,
       // rhythm changed) and were never touched leave the card.
+      // A line whose habit is not on this phone (yet: it may still be coming in with the sync)
+      // is left alone.
+      const known = new Set(d.getAllSync<{ id: string }>('SELECT id FROM habit').map((h) => h.id));
       const stale = linesToRemove(
-        existing.map((e) => ({ ...e, done: !!e.done, skipped: !!e.skipped, is_highlight: !!e.is_highlight })),
+        existing
+          .filter((e) => known.has(e.habit_id))
+          .map((e) => ({ ...e, done: !!e.done, skipped: !!e.skipped, is_highlight: !!e.is_highlight })),
         dueIds,
       );
       for (const id of stale) d.runSync('DELETE FROM task WHERE id = ?', id);

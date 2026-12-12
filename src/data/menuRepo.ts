@@ -370,18 +370,23 @@ export function restoreBirthday(b: Birthday) {
 // ---------- reminders and weekly review settings ----------
 
 /** Make sure the reminder rows and review settings exist (with the defaults from the spec). */
+/**
+ * Default settings rows carry fixed ids and the oldest possible time, so after a reinstall the
+ * owner's own settings from the server (always newer) replace them instead of the other way round.
+ */
+const DEFAULTS_AT = '1970-01-01T00:00:00.000Z';
+
 export function ensureSettings() {
   const d = getDb();
-  const now = nowIso();
   for (const r of DEFAULT_REMINDERS) {
     const has = d.getFirstSync('SELECT id FROM reminder WHERE kind = ?', r.kind);
     if (!has) {
-      d.runSync('INSERT INTO reminder (id, created_at, updated_at, kind, time, enabled) VALUES (?, ?, ?, ?, ?, ?)', newId(), now, now, r.kind, r.time, r.enabled ? 1 : 0);
+      d.runSync('INSERT INTO reminder (id, created_at, updated_at, kind, time, enabled) VALUES (?, ?, ?, ?, ?, ?)', `reminder-${r.kind}`, DEFAULTS_AT, DEFAULTS_AT, r.kind, r.time, r.enabled ? 1 : 0);
     }
   }
   if (!d.getFirstSync('SELECT id FROM review_settings')) {
     d.runSync('INSERT INTO review_settings (id, created_at, updated_at, remind_me, weekday, time) VALUES (?, ?, ?, ?, ?, ?)',
-      newId(), now, now, DEFAULT_REVIEW.remind_me ? 1 : 0, DEFAULT_REVIEW.weekday, DEFAULT_REVIEW.time);
+      'review-settings', DEFAULTS_AT, DEFAULTS_AT, DEFAULT_REVIEW.remind_me ? 1 : 0, DEFAULT_REVIEW.weekday, DEFAULT_REVIEW.time);
   }
 }
 

@@ -20,6 +20,19 @@ Local SQLite first. Every row has `id`, `created_at`, `updated_at` so sync can b
 
 Not stored, always computed from tasks: strength, level, on-schedule scores, rings, runs, counts. See `docs/06-progress.md`.
 
+## What is kept on the server (sync, migration 9)
+
+Signed in, everything that is the owner's goes to the server and comes back on a new install:
+tasks, birthdays and good-to-knows (their own server tables, which Claude reads and adds to), and
+every other table as the phone's row (server table `sync_record`, keyed by table and id):
+resolution, habit, habit_change, repeat_rule, repeat_exception, project, project_step (done_at
+included), reminder, review_settings, weekly_review, review_bar, milestone, birthday_dismissal.
+Last write wins by updated_at; a deletion on the phone becomes deleted_at on the server.
+Stays on the phone: opened_day, app_meta (onboarding and the like), sync_state, and the task
+columns someday_since and tomorrow_moves. The settings rows have fixed ids (`reminder-morning`,
+`reminder-evening`, `review-settings`) and defaults dated 1970, so after a reinstall the saved
+settings from the server replace the defaults.
+
 ## How repeating tasks are stored
 - The rule is the source. A copy (a `task` row with `repeat_rule_id` and `occurrence_date`) is created when a day is first opened or reached, if the rule gives that day and no copy or exception exists for it. Never create copies far ahead.
 - Done, Move, highlight and "Only today's" delete change the copy only (a delete or move also writes a `repeat_exception`).

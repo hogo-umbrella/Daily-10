@@ -291,7 +291,35 @@ export type PushAny =
   | { table: 'task'; change: PushChange }
   | { table: 'birthday'; kind: 'row'; row: Omit<BirthdayRow, 'source'> }
   | { table: 'good_to_know'; kind: 'row'; row: Omit<NoteRow, 'source'> }
-  | { table: 'birthday' | 'good_to_know'; kind: 'gone'; id: string; updated_at: string };
+  | { table: 'birthday' | 'good_to_know'; kind: 'gone'; id: string; updated_at: string }
+  | { table: RecordTable; kind: 'record'; id: string; updated_at: string; data: Record<string, unknown> }
+  | { table: RecordTable; kind: 'gone'; id: string; updated_at: string };
+
+/**
+ * Everything else on the phone (resolutions, habits, projects, repeating tasks, settings,
+ * reviews, milestones…), kept on the server as the phone's row, so a new install gets it all
+ * back. The server does not read these rows; it only stores and returns them.
+ */
+export const RECORD_TABLES = [
+  'resolution', 'habit', 'habit_change', 'repeat_rule', 'repeat_exception', 'project', 'project_step',
+  'reminder', 'review_settings', 'weekly_review', 'review_bar', 'milestone', 'birthday_dismissal',
+] as const;
+export type RecordTable = (typeof RECORD_TABLES)[number];
+const isRecordTable = (t: unknown): t is RecordTable => (RECORD_TABLES as readonly unknown[]).includes(t);
+/** Largest row accepted, as JSON (a habit with its choices is well under this). */
+export const MAX_RECORD_BYTES = 20_000;
+
+function parseRecord(table: RecordTable, o: Record<string, unknown>): PushAny | null {
+  if (typeof o.id !== 'string' || !o.id || o.id.length > 100) return null;
+  if (typeof o.updated_at !== 'string' || !o.updated_at || o.updated_at.length > 40) return null;
+  if (o.gone === true || o.gone === 1) return { table, kind: 'gone', id: o.id, updated_at: o.updated_at };
+  const { table: _t, gone: _g, deleted_at: _d, ...data } = o;
+  for (const v of Object.values(data)) {
+    if (!(v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')) return null;
+  }
+  if (JSON.stringify(data).length > MAX_RECORD_BYTES) return null;
+  return { table, kind: 'record', id: o.id, updated_at: o.updated_at, data };
+}
 
 /**
  * Check one change sent by the phone, for any table. Without `table` it is a task (the way
@@ -305,6 +333,7 @@ export function parseAnyChange(c: unknown): PushAny | null {
     const change = parseChange(c);
     return change ? { table: 'task', change } : null;
   }
+  if (isRecordTable(table)) return parseRecord(table, o);
   if (table !== 'birthday' && table !== 'good_to_know') return null;
   if (typeof o.id !== 'string' || !o.id || o.id.length > 100) return null;
   if (typeof o.updated_at !== 'string' || o.updated_at.length > 40) return null;

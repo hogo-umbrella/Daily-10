@@ -115,3 +115,60 @@ describe('one-time clean-up of the jarig tasks', () => {
     expect(pulled.rows.find((r) => r.id === JARIG_TASK_IDS[10])?.deleted_at).toBeTruthy();
   });
 });
+
+describe('sync of everything else (resolutions, habits, projects, settings…)', () => {
+  const habit = (over: Record<string, unknown> = {}) => ({
+    table: 'habit',
+    id: 'h1',
+    created_at: '2026-12-01T08:00:00.000Z',
+    updated_at: '2026-12-01T08:00:00.000Z',
+    resolution_id: 'r1',
+    card_text: 'Read 20 min',
+    rhythm_type: 'daily',
+    times_per_week: null,
+    weekdays: '[]',
+    needs_choice: 0,
+    deleted_at: null,
+    ...over,
+  });
+
+  it('stores a phone row and gives it back with its table', async () => {
+    const res = await pushChanges(db, [habit()]);
+    expect(res).toEqual({ accepted: 1, refused: 0 });
+    const p = await pullSince(db, 0);
+    expect(p.records).toHaveLength(1);
+    expect(p.records[0]).toMatchObject({ table: 'habit', id: 'h1', card_text: 'Read 20 min', resolution_id: 'r1', deleted_at: null });
+    expect(p.records[0]).not.toHaveProperty('rev');
+  });
+
+  it('keeps the newest copy (last write wins)', async () => {
+    await pushChanges(db, [habit({ updated_at: '2026-12-02T08:00:00.000Z', card_text: 'new' })]);
+    await pushChanges(db, [habit({ updated_at: '2026-12-01T08:00:00.000Z', card_text: 'old' })]);
+    expect((await pullSince(db, 0)).records[0].card_text).toBe('new');
+  });
+
+  it('marks a deletion, and a newer save brings the row back', async () => {
+    await pushChanges(db, [habit()]);
+    await pushChanges(db, [{ table: 'habit', id: 'h1', updated_at: '2026-12-03T08:00:00.000Z', gone: true }]);
+    expect((await pullSince(db, 0)).records[0].deleted_at).toBe('2026-12-03T08:00:00.000Z');
+    await pushChanges(db, [habit({ updated_at: '2026-12-04T08:00:00.000Z' })]);
+    expect((await pullSince(db, 0)).records[0].deleted_at).toBeNull();
+  });
+
+  it('refuses unknown tables, nested values and rows that are too big', async () => {
+    const res = await pushChanges(db, [
+      { ...habit(), table: 'oauth_token' },
+      habit({ id: 'h2', weekdays: [1, 2] }),
+      habit({ id: 'h3', card_text: 'x'.repeat(30_000) }),
+    ]);
+    expect(res).toEqual({ accepted: 0, refused: 3 });
+  });
+
+  it('shares one cursor with tasks', async () => {
+    await pushChanges(db, [row({ id: 't1' }), habit()]);
+    const first = await pullSince(db, 0);
+    expect(first.rows).toHaveLength(1);
+    expect(first.records).toHaveLength(1);
+    expect((await pullSince(db, first.cursor)).records).toHaveLength(0);
+  });
+});
