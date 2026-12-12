@@ -36,6 +36,8 @@ export default function Welcome() {
           label="I already have an account"
           onPress={() => {
             repo.onboarding.markSeen();
+            // Nothing may stay underneath Today (the back swipe would bring it back).
+            if (router.canDismiss()) router.dismissAll();
             router.replace('/today');
           }}
         />

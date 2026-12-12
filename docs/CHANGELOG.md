@@ -1,5 +1,8 @@
 # Changelog
 
+## Swipe from the left edge on Today: the previous day — 12 Dec 2026
+- After onboarding (Start → reminders → Today) the Welcome screen stayed underneath Today, so the iPhone's back swipe from the left edge brought it back instead of the previous day. Onboarding now clears its history before Today opens (also "I already have an account"), and the tabs can no longer be swiped back. Checked in the simulator: a swipe from the very edge shows the previous day.
+
 ## Moves reach the other devices more reliably — 12 Dec 2026
 - The phone sends its changes at once when it leaves the screen (Home, app switcher, lock), instead of only 3 seconds after a change; the website does the same when the page is closed, and also syncs when its window gets the focus back.
 - The server sleeps on the free plan and needs 30–60 seconds to wake. The app now wakes it as soon as it opens or comes back (a call to `/healthz`), waits up to 90 seconds for an answer when the server may be asleep (30 seconds otherwise), and after a failed sync tries again after 5, 15 and 45 seconds before the normal two-minute loop.

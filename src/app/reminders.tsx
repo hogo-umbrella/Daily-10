@@ -26,6 +26,9 @@ export default function Reminders() {
   });
   const toToday = () => {
     repo.onboarding.markSeen();
+    // Clear the onboarding history first: otherwise the Welcome screen stays underneath Today
+    // and the iOS back swipe from the left edge brings it back.
+    if (router.canDismiss()) router.dismissAll();
     router.replace('/today');
   };
   const allow = async () => {

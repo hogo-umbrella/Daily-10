@@ -109,7 +109,8 @@ function RootLayout() {
       >
         <Stack.Screen name="index" />
         <Stack.Screen name="reminders" />
-        <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+        {/* No back swipe off the tabs: the left-edge swipe on Today is "previous day", never back to onboarding. */}
+        <Stack.Screen name="(tabs)" options={{ animation: 'fade', gestureEnabled: false }} />
         {/* Website: pages change without sliding (a laptop has no cover screens). */}
         <Stack.Screen name="menu" options={{ animation: Platform.OS === 'web' ? 'none' : 'slide_from_bottom' }} />
         <Stack.Screen name="review" options={{ animation: Platform.OS === 'web' ? 'none' : 'slide_from_bottom' }} />
