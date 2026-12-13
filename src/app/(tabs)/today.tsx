@@ -58,6 +58,7 @@ import { syncNow, useSyncStatus } from "@/data/sync";
 import { addDays, formatDayTitle, fromDateKey } from "@/lib/dates";
 import { milestoneText, momentText, shouldShowMoment } from "@/lib/progress";
 import { rowNote } from "@/lib/later";
+import { keyboardDismissModeFor } from "@/lib/keyboardDismiss";
 import { isMoveToTomorrow, tomorrowNudge } from "@/lib/okidoTasks";
 import { claudeShowTarget, highlightChoices, pickTodayOkido, tickToast, type TodayLineId } from "@/lib/okidoToday";
 import { backPhrase, samePattern } from "@/lib/repeat";
@@ -652,9 +653,7 @@ export default function Today() {
                 scrollEventThrottle={16}
                 scrollEnabled={scrollEnabled}
                 keyboardShouldPersistTaps="always"
-                keyboardDismissMode={
-                  Platform.OS === "ios" ? "interactive" : "on-drag"
-                }
+                keyboardDismissMode={keyboardDismissModeFor(Platform.OS)}
                 contentContainerStyle={styles.content}
                 onContentSizeChange={(_w, h) => {
                   scroll.contentHeight.set(h);

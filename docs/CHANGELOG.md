@@ -1,5 +1,8 @@
 # Changelog
 
+## Website: "+ Add a task" under a full card stays open — 13 Dec 2026
+- On the website, clicking "+ Add a task" under a full card opened the typing bar and closed it again at once. The page scrolls a little to keep that row above the bar, and on the web every scroll of Today's page closed the field (the phone's "close the keyboard on a drag" setting). The website now never closes the field on a scroll; Esc or a click beside the card still closes it. The iPhone and Android behaviour is unchanged. Rule with a test in `src/lib/keyboardDismiss.ts`.
+
 ## Swipe from the left edge on Today: the previous day — 12 Dec 2026
 - After onboarding (Start → reminders → Today) the Welcome screen stayed underneath Today, so the iPhone's back swipe from the left edge brought it back instead of the previous day. Onboarding now clears its history before Today opens (also "I already have an account"), and the tabs can no longer be swiped back. Checked in the simulator: a swipe from the very edge shows the previous day.
 
