@@ -1,5 +1,16 @@
 # Changelog
 
+## Projects: one front burner, the rest on the back burner — 14 Dec 2026
+- Later › Projects is now one page for the project you are working on (the "front burner"): its title, "2 of 7 done · next: …", "Park or finish…", and its to-dos as a path (ticks for done, a ring for the next one, dots for the rest, the day on the right). Hold a to-do and drag it to change the order; tap it for Put on today / Tomorrow / Pick a day… / Make it next / Delete. Any to-do can go on any day.
+- The other projects wait on the "back burner": a plain card at the foot of the page. Tap it to see the titles, start one (Okido asks once whether to swap) or add a title. A back-burner project is just a title until it comes to the front.
+- When every to-do is ticked: "Renovation is done." with Close this project, then "Choose your next front burner" or Not now. If two projects end up in front (an older build or another device), Okido asks once which one stays.
+- Today: a task from the front burner shows a small "Renovation ›" mark (tap: the project). When nothing from the front burner is on today, Okido says so quietly at the bottom with Pick one and × (hidden for the rest of the day).
+- The update moves every existing project to the back burner once, with one line on Today, "Projects are on the back burner." with Choose. Nothing is deleted; the to-dos come back when a project comes to the front. The move is safe with sync: any choice made after it wins (database version 11).
+- Someday → Project now makes a back-burner title from the task.
+- Gone: the old project list, the "new project" screen and the three-projects limit.
+- Website: works as before, with the phone layout in the middle of the screen. The laptop layout follows later.
+- Rules with tests in `src/lib/burners.ts` and `src/data/__tests__/burnersRepo.test.ts`.
+
 ## Website: "+ Add a task" under a full card stays open — 13 Dec 2026
 - On the website, clicking "+ Add a task" under a full card opened the typing bar and closed it again at once. The page scrolls a little to keep that row above the bar, and on the web every scroll of Today's page closed the field (the phone's "close the keyboard on a drag" setting). The website now never closes the field on a scroll; Esc or a click beside the card still closes it. The iPhone and Android behaviour is unchanged. Rule with a test in `src/lib/keyboardDismiss.ts`.
 

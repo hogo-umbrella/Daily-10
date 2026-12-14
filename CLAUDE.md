@@ -17,7 +17,7 @@ The owner is not a programmer. Explain choices in plain language, keep steps sma
 - A repeating task is an ordinary task that comes back by itself. It is not a habit: it does not belong to a resolution and does not count in Progress.
 - The day ends by itself at midnight. No "Close the day", no "Card is ready", no evening screen.
 - Birthdays are a box above the card, only on a day with a birthday, never a line.
-- Project cards: 10 lines, only the next open step is offered to a day, max 3 active.
+- Projects: one front burner (status `active`), the rest on the back burner (`parked`); any number of to-dos, any to-do can go on any day (docs/11-burners.md).
 - No gamification: no streak flames, points, confetti, badges, or guilt wording. Progress rewards quietly: rings, levels, a two-second bar after ticking a habit, a milestone card once.
 - No suggestions and no coach sentences anywhere. The app never gives advice.
 - Weekly review: habit review → tasks not done, one at a time → the week's ring. No written questions.

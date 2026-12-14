@@ -1,6 +1,6 @@
 # Projects: front burner and back burner
 
-Design proposal, 13 Dec 2026. Not built yet: the owner approves the pictures first.
+Design proposal, 13 Dec 2026. **Approved 14 Dec 2026; phone part built 14 Dec 2026** (see "Built" below).
 Pictures: `design/screens/App-Burners.png` (phone, a–h) and `design/screens/Web-Burners.png`
 (laptop). Exact styles: `design/source/App-Burners.dc.html`, `design/source/Web-Burners.dc.html`.
 
@@ -172,7 +172,30 @@ Suggested, nothing more:
   swap, park keeps to-dos, the migration (all to back, steps untouched), and the nudge's
   conditions.
 
-## Open questions for the owner
+## Built (part 1, 14 Dec 2026)
+All six suggested answers were accepted by the owner (keep the words; no limit; "Done by" optional;
+nudge all day with ×; Someday → back-burner title; the weekly review asks once "Is this still your
+front burner?"). The connector may only list projects and add back-burner titles. Decisions made
+while building:
+- **Two projects in front** (can happen when an older build or another device sets a second one
+  active): Later › Projects shows a worried Okido and one card "Two projects are in front." /
+  "One front burner at a time. Which one stays? The other waits on the back burner, its to-dos
+  kept." with the two titles as a radio list (newest first, preselected) and **Keep this one in
+  front**. No new picture was drawn; it reuses the "Choose your next front burner" list.
+- **The one-time move** only parks projects last changed before the release cut-off
+  (`BURNER_MOVE_CUTOFF` in `src/lib/burners.ts`), and gives them that cut-off as their change
+  time, so any later choice on any device wins in sync. It runs once (database version 11) and
+  remembers how many projects it moved (`app_meta` `burners_moved`).
+- Okido "standing still" (old screen 13) went with the old project card; not rebuilt.
+- Website: the phone layout, centred, on every width for now. The laptop side column and the
+  hover actions come in part 2. On the website the to-do sheet has Move up / Move down instead of
+  dragging.
+- On the iPhone the note "Just a title. To-dos come when it moves to the front." sits under the
+  add field instead of on a bar above the keyboard (iOS draws its keyboard over such a bar).
+- Still to build (part 2): the laptop/tablet layout, the weekly-review question, the two connector
+  tools, Someday → Project on the website.
+
+## Open questions for the owner (answered 14 Dec 2026, see above)
 Suggested defaults applied in the option 5 pictures (not yet confirmed): 1 keep the words, 2 no limit,
 3 "Done by" optional (front only, not dropped), 4 all day, 5 yes, 6 **changed**: the review asks once
 "Is this still your front burner?".
