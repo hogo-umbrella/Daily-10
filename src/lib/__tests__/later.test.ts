@@ -1,14 +1,10 @@
 import {
   bundleLabel,
   rowNote,
-  canActivate,
-  canPlanStep,
   deleteProjectText,
   firstOpenStep,
   fromLabel,
   laterPlaceText,
-  MAX_ACTIVE_PROJECTS,
-  newProjectStatus,
   pickDayOptions,
   waitLabel,
 } from '../later';
@@ -21,45 +17,23 @@ const steps = [
   { id: 'd', done: false, position: 3 },
 ];
 
-describe('project steps: only the next open step can go to a day', () => {
+describe('project to-dos: the next open one', () => {
   it('the next open step is the first step that is not done, in card order', () => {
     expect(firstOpenStep(steps)?.id).toBe('c');
     // Order comes from position, not from the array.
     expect(firstOpenStep([...steps].reverse())?.id).toBe('c');
   });
 
-  it('only that step may be planned', () => {
-    expect(canPlanStep(steps, 'c')).toBe(true);
-    expect(canPlanStep(steps, 'd')).toBe(false);
-    expect(canPlanStep(steps, 'a')).toBe(false);
-  });
-
-  it('after reordering, the new first open step is the one that may be planned', () => {
-    const reordered = steps.map((s) => (s.id === 'd' ? { ...s, position: 2 } : s.id === 'c' ? { ...s, position: 3 } : s));
-    expect(canPlanStep(reordered, 'd')).toBe(true);
-    expect(canPlanStep(reordered, 'c')).toBe(false);
-  });
-
-  it('no open step: nothing can be planned', () => {
+  it('no open step: there is no next one', () => {
     const allDone = steps.map((s) => ({ ...s, done: true }));
     expect(firstOpenStep(allDone)).toBeNull();
-    expect(canPlanStep(allDone, 'c')).toBe(false);
   });
 });
 
-describe('project cards: ten lines, max three active', () => {
-  it('three active is the limit', () => {
-    expect(MAX_ACTIVE_PROJECTS).toBe(3);
-    expect(newProjectStatus(0)).toBe('active');
-    expect(newProjectStatus(2)).toBe('active');
-    expect(newProjectStatus(3)).toBe('parked');
-    expect(canActivate(2)).toBe(true);
-    expect(canActivate(3)).toBe(false);
-  });
-
+describe('projects: deleting one', () => {
   it('the delete question names the project and its number of steps', () => {
-    expect(deleteProjectText('Website: new photos', 5)).toBe('“Website: new photos” and its 5 steps will be removed.');
-    expect(deleteProjectText('Garden', 1)).toBe('“Garden” and its 1 step will be removed.');
+    expect(deleteProjectText('Website: new photos', 5)).toBe('“Website: new photos” and its 5 to-dos will be removed.');
+    expect(deleteProjectText('Garden', 1)).toBe('“Garden” and its 1 to-do will be removed.');
     expect(deleteProjectText('Garden', 0)).toBe('“Garden” will be removed.');
   });
 });

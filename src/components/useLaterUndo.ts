@@ -64,11 +64,12 @@ export function useLaterUndo(today: string, takesHandOff = false) {
     show(`${before.text} is done`, () => repo.restoreTaskSnapshot(before));
   };
 
-  const toProject = (id: string, projectId: string, projectName: string) => {
-    const r = repo.taskToProject(id, projectId);
+  /** Someday → Project: the task becomes a title on the back burner. */
+  const toBackBurner = (id: string) => {
+    const r = repo.taskToBackBurner(id);
     if (!r) return;
-    show(`${r.before.text} is a step of ${projectName}`, () => {
-      repo.deleteStep(r.stepId);
+    show(`${r.before.text} is on the back burner`, () => {
+      repo.deleteProject(r.projectId);
       repo.restoreTaskSnapshot(r.before);
     });
   };
@@ -81,5 +82,5 @@ export function useLaterUndo(today: string, takesHandOff = false) {
   };
   const clear = useCallback(() => setUndo(null), []);
 
-  return { undo, show, move, remove, done, toProject, onUndo, clear };
+  return { undo, show, move, remove, done, toBackBurner, onUndo, clear };
 }

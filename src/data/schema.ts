@@ -1,6 +1,7 @@
 // SQLite schema, from docs/03-data-model.md. Every row has id, created_at, updated_at
 // so sync can be added later. Lists (weekdays, choices) are stored as JSON text.
 // Booleans are 0 / 1. Dates are "YYYY-MM-DD" (local), timestamps ISO strings.
+import { BURNER_MOVE_CUTOFF } from '@/lib/burners';
 
 const COMMON = `id TEXT PRIMARY KEY NOT NULL,
   created_at TEXT NOT NULL,
@@ -375,8 +376,28 @@ export const MIGRATION_10 = `
 ALTER TABLE repeat_rule ADD COLUMN source TEXT NOT NULL DEFAULT 'owner';
 `;
 
+/**
+ * Migration 11 (front and back burner, docs/11-burners.md): the one-time move. No new tables,
+ * columns or status words: the front burner is 'active', the back burner 'parked'.
+ * - Remembers that it ran, and how many projects were waiting then (app_meta 'burners_moved',
+ *   this device only), for Okido's one-time line on Today and text on Later › Projects.
+ * - Every project that was active and last changed before the cut-off goes to the back burner.
+ *   Its to-dos, and tasks already on a day, are not touched.
+ * - The moved rows get the cut-off itself as updated_at, not "now": a front burner chosen after
+ *   the cut-off (on a device that updated earlier) is newer and wins everywhere (last write
+ *   wins on the server and on every device), so a device that updates late cannot undo it.
+ *   Running it again (or on a second device) changes nothing: every moved row equals the cut-off.
+ * The outbox triggers send the moved rows to the server like any edit.
+ */
+export const MIGRATION_11 = `
+INSERT OR REPLACE INTO app_meta (key, value)
+  SELECT 'burners_moved', CAST(COUNT(*) AS TEXT) FROM project WHERE status <> 'done';
+UPDATE project SET status = 'parked', updated_at = '${BURNER_MOVE_CUTOFF}'
+  WHERE status = 'active' AND updated_at < '${BURNER_MOVE_CUTOFF}';
+`;
+
 /** Ordered migrations; index + 1 is the user_version after running it. */
 export const MIGRATIONS = [
   MIGRATION_1, MIGRATION_2, MIGRATION_3, MIGRATION_4, MIGRATION_5, MIGRATION_6, MIGRATION_7, MIGRATION_8, MIGRATION_9,
-  MIGRATION_10,
+  MIGRATION_10, MIGRATION_11,
 ];

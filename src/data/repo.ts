@@ -2,7 +2,7 @@
 // The rules themselves live in src/lib (pure, tested); this file only applies them.
 import { addDays, dayAndMonth, daysFromUntil, weekStart } from '@/lib/dates';
 import { habitRhythmText, habitsForDay } from '@/lib/habits';
-import { canActivate, canPlanStep, newProjectStatus } from '@/lib/later';
+import { bringForwardPlan, makeNextOrder, moveInOrder } from '@/lib/burners';
 import {
   describeRule,
   newRule,
@@ -858,8 +858,12 @@ export type Project = {
   id: string;
   name: string;
   by_when: string | null;
+  /** 'active' = the front burner, 'parked' = the back burner, 'done' = closed (docs/11-burners.md). */
   status: 'active' | 'parked' | 'done';
+  created_at: string;
+  updated_at: string;
   stepCount: number;
+  openCount: number;
 };
 
 export type ProjectStep = {
@@ -876,11 +880,12 @@ export type ProjectStep = {
 type StepRow = Omit<ProjectStep, 'done'> & { done: number };
 const toStep = (r: StepRow): ProjectStep => ({ ...r, done: !!r.done });
 
-/** Every project card that is not done: active ones first, then parked, oldest first. */
+/** Every project that is not closed: the front burner(s) first, then the back burner, oldest first. */
 export function listProjects(): Project[] {
   return getDb().getAllSync<Project>(
-    `SELECT p.id, p.name, p.by_when, p.status,
-       (SELECT COUNT(*) FROM project_step s WHERE s.project_id = p.id) AS stepCount
+    `SELECT p.id, p.name, p.by_when, p.status, p.created_at, p.updated_at,
+       (SELECT COUNT(*) FROM project_step s WHERE s.project_id = p.id) AS stepCount,
+       (SELECT COUNT(*) FROM project_step s WHERE s.project_id = p.id AND s.done = 0) AS openCount
      FROM project p WHERE p.status <> 'done'
      ORDER BY CASE p.status WHEN 'active' THEN 0 ELSE 1 END, p.created_at`,
   );
@@ -904,10 +909,6 @@ export function projectActivity(id: string): { createdAt: string; lastTickedAt: 
   ) ?? null;
 }
 
-export function activeProjectCount(): number {
-  return getDb().getFirstSync<{ n: number }>(`SELECT COUNT(*) AS n FROM project WHERE status = 'active'`)?.n ?? 0;
-}
-
 export function projectSteps(projectId: string): ProjectStep[] {
   return getDb()
     .getAllSync<StepRow>('SELECT * FROM project_step WHERE project_id = ? ORDER BY position, created_at', projectId)
@@ -924,20 +925,56 @@ function insertStep(projectId: string, text: string, position: number): string {
   return id;
 }
 
-/** New project card; it starts parked when three cards are already active. */
-export function createProject(name: string, byWhen: string | null, steps: string[]): string {
+/** "+ Add a project" on the shelf: a title on the back burner. No date, no to-dos. */
+export function addBackBurner(name: string): string | null {
+  const n = name.trim();
+  if (!n) return null;
   const id = newId();
   const now = nowIso();
-  const status = newProjectStatus(activeProjectCount());
-  const d = getDb();
-  d.withTransactionSync(() => {
-    d.runSync(
-      'INSERT INTO project (id, created_at, updated_at, name, by_when, status) VALUES (?, ?, ?, ?, ?, ?)',
-      id, now, now, name.trim(), byWhen?.trim() || null, status,
-    );
-    steps.map((s) => s.trim()).filter(Boolean).forEach((s, i) => insertStep(id, s, i));
-  });
+  getDb().runSync(
+    "INSERT INTO project (id, created_at, updated_at, name, by_when, status) VALUES (?, ?, ?, ?, NULL, 'parked')",
+    id, now, now, n,
+  );
   return id;
+}
+
+export type StatusSnapshot = { id: string; status: 'active' | 'parked' | 'done' }[];
+
+/**
+ * Put a project on the front burner (Start, Swap, "Put on the front burner", the two-in-front
+ * choice). Every other front burner goes to the back burner in the same transaction, so there is
+ * never more than one. To-dos are kept as they are. Returns the statuses before, for Undo.
+ */
+export function bringForward(id: string): StatusSnapshot {
+  const all = getDb().getAllSync<{ id: string; status: 'active' | 'parked' | 'done'; updated_at: string }>(
+    'SELECT id, status, updated_at FROM project',
+  );
+  const plan = bringForwardPlan(all, id);
+  const before = all.filter((p) => plan.some((c) => c.id === p.id)).map((p) => ({ id: p.id, status: p.status }));
+  if (!plan.length) return before;
+  const d = getDb();
+  const now = nowIso();
+  d.withTransactionSync(() => {
+    plan.forEach((c) => d.runSync('UPDATE project SET status = ?, updated_at = ? WHERE id = ?', c.status, now, c.id));
+  });
+  return before;
+}
+
+/** Undo of bringForward, parkProject or closeProject: back to how they were. */
+export function restoreStatuses(snapshot: StatusSnapshot) {
+  const d = getDb();
+  const now = nowIso();
+  d.withTransactionSync(() => {
+    snapshot.forEach((c) => d.runSync('UPDATE project SET status = ?, updated_at = ? WHERE id = ?', c.status, now, c.id));
+  });
+}
+
+/** "Park it": back to the back burner, to-dos kept. */
+export function parkProject(id: string): StatusSnapshot {
+  const p = getProject(id);
+  if (!p || p.status !== 'active') return [];
+  getDb().runSync("UPDATE project SET status = 'parked', updated_at = ? WHERE id = ?", nowIso(), id);
+  return [{ id, status: p.status }];
 }
 
 export function updateProject(id: string, name: string, byWhen: string | null) {
@@ -946,16 +983,9 @@ export function updateProject(id: string, name: string, byWhen: string | null) {
   getDb().runSync('UPDATE project SET name = ?, by_when = ?, updated_at = ? WHERE id = ?', n, byWhen?.trim() || null, nowIso(), id);
 }
 
-/** Park a card, or make it active again (refused when three are active). */
-export function setProjectStatus(id: string, status: 'active' | 'parked'): boolean {
-  if (status === 'active' && !canActivate(activeProjectCount())) return false;
-  getDb().runSync('UPDATE project SET status = ?, updated_at = ? WHERE id = ?', status, nowIso(), id);
-  return true;
-}
-
 /**
- * Okido 8: close a finished project. It leaves Later (and frees an active place) but stays in
- * the data, synced, as status 'done'. Returns the status before, for Undo.
+ * Okido 8: close a finished project. It leaves Later (and the front burner) but stays in the
+ * data, synced, as status 'done'. Returns the status before, for Undo.
  */
 export function closeProject(id: string): 'active' | 'parked' | null {
   const p = getProject(id);
@@ -1020,6 +1050,22 @@ export function deleteStep(id: string) {
   getDb().runSync('DELETE FROM project_step WHERE id = ?', id);
 }
 
+/** "Make it next": the to-do moves to the first open place on the path. */
+export function makeStepNext(stepId: string) {
+  const step = getStep(stepId);
+  if (!step) return;
+  reorderSteps(makeNextOrder(projectSteps(step.project_id), stepId));
+}
+
+/** Move up / Move down (VoiceOver, the phone browser). */
+export function moveStep(stepId: string, delta: -1 | 1) {
+  const step = getStep(stepId);
+  if (!step) return;
+  const ids = projectSteps(step.project_id).map((s) => s.id);
+  const next = moveInOrder(ids, stepId, delta);
+  if (next !== ids) reorderSteps(next);
+}
+
 export function reorderSteps(orderedIds: string[]) {
   const d = getDb();
   const now = nowIso();
@@ -1029,8 +1075,8 @@ export function reorderSteps(orderedIds: string[]) {
 }
 
 /**
- * Put the project's next open step on a day ("To tomorrow's card", "Pick a day").
- * Refused for any other step. A step already on a day moves to the new day.
+ * Put a to-do on a day (Put on today, Tomorrow, Pick a day…). Any open to-do can go, in any
+ * order (docs/11-burners.md rule 3). A to-do already on a day moves to the new day.
  * Returns what is needed to undo it.
  */
 export function planStep(
@@ -1040,7 +1086,6 @@ export function planStep(
 ): { step: ProjectStep; task: Task | null; taskId: string } | null {
   const step = getStep(stepId);
   if (!step) return null;
-  if (!canPlanStep(projectSteps(step.project_id), stepId)) return null;
   const d = getDb();
   const existing = d.getFirstSync<TaskRow>(
     `SELECT * FROM task WHERE project_step_id = ? AND deleted_at IS NULL AND list = 'day' ORDER BY created_at DESC`,
@@ -1069,12 +1114,72 @@ export function unplanStep(r: { step: ProjectStep; task: Task | null; taskId: st
   restoreStep(r.step);
 }
 
-/** Someday → Project: the task becomes the last step of the card. */
-export function taskToProject(taskId: string, projectId: string): { before: Task; stepId: string } | null {
+/** Someday → Project: the task becomes a title on the back burner (docs/11-burners.md, question 5). */
+export function taskToBackBurner(taskId: string): { before: Task; projectId: string } | null {
   const before = getTask(taskId);
   if (!before) return null;
-  const stepId = addStep(projectId, before.text);
-  if (!stepId) return null;
+  const projectId = addBackBurner(before.text);
+  if (!projectId) return null;
   deleteTask(taskId);
-  return { before, stepId };
+  return { before, projectId };
+}
+
+// ---------- front burner on Today ----------
+
+/**
+ * Project names for the tasks on a day that come from a project's to-do ("Renovation ›").
+ * Closed projects give no mark.
+ */
+export function dayProjectMarks(date: string): Map<string, { projectId: string; name: string }> {
+  const rows = getDb().getAllSync<{ taskId: string; projectId: string; name: string }>(
+    `SELECT t.id AS taskId, p.id AS projectId, p.name AS name
+     FROM task t JOIN project_step s ON s.id = t.project_step_id JOIN project p ON p.id = s.project_id
+     WHERE t.list = 'day' AND t.date = ? AND t.deleted_at IS NULL AND p.status <> 'done'`,
+    date,
+  );
+  return new Map(rows.map((r) => [r.taskId, { projectId: r.projectId, name: r.name }]));
+}
+
+/** Whether a task linked to one of this project's to-dos is on a day's card (done or not). */
+export function projectOnDay(projectId: string, date: string): boolean {
+  return !!getDb().getFirstSync(
+    `SELECT 1 FROM task t JOIN project_step s ON s.id = t.project_step_id
+     WHERE s.project_id = ? AND t.list = 'day' AND t.date = ? AND t.deleted_at IS NULL LIMIT 1`,
+    projectId, date,
+  );
+}
+
+const K_NUDGE_HIDDEN = 'burner_nudge_hidden_day';
+const K_MOVED = 'burners_moved';
+const K_MOVED_DAY = 'burners_moved_line_day';
+const K_MOVED_CHOSEN = 'burners_moved_chosen';
+const K_MOVED_PAGE = 'burners_moved_page_seen';
+
+/** × on the nudge: hidden for the rest of this day (this device only, like other Okido notes). */
+export function hideNudgeFor(day: string) {
+  setMeta(K_NUDGE_HIDDEN, day);
+}
+export function nudgeHiddenOn(day: string): boolean {
+  return getMeta(K_NUDGE_HIDDEN) === day;
+}
+
+/** The one-time move: how many projects were waiting when it ran here (0 when none, or a new install). */
+export function burnersMovedCount(): number {
+  return Number(getMeta(K_MOVED) ?? 0) || 0;
+}
+export function movedLineState(): { firstShownDay: string | null; chosen: boolean } {
+  return { firstShownDay: getMeta(K_MOVED_DAY), chosen: getMeta(K_MOVED_CHOSEN) === '1' };
+}
+export function markMovedLineShown(day: string) {
+  if (!getMeta(K_MOVED_DAY)) setMeta(K_MOVED_DAY, day);
+}
+export function markMovedChosen() {
+  setMeta(K_MOVED_CHOSEN, '1');
+}
+/** Later › Projects says "Your projects are on the back burner." once. */
+export function movedPageShows(): boolean {
+  return burnersMovedCount() > 0 && getMeta(K_MOVED_PAGE) !== '1';
+}
+export function markMovedPageSeen() {
+  setMeta(K_MOVED_PAGE, '1');
 }

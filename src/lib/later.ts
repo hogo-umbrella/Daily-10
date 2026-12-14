@@ -1,9 +1,6 @@
 // Pure rules for the Later tab: labels on Next, the one-week bundle row and its wait times,
-// project cards (ten lines, only the next open step can go to a day, max three active).
+// project to-dos (any open to-do can go on a day; one front burner: see burners.ts).
 import { addDays, daysBetween, formatShortDay } from './dates';
-
-/** At most three active project cards. */
-export const MAX_ACTIVE_PROJECTS = 3;
 
 export type ProjectStatus = 'active' | 'parked' | 'done';
 export type StepLike = { id: string; done: boolean; position: number };
@@ -62,25 +59,10 @@ export function firstOpenStep<T extends StepLike>(steps: T[]): T | null {
   return orderSteps(steps).find((s) => !s.done) ?? null;
 }
 
-/** Only the next open step can go to a day. */
-export function canPlanStep(steps: StepLike[], stepId: string): boolean {
-  return firstOpenStep(steps)?.id === stepId;
-}
-
-/** A new card starts active, or parked when three cards are already active. */
-export function newProjectStatus(activeCount: number): ProjectStatus {
-  return activeCount >= MAX_ACTIVE_PROJECTS ? 'parked' : 'active';
-}
-
-/** A parked card can become active only while fewer than three are active. */
-export function canActivate(activeCount: number): boolean {
-  return activeCount < MAX_ACTIVE_PROJECTS;
-}
-
 /** “Website: new photos” and its 5 steps will be removed. */
 export function deleteProjectText(name: string, stepCount: number): string {
   if (stepCount === 0) return `“${name}” will be removed.`;
-  return `“${name}” and its ${stepCount} ${stepCount === 1 ? 'step' : 'steps'} will be removed.`;
+  return `“${name}” and its ${stepCount} ${stepCount === 1 ? 'to-do' : 'to-dos'} will be removed.`;
 }
 
 /** Okido 8 and the card: "by Fri 31 Jul". A date key is shown as a day; older free text as typed. */

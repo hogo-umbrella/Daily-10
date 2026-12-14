@@ -3,8 +3,12 @@
 // A3 ("due tomorrow") is never built (owner, 12 Dec 2026).
 import { fillLine, OKIDO_LIMITS, type OkidoMood } from './okido';
 
-/** today_line_priority without A3 (skipped), A1 and the first-days tips (5) (dropped by the owner, 12 Dec 2026). */
-export const TODAY_LINE_PRIORITY = ['17', '18', '2', '4', '1'] as const;
+/**
+ * today_line_priority without A3 (skipped), A1 and the first-days tips (5) (dropped by the owner, 12 Dec 2026).
+ * Front and back burner (docs/11-burners.md): 'moved' is the one-time "Projects are on the back
+ * burner." (before 1, so the first day shows it), 'fb' the quiet nudge, lowest of all.
+ */
+export const TODAY_LINE_PRIORITY = ['17', '18', '2', '4', 'moved', '1', 'fb'] as const;
 export type TodayLineId = (typeof TODAY_LINE_PRIORITY)[number];
 
 /** Item 4: the app was not opened for this many days or more. */
@@ -45,6 +49,10 @@ export type TodayFacts = {
   daysSinceInstall: number | null;
   /** The website: tips speak of clicks and keys. */
   web?: boolean;
+  /** The one-time line after the move to the back burner (burners.movedLineShows). */
+  projectsMoved?: boolean;
+  /** The nudge, already filled in ("Renovation isn’t on today."), or null (burners.nudgeLine). */
+  frontBurnerNudge?: string | null;
 };
 
 export type TodayLine = {
@@ -83,6 +91,10 @@ export function lineFor(id: TodayLineId, f: TodayFacts): TodayLine | null {
         { n: numberWord(f.nextCount, true) },
         'Open Next',
       );
+    case 'moved':
+      return f.projectsMoved ? line('moved', 'calm', 'Projects are on the back burner.', {}, 'Choose') : null;
+    case 'fb':
+      return f.frontBurnerNudge ? { id: 'fb', mood: 'calm', text: f.frontBurnerNudge, action: { label: 'Pick one' } } : null;
     case '1': {
       const hasHighlight = f.lines.some((l) => l.highlight);
       // Any open line can be the highlight: habits, repeating and one-off tasks (owner, 12 Dec 2026).

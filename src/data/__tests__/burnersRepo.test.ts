@@ -1,0 +1,172 @@
+// The front and back burner in the database itself (docs/11-burners.md): the one-time move
+// (migration 11), one front burner, any to-do on any day, Make it next, Someday → back burner.
+import { BURNER_MOVE_CUTOFF } from '@/lib/burners';
+import { MIGRATIONS } from '../schema';
+import { openTestDb, type TestDb } from '../__testing__/nodeDb';
+
+let mockDb: TestDb;
+jest.mock('../db', () => ({
+  getDb: () => mockDb,
+  nowIso: () => new Date().toISOString(),
+  newId: () => `id-${Math.random().toString(16).slice(2)}`,
+}));
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const repo = require('../repo') as typeof import('../repo');
+
+const OLD = '2026-11-01T09:00:00.000Z';
+const LATER = '2026-12-20T09:00:00.000Z';
+
+function addProject(db: TestDb, id: string, status: string, updatedAt: string, name = id) {
+  db.runSync(
+    'INSERT INTO project (id, created_at, updated_at, name, by_when, status) VALUES (?, ?, ?, ?, NULL, ?)',
+    id, OLD, updatedAt, name, status,
+  );
+}
+function addStep(db: TestDb, id: string, projectId: string, position: number, done = 0) {
+  db.runSync(
+    'INSERT INTO project_step (id, created_at, updated_at, project_id, position, text, done) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    id, OLD, OLD, projectId, position, `Step ${id}`, done,
+  );
+}
+const status = (db: TestDb, id: string) =>
+  db.getFirstSync<{ status: string; updated_at: string }>('SELECT status, updated_at FROM project WHERE id = ?', id);
+
+describe('migration 11: the one-time move to the back burner', () => {
+  it('parks every active project changed before the cut-off; steps and day tasks are untouched', () => {
+    const db = openTestDb(MIGRATIONS.length - 1);
+    addProject(db, 'a', 'active', OLD);
+    addProject(db, 'b', 'active', OLD);
+    addProject(db, 'c', 'parked', OLD);
+    addProject(db, 'd', 'done', OLD);
+    addProject(db, 'e', 'active', LATER); // chosen on a device that already updated
+    addStep(db, 's1', 'a', 0, 1);
+    addStep(db, 's2', 'a', 1);
+    const steps = JSON.stringify(db.getAllSync('SELECT * FROM project_step ORDER BY id'));
+    db.migrate(MIGRATIONS.length - 1);
+
+    expect(status(db, 'a')).toEqual({ status: 'parked', updated_at: BURNER_MOVE_CUTOFF });
+    expect(status(db, 'b')?.status).toBe('parked');
+    expect(status(db, 'c')).toEqual({ status: 'parked', updated_at: OLD });
+    expect(status(db, 'd')).toEqual({ status: 'done', updated_at: OLD });
+    expect(status(db, 'e')).toEqual({ status: 'active', updated_at: LATER });
+    expect(JSON.stringify(db.getAllSync('SELECT * FROM project_step ORDER BY id'))).toBe(steps);
+    // It records that it ran, with the projects that were waiting (not the closed one).
+    expect(db.getFirstSync<{ value: string }>("SELECT value FROM app_meta WHERE key = 'burners_moved'")?.value).toBe('4');
+  });
+
+  it('running the move again changes nothing', () => {
+    const db = openTestDb(MIGRATIONS.length - 1);
+    addProject(db, 'a', 'active', OLD);
+    db.migrate(MIGRATIONS.length - 1);
+    const once = db.getAllSync('SELECT * FROM project');
+    db.raw.exec(MIGRATIONS[MIGRATIONS.length - 1]);
+    expect(db.getAllSync('SELECT * FROM project')).toEqual(once);
+  });
+
+  it('a new install records zero, so no one-time texts', () => {
+    mockDb = openTestDb();
+    expect(repo.burnersMovedCount()).toBe(0);
+    expect(repo.movedPageShows()).toBe(false);
+  });
+
+  it('when signed in, the moved projects go in the outbox like any edit', () => {
+    const db = openTestDb(MIGRATIONS.length - 1);
+    addProject(db, 'a', 'active', OLD);
+    db.runSync('DELETE FROM sync_outbox');
+    db.runSync("INSERT OR REPLACE INTO sync_state (key, value) VALUES ('on', '1')");
+    db.migrate(MIGRATIONS.length - 1);
+    const out = db.getAllSync<{ kind: string; row_id: string }>("SELECT kind, row_id FROM sync_outbox WHERE kind = 'project'");
+    expect(out.map((o) => o.row_id)).toContain('a');
+  });
+});
+
+describe('repo: one front burner', () => {
+  beforeEach(() => {
+    mockDb = openTestDb();
+    addProject(mockDb, 'reno', 'active', LATER, 'Renovation');
+    addProject(mockDb, 'web', 'parked', LATER, 'Website relaunch');
+    addProject(mockDb, 'tax', 'parked', LATER, 'Tax archive');
+    addStep(mockDb, 'r1', 'reno', 0, 1);
+    addStep(mockDb, 'r2', 'reno', 1);
+    addStep(mockDb, 'r3', 'reno', 2);
+    addStep(mockDb, 'w1', 'web', 0);
+  });
+
+  const fronts = () => repo.listProjects().filter((p) => p.status === 'active').map((p) => p.id);
+
+  it('swap: the new one comes forward, the old one goes back with its to-dos kept', () => {
+    const before = repo.bringForward('web');
+    expect(fronts()).toEqual(['web']);
+    expect(repo.projectSteps('reno')).toHaveLength(3);
+    expect(repo.projectSteps('web')).toHaveLength(1);
+    repo.restoreStatuses(before);
+    expect(fronts()).toEqual(['reno']);
+  });
+
+  it('two in front (older build): keeping one parks the other', () => {
+    mockDb.runSync("UPDATE project SET status = 'active' WHERE id = 'tax'");
+    expect(fronts().sort()).toEqual(['reno', 'tax']);
+    repo.bringForward('tax');
+    expect(fronts()).toEqual(['tax']);
+  });
+
+  it('park it: back burner, to-dos kept; Undo brings it back', () => {
+    const snap = repo.parkProject('reno');
+    expect(fronts()).toEqual([]);
+    expect(repo.projectSteps('reno')).toHaveLength(3);
+    repo.restoreStatuses(snap);
+    expect(fronts()).toEqual(['reno']);
+  });
+
+  it('a new title goes on the back burner, without a date or to-dos', () => {
+    const id = repo.addBackBurner('  Garden shed ');
+    const p = repo.getProject(id as string);
+    expect(p).toMatchObject({ name: 'Garden shed', status: 'parked', by_when: null, stepCount: 0 });
+    expect(repo.addBackBurner('   ')).toBeNull();
+    expect(fronts()).toEqual(['reno']);
+  });
+
+  it('any open to-do can go on a day, not only the next one', () => {
+    const r = repo.planStep('r3', '2026-12-16', '2026-12-15');
+    expect(r).not.toBeNull();
+    const t = mockDb.getFirstSync<{ date: string; project_step_id: string }>('SELECT date, project_step_id FROM task WHERE id = ?', r!.taskId);
+    expect(t).toEqual({ date: '2026-12-16', project_step_id: 'r3' });
+    expect(repo.getStep('r3')?.planned_date).toBe('2026-12-16');
+    expect(repo.dayProjectMarks('2026-12-16').get(r!.taskId)).toEqual({ projectId: 'reno', name: 'Renovation' });
+    expect(repo.projectOnDay('reno', '2026-12-16')).toBe(true);
+    expect(repo.projectOnDay('reno', '2026-12-15')).toBe(false);
+  });
+
+  it('Make it next and Move up / down keep the order in the data', () => {
+    repo.makeStepNext('r3');
+    expect(repo.projectSteps('reno').map((s) => s.id)).toEqual(['r1', 'r3', 'r2']);
+    repo.moveStep('r3', 1);
+    expect(repo.projectSteps('reno').map((s) => s.id)).toEqual(['r1', 'r2', 'r3']);
+  });
+
+  it('Someday → Project makes a back-burner title from the task', () => {
+    mockDb.runSync(
+      "INSERT INTO task (id, created_at, updated_at, text, list, position) VALUES ('t1', ?, ?, 'Paint the fence', 'someday', 0)",
+      OLD, OLD,
+    );
+    const r = repo.taskToBackBurner('t1');
+    expect(repo.getProject(r!.projectId)).toMatchObject({ name: 'Paint the fence', status: 'parked' });
+    expect(repo.getTask('t1')?.deleted_at).toBeTruthy();
+  });
+
+  it('the one-time texts: Today once, on the first day; Projects once', () => {
+    mockDb.runSync("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('burners_moved', '3')");
+    expect(repo.burnersMovedCount()).toBe(3);
+    expect(repo.movedLineState()).toEqual({ firstShownDay: null, chosen: false });
+    repo.markMovedLineShown('2026-12-15');
+    repo.markMovedLineShown('2026-12-16');
+    expect(repo.movedLineState().firstShownDay).toBe('2026-12-15');
+    expect(repo.movedPageShows()).toBe(true);
+    repo.markMovedPageSeen();
+    expect(repo.movedPageShows()).toBe(false);
+    repo.hideNudgeFor('2026-12-15');
+    expect(repo.nudgeHiddenOn('2026-12-15')).toBe(true);
+    expect(repo.nudgeHiddenOn('2026-12-16')).toBe(false);
+  });
+});
