@@ -10,6 +10,11 @@ Pictures: `design/screens/App-Burners.png` (phone, a–h) and `design/screens/We
 `design/screens/Web-Burners-Path-Laptop.png`, `-Tablet.png`, `-MobileWeb.png`; exact styles in
 `design/source/App-Burners-Path.dc.html` and `design/source/Web-Burners-Path.dc.html`.
 Where the section below differs from the older rules further down, this section wins.
+
+**Change on approval (14 Dec 2026): no stacked "half beams".** The owner approved option 5 with
+one change: the decorative stacked card edges drawn above the shelf (closed card and opened
+panel, every form factor) are gone. The back burner is one plain card. The `.dc.html` sources and
+the four `*-Burners-Path*.png` pictures were updated to match.
 What it costs and how to build it safely: `docs/12-burners-impact.md`.
 
 ## Chosen layout: a path and a shelf (option 5)
@@ -31,7 +36,7 @@ What it costs and how to build it safely: `docs/12-burners-impact.md`.
 - **Any to-do on any day.** Tap a to-do: sheet with the text, **Put on today** / **Tomorrow**,
   "Pick a day…", "Make it next", the line "Any to-do can go on a day. The order on the path stays
   yours." and "Delete this to-do". On a laptop, hovering a row shows Put on today and Tomorrow.
-- **The shelf.** The back burner is a small stacked card at the foot of the page: "Back burner ·
+- **The shelf.** The back burner is a small plain card at the foot of the page: "Back burner ·
   4 projects ›". Tapping it opens it over the path (path faded above, "Fold away" closes): titles
   with ›, "+ Add a project" (one field, title only, done adds and keeps the field open), note
   "Just titles. Tap one to put it on the front burner." Tapping a title with a front burner
@@ -47,7 +52,7 @@ What it costs and how to build it safely: `docs/12-burners-impact.md`.
 - **One-time page:** "Your projects are on the back burner." / "Choose one for the front. Its
   steps come back as to-dos." with the shelf open and Start on every title.
 - **Website, laptop:** the shelf gets its **own column** (300 wide) beside a 520 path column, closed
-  as the same stacked card and opening downwards in place. Reason: a laptop has width to spare and
+  as the same plain card and opening downwards in place. Reason: a laptop has width to spare and
   little height, and a side column never covers a to-do. Keys: ↑ ↓ point, Space done, Enter opens
   the to-do (put on a day), ⌥↑ ⌥↓ move, N add, B opens the back burner. (T and M stay "today" and
   "Menu" as now.)
