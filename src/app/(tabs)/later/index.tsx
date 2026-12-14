@@ -2,26 +2,21 @@ import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SecondaryButton } from '@/components/Buttons';
-import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { LaterTaskCard } from '@/components/LaterTaskCard';
 import { LaterAddField } from '@/components/LaterAddField';
-import { LaterRow } from '@/components/LaterRow';
 import { OkidoImage, OkidoLarge, OkidoLine } from '@/components/Okido';
 import { DELETE, DELETE_WIDE, LATER_BORDER, TO_NEXT, TO_PROJECT, TO_SOMEDAY, TO_TODAY } from '@/components/LaterParts';
+import { ProjectsPage } from '@/components/ProjectsPage';
 import { Screen } from '@/components/Screen';
 import { Segments } from '@/components/Segments';
-import { Sheet } from '@/components/Sheet';
 import { RepeatDeleteDialog, type RepeatDeleteAsk } from '@/components/RepeatDeleteDialog';
 import { TaskSheet } from '@/components/TaskSheet';
 import { TopBar } from '@/components/TopBar';
 import { UndoBar } from '@/components/UndoBar';
 import { useLaterUndo } from '@/components/useLaterUndo';
-import { useWebKeys } from '@/components/useWebKeys';
-import { useWebLayout } from '@/components/useWebLayout';
-import { ProjectCard } from './project/[id]';
 import { useReducedMotion } from '@/components/useReducedMotion';
 import { notifyChanged, repo, useDataVersion, useTodayKey } from '@/data';
-import { bundleLabel, deleteProjectText, fromLabel, laterPlaceText, rowNote } from '@/lib/later';
+import { bundleLabel, fromLabel, laterPlaceText, rowNote } from '@/lib/later';
 import { OKIDO_LATER, oldestParked, parkedLine, reviewClearedNow } from '@/lib/okidoLater';
 import { splitNext } from '@/lib/rules';
 import { colors, fonts, layout, LATER_SPACING } from '@/theme';
@@ -58,7 +53,6 @@ export default function Later() {
     return {
       next: splitNext(repo.listTasks('next'), today),
       someday: repo.listTasks('someday'),
-      projects: repo.listProjects(),
     };
   }, [version, today]);
 
@@ -74,26 +68,11 @@ export default function Later() {
   const sheetList = sheetTask?.list === 'someday' ? 'someday' : 'next';
   const closeSheet = () => setSheetFor(null);
 
-  // ----- Someday → Project, delete project -----
-  const [pickProjectFor, setPickProjectFor] = useState<string | null>(null);
-  const [deleteFor, setDeleteFor] = useState<string | null>(null);
-  const deleting = deleteFor ? data.projects.find((p) => p.id === deleteFor) : undefined;
-
   const onTaskAction = (id: string, key: string) => {
     if (key === 'delete') u.remove(id);
-    else if (key === 'project') setPickProjectFor(id);
+    else if (key === 'project') u.toBackBurner(id);
     else if (key === 'today' || key === 'next' || key === 'someday') u.move(id, key);
   };
-
-  // ----- laptop: a project opens beside the list (design DProject) -----
-  const beside = useWebLayout() === 'laptop';
-  const [openProject, setOpenProject] = useState<string | null>(null);
-  const shownProject = beside && list === 'Projects' && openProject && data.projects.some((p) => p.id === openProject) ? openProject : null;
-  useWebKeys((a) => {
-    if (a !== 'clearFocus' || !shownProject) return false;
-    setOpenProject(null);
-    return true;
-  });
 
   const emptyNext = data.next.main.length === 0 && data.next.bundle.length === 0;
 
@@ -119,12 +98,7 @@ export default function Later() {
   }, [navigation]);
 
   return (
-    <Screen
-      asideWide
-      aside={
-        shownProject ? <ProjectCard key={shownProject} id={shownProject} beside onClose={() => setOpenProject(null)} /> : undefined
-      }
-    >
+    <Screen>
       <View style={styles.head}>
         <TopBar title="Later" />
         <Segments
@@ -139,6 +113,9 @@ export default function Later() {
           gap={LATER_SPACING.tabGap}
         />
       </View>
+      {list === 'Projects' ? (
+        <ProjectsPage today={today} reduced={reduced} u={u} />
+      ) : (
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
@@ -147,9 +124,7 @@ export default function Later() {
         automaticallyAdjustKeyboardInsets
       >
         <View style={styles.addWrap}>
-          {list === 'Projects' ? (
-            <LaterAddField key="Projects" label="Add a project" background={colors.project} onPress={() => router.push('/project-new')} />
-          ) : (
+          {(
             <LaterAddField
               key={list}
               label="Add a task"
@@ -219,7 +194,7 @@ export default function Later() {
               rows={data.someday.map((t) => ({ id: t.id, text: t.text, note: rowNote(null, t.repeat_rule_id ? rhythms.get(t.repeat_rule_id) : null, t.source) }))}
               background={colors.someday}
               borderColor={LATER_BORDER.someday}
-              rightActions={data.projects.length ? [TO_NEXT, TO_PROJECT] : [TO_NEXT]}
+              rightActions={[TO_NEXT, TO_PROJECT]}
               leftActions={[DELETE_WIDE]}
               fullRight="next"
               fullLeft="delete"
@@ -245,19 +220,9 @@ export default function Later() {
               </View>
             ) : null}
           </>
-        ) : (
-          <ProjectList
-            projects={data.projects}
-            reduced={reduced}
-            onDelete={setDeleteFor}
-            openProject={beside ? openProject : null}
-            onOpen={(id) => {
-              if (beside) setOpenProject(id);
-              else router.push({ pathname: '/later/project/[id]', params: { id } });
-            }}
-          />
-        )}
+        ) : null}
       </ScrollView>
+      )}
 
       {u.undo ? (
         <View style={styles.undo}>
@@ -309,98 +274,7 @@ export default function Later() {
       />
       <RepeatDeleteDialog ask={askDelete} today={today} onClose={() => setAskDelete(null)} />
 
-      <Sheet
-        visible={!!pickProjectFor}
-        onClose={() => setPickProjectFor(null)}
-        accessibilityLabel="Which project?"
-        style={styles.pickSheet}
-      >
-        <Text style={styles.pickTitle} accessibilityRole="header">
-          Which project?
-        </Text>
-        <View>
-          {data.projects.map((p) => {
-            const full = p.stepCount >= 10;
-            return (
-              <Pressable
-                key={p.id}
-                disabled={full}
-                onPress={() => {
-                  const id = pickProjectFor;
-                  setPickProjectFor(null);
-                  if (id) u.toProject(id, p.id, p.name);
-                }}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: full }}
-                style={({ pressed }) => [styles.pickRow, pressed && { opacity: 0.6 }]}
-              >
-                <Text style={[styles.pickName, full && { color: colors.muted }]} numberOfLines={1}>
-                  {p.name}
-                </Text>
-                <Text style={styles.pickNote}>{full ? 'full' : `${10 - p.stepCount} free`}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </Sheet>
-
-      <ConfirmDialog
-        visible={!!deleting}
-        title="Delete this project?"
-        text={deleting ? deleteProjectText(deleting.name, deleting.stepCount) : ''}
-        confirmLabel="Delete project"
-        onConfirm={() => {
-          if (deleting) repo.deleteProject(deleting.id);
-          setDeleteFor(null);
-          notifyChanged();
-        }}
-        onCancel={() => setDeleteFor(null)}
-      />
     </Screen>
-  );
-}
-
-function ProjectList({
-  projects,
-  reduced,
-  onDelete,
-  onOpen,
-  openProject,
-}: {
-  projects: repo.Project[];
-  reduced: boolean;
-  onDelete: (id: string) => void;
-  onOpen: (id: string) => void;
-  /** Laptop: the project shown beside the list (its row is tinted). */
-  openProject?: string | null;
-}) {
-  const [openId, setOpenId] = useState<string | null>(null);
-  if (projects.length === 0) return null;
-  return (
-    <View style={styles.projectShadow}>
-      <View style={styles.projectClip}>
-        {projects.map((p, i) => (
-          <LaterRow
-            key={p.id}
-            id={p.id}
-            text={p.name}
-            note={p.status === 'parked' ? 'parked' : null}
-            variant="project"
-            background={colors.project}
-            borderColor={LATER_BORDER.project}
-            first={i === 0}
-            leftActions={[DELETE_WIDE]}
-            fullLeft="delete"
-            onAction={(id) => onDelete(id)}
-            onPress={onOpen}
-            selected={p.id === openProject}
-            openId={openId}
-            setOpenId={setOpenId}
-            reduced={reduced}
-          />
-        ))}
-      </View>
-    </View>
   );
 }
 
