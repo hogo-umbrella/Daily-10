@@ -58,6 +58,7 @@ import { syncNow, useSyncStatus } from "@/data/sync";
 import { addDays, formatDayTitle, fromDateKey } from "@/lib/dates";
 import { milestoneText, momentText, shouldShowMoment } from "@/lib/progress";
 import { rowNote } from "@/lib/later";
+import { frontOf, movedLineShows, nudgeLine, orderPath } from "@/lib/burners";
 import { keyboardDismissModeFor } from "@/lib/keyboardDismiss";
 import { isMoveToTomorrow, tomorrowNudge } from "@/lib/okidoTasks";
 import { claudeShowTarget, highlightChoices, pickTodayOkido, tickToast, type TodayLineId } from "@/lib/okidoToday";
@@ -131,6 +132,16 @@ export default function Today() {
     return repo.ruleRhythms();
   }, [version]);
 
+  // Tasks that come from a project's to-do carry the mark "Renovation ›" (docs/11-burners.md).
+  const marks = useMemo(() => {
+    void version;
+    return repo.dayProjectMarks(date);
+  }, [date, version]);
+  const openProjects = useCallback(
+    () => router.navigate({ pathname: "/later", params: { list: "Projects", at: String(Date.now()) } }),
+    [],
+  );
+
   const listLines: DayListLine[] = lines.map((l) => ({
     id: l.id,
     text: displayText(l),
@@ -139,6 +150,8 @@ export default function Today() {
     needsChoice: l.needsChoice,
     isHabit: !!l.habit_id,
     rhythm: rowNote(null, l.repeat_rule_id ? rhythms.get(l.repeat_rule_id) : null, l.source) ?? undefined,
+    project: marks.get(l.id)?.name,
+    onPressProject: marks.has(l.id) ? openProjects : undefined,
   }));
 
   // ----- actions -----
@@ -532,6 +545,22 @@ export default function Today() {
     void version;
     if (date !== today) return null;
     const claude = okido.claudeAddedSinceOpen();
+    // Front and back burner: the one-time line after the move, and the quiet nudge.
+    const front = frontOf(repo.listProjects());
+    const moved = movedLineShows({
+      movedCount: repo.burnersMovedCount(),
+      ...repo.movedLineState(),
+      today,
+      isToday: true,
+      hasFront: !!front,
+    });
+    const nudge = nudgeLine({
+      isToday: true,
+      front: front?.name ?? null,
+      openTodos: front?.openCount ?? 0,
+      linkedOnToday: front ? repo.projectOnDay(front.id, today) : false,
+      hiddenToday: repo.nudgeHiddenOn(today),
+    });
     const view = pickTodayOkido({
       isToday: true,
       lines: lines.map((l) => ({ done: l.done, isHabit: !!l.habit_id, highlight: l.is_highlight, skipped: l.skipped })),
@@ -544,10 +573,24 @@ export default function Today() {
       nextSeenToday: okido.nextSeenOn(today),
       daysSinceInstall: okido.daysSinceInstall(today),
       web: WEB,
+      projectsMoved: moved,
+      frontBurnerNudge: nudge,
     });
-    return { view, claude };
+    return { view, claude, front };
   }, [date, today, version, lines, sync.signedIn, sync.error, sync.busy]);
   const okidoView = okidoState?.view ?? null;
+  const okidoLineId = okidoView?.kind === "line" ? okidoView.line.id : null;
+  useEffect(() => {
+    // The one-time line lasts its first day only.
+    if (okidoLineId === "moved") repo.markMovedLineShown(today);
+  }, [okidoLineId, today]);
+  // "Pick one" on the nudge: the front burner's open to-dos; tapping one puts it on today.
+  const [pickTodo, setPickTodo] = useState(false);
+  const frontTodos = useMemo(() => {
+    void version;
+    const f = okidoState?.front;
+    return f ? orderPath(repo.projectSteps(f.id)).filter((s) => !s.done).map((s) => ({ id: s.id, text: s.text })) : [];
+  }, [okidoState?.front, version]);
   // Every open line on the card, habits and repeating tasks too, in card order (okidoToday.highlightChoices).
   const highlightOptions = highlightChoices(lines).map((l) => ({ id: l.id, text: displayText(l) }));
 
@@ -586,6 +629,14 @@ export default function Today() {
         return;
       case "1":
         setPickHighlight(true);
+        return;
+      case "moved":
+        repo.markMovedChosen();
+        notifyChanged();
+        openProjects();
+        return;
+      case "fb":
+        setPickTodo(true);
         return;
     }
   };
@@ -725,6 +776,14 @@ export default function Today() {
                               ? { label: okidoView.line.action.label, onPress: () => okidoAction(okidoView.line.id) }
                               : undefined
                           }
+                          onHide={
+                            okidoView.line.id === "fb"
+                              ? () => {
+                                  repo.hideNudgeFor(today);
+                                  notifyChanged();
+                                }
+                              : undefined
+                          }
                         />
                       ) : null}
                       {okidoView?.kind === "allDone" ? (
@@ -809,6 +868,19 @@ export default function Today() {
           repo.setHighlight(id, true);
           notifyChanged();
           setPickHighlight(false);
+        }}
+      />
+      <HighlightPickSheet
+        visible={pickTodo}
+        title={okidoState?.front?.name ?? "Pick one"}
+        subtitle="Put one on today."
+        tasks={frontTodos}
+        pickLabel={(t) => `Put ${t} on today`}
+        onClose={() => setPickTodo(false)}
+        onPick={(id) => {
+          repo.planStep(id, today, today);
+          notifyChanged();
+          setPickTodo(false);
         }}
       />
       <GoodToKnowSheet

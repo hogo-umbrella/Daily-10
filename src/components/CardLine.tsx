@@ -22,6 +22,10 @@ export type CardLineData = {
   rhythm?: string;
   /** Habit that still needs a choice: shows "Choose". */
   needsChoice?: boolean;
+  /** The task comes from a project's to-do: the mark "Renovation ›" (docs/11-burners.md rule 4). */
+  project?: string;
+  /** Tapping the mark: Later › Projects. */
+  onPressProject?: () => void;
 };
 
 type Props = {
@@ -117,7 +121,22 @@ export function CardLine({
           <Text style={styles.chooseText}>Choose</Text>
         </Pressable>
       ) : null}
-      {line.rhythm && !tools ? <Text style={styles.rhythm}>{line.rhythm}</Text> : null}
+      {line.project && !tools ? (
+        <Pressable
+          onPress={line.onPressProject}
+          hitSlop={{ top: 9, bottom: 9, left: 4, right: 4 }}
+          accessibilityRole="link"
+          accessibilityLabel={`Project ${line.project}`}
+          accessibilityHint="Opens Later, Projects"
+          style={({ pressed }) => [styles.mark, pressed && { opacity: 0.6 }]}
+        >
+          <Text style={styles.markText} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+            {line.project} ›
+          </Text>
+        </Pressable>
+      ) : line.rhythm && !tools ? (
+        <Text style={styles.rhythm}>{line.rhythm}</Text>
+      ) : null}
       {tools}
       {focused ? <View pointerEvents="none" style={styles.focusRing} /> : null}
       {lifted ? (
@@ -216,6 +235,17 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   rhythm: { fontFamily: fonts.ui400, fontSize: 12, color: colors.muted, paddingRight: 10 },
+  mark: {
+    height: 26,
+    maxWidth: 140,
+    paddingHorizontal: 9,
+    borderRadius: 13,
+    backgroundColor: colors.project,
+    justifyContent: 'center',
+    marginLeft: 8,
+    marginRight: 8,
+  },
+  markText: { fontFamily: fonts.ui600, fontSize: 12, color: '#3A4A3D' },
   draftWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: 12 },
   caret: { width: 2, height: 20, marginLeft: 1, backgroundColor: colors.green },
   grip: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', gap: 4 },

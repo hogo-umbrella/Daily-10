@@ -67,6 +67,8 @@ type LineProps = {
   /** Already filled in and within the limit (fillLine in lib/okido). */
   text: string;
   action?: { label: string; onPress: () => void };
+  /** A small × after the action (the front-burner nudge): hides the line for today. */
+  onHide?: () => void;
 };
 
 /**
@@ -74,7 +76,7 @@ type LineProps = {
  * The character sits in a 30 point column; the sentence starts 43 points from the card's
  * left edge, where the task text in the card starts. Never wraps.
  */
-export function OkidoLine({ mood, text, action }: LineProps) {
+export function OkidoLine({ mood, text, action, onHide }: LineProps) {
   return (
     <View style={line.row}>
       <View style={line.icon}>
@@ -95,6 +97,18 @@ export function OkidoLine({ mood, text, action }: LineProps) {
           </Text>
         </Pressable>
       ) : null}
+      {onHide ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Hide for today"
+          onPress={onHide}
+          style={({ pressed }) => [line.hide, pressed && { opacity: 0.6 }]}
+        >
+          <Text style={line.hideText} maxFontSizeMultiplier={1.3}>
+            ×
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -105,6 +119,8 @@ const line = StyleSheet.create({
   text: { flex: 1, fontFamily: fonts.serif400, fontSize: 16, color: OK.lineText },
   action: { minHeight: 44, justifyContent: 'center', paddingLeft: 12 },
   actionText: { fontFamily: fonts.ui600, fontSize: 14, color: OK.action },
+  hide: { width: 44, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center', marginRight: -4 },
+  hideText: { fontFamily: fonts.ui400, fontSize: 18, color: colors.muted },
 });
 
 /** Form 2, the toast: the flat character at 40 points, on the toast's dark background. */
