@@ -260,6 +260,16 @@ export default function Later() {
           closeSheet();
           u.move(sheetTask.id, target);
         }}
+        // Someday → Project, the same as the swipe: the task becomes a back-burner title.
+        onProject={
+          sheetList === 'someday'
+            ? () => {
+                if (!sheetTask) return;
+                closeSheet();
+                u.toBackBurner(sheetTask.id);
+              }
+            : undefined
+        }
         onDelete={() => {
           if (!sheetTask) return;
           closeSheet();

@@ -47,6 +47,8 @@ type Props = {
   moveTargets?: { key: MoveTarget; label: string }[];
   /** `date` is set for 'date' (Date…, picked in the "Move to a date" panel). */
   onMove?: (target: MoveTarget, date?: string) => void;
+  /** Someday only: a "Project" chip after the others (the task becomes a back-burner title, like the swipe). */
+  onProject?: () => void;
   /** For Date…: today, the day the task is on now, and which days have tasks (the dots). */
   today?: string;
   currentDay?: string | null;
@@ -241,6 +243,16 @@ export function TaskSheet(props: Props) {
                 <Text style={styles.chipText}>{m.label}</Text>
               </Pressable>
             ))}
+            {props.onProject ? (
+              <Pressable
+                onPress={props.onProject}
+                accessibilityRole="button"
+                accessibilityLabel="Move to Project (the back burner)"
+                style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+              >
+                <Text style={styles.chipText}>Project</Text>
+              </Pressable>
+            ) : null}
           </View>
         </View>
       ) : null}
