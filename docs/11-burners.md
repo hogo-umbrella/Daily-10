@@ -192,8 +192,51 @@ while building:
   dragging.
 - On the iPhone the note "Just a title. To-dos come when it moves to the front." sits under the
   add field instead of on a bar above the keyboard (iOS draws its keyboard over such a bar).
-- Still to build (part 2): the laptop/tablet layout, the weekly-review question, the two connector
-  tools, Someday → Project on the website.
+- Part 2 (below) built the laptop/tablet layout, the weekly-review question, the two connector
+  tools and Someday → Project on the website.
+
+## Built (part 2, 14 Dec 2026)
+- **Website, laptop (1120 wide and up, Web-Burners-Path-Laptop):** the path in a calm 520 column,
+  the back burner in its own 300 column beside it. Closed it is a card ("Back burner · 4
+  projects ›") with "Click or press B to open."; open, it runs down its own column and never
+  covers the path. Hovering a to-do tints the row and shows **Put on today**, **Tomorrow** and a
+  grip on the left to drag it with the mouse; hovering a back-burner title shows "Open…". Keys
+  (also under the path and in the ? list, group "Later › Projects"): ↑↓ point, Space done,
+  Enter put on a day…, ⌥↑/⌥↓ move, N add, B open or fold the back burner. Empty front burner:
+  Okido in the path column, the shelf open beside it with outlined Start buttons. Swap, finish,
+  two-in-front, rename and pick-a-day are the usual centred dialogs (Esc or a click outside).
+- **Tablet (760–1119):** one column; the shelf is a lifted card at the column's foot and opens
+  over the faded path. The empty state uses outlined Start buttons. Note: 1180 × 820 (tablet
+  landscape) is wider than 1120 and gets the laptop layout; the tablet picture's landscape frame
+  (1024) gets the tablet layout. Both checked.
+- **Phone width (under 760):** the iPhone page, clicked instead of swiped; the to-do sheet has
+  Move up / Move down.
+- **Someday → Project** also on the website: the task sheet has a **Project** chip.
+- **Weekly review:** after the tasks, once: "Is this still your front burner?" with the project
+  card, **Keep it** or **Swap…** (choose which one comes forward; the old one keeps its to-dos).
+  With an empty back burner the second button is "Put it on the back burner". Skipped when there
+  is no front burner (or two, which the Projects page sorts out). Rule: `reviewBurnerAsks`.
+- **Claude connector:** `list_projects` and `add_project` (see docs/08-claude-integration.md).
+
+## The cut-off (why this time)
+`BURNER_MOVE_CUTOFF` is the time of the final part-2 commit, in UTC, rounded up to the next hour:
+**2026-12-14T23:00:00Z** (midnight, 15 Dec, Amsterdam time; the commit was made at about 22:05 UTC).
+- The move parks every project in front that was last changed **before** the cut-off and gives it
+  the cut-off as its change time. A project changed **after** the cut-off is never moved.
+- So the cut-off must not be later than the moment the owner starts using the new build. If it
+  were later, a front burner chosen on the new website before that time would be parked again
+  when the phone updates. If it were much earlier, changes made on the old phone build in between
+  would escape the move.
+- **The old phone build meanwhile:** until the new iPhone build is installed, the old build can
+  still start, park and finish projects. Anything it changes after the cut-off keeps its status
+  (it is newer). If that leaves two projects in front, the Projects page asks once which one
+  stays. Nothing is deleted either way.
+- **A fresh device** (a new browser, a reinstall): the move runs on the device's empty database
+  before the first sync brings the projects in. So the app now also runs the same move after
+  every sync (`repeatBurnerMove`); it only touches projects in front older than the cut-off, so
+  it never undoes a choice made after it. Tests in `src/data/__tests__/burnersRepo.test.ts`.
+- **Rounding up** leaves a window of under an hour: wait until after midnight (Amsterdam), 15 Dec,
+  before choosing a front burner on the new website or the new iPhone build.
 
 ## Open questions for the owner (answered 14 Dec 2026, see above)
 Suggested defaults applied in the option 5 pictures (not yet confirmed): 1 keep the words, 2 no limit,

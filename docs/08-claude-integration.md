@@ -39,6 +39,22 @@ Owner's request: let Claude add tasks to Daily 10 from what Claude knows about t
 - Ticking a line finishes only that day. A line not done moves to Next like any task. No pile-up (every week/month/year rule, any source; every day and every weekday unchanged): when the next date comes and an earlier line of the same rule is still open (Next, Someday, an earlier card), that line moves to the new day (same id; its old date gets a `moved` exception) instead of a second line; with two open lines (two devices before a sync) the one already on the day stays, else the latest, the other is removed. Same answer on every device, so phone and website agree (`planDayCopies` in `src/lib/repeat.ts`).
 - Stopping (owner only, in the app): the rule ends today (`ended_on` = today), so today's line and the past stay and later lines go. Claude cannot change, stop or delete a repeating task.
 
+## Projects through the Claude connector (owner, 14 Dec 2026)
+- Connector version 1.5.0. Two new tools, nothing more:
+  - `list_projects`: the front burner (title, "n of m done", its to-dos numbered with [x] for done
+    and "(on date)" when one is on a day) and the back-burner titles, "(from Claude)" where Claude
+    added one. If two are in front (an older build), both are listed with a note.
+  - `add_project` (`title` only): adds a title to the back burner. Not added again when an open
+    project has the same title (case and spaces ignored); a closed project does not count.
+- Claude cannot start, swap, park, finish, rename or delete a project, and cannot add or change a
+  project's to-dos (the server instructions say so, and tell Claude not to add a project's to-dos
+  with `add_task`). The owner decides what goes on the front burner.
+- Stored as one `sync_record` row (tbl `project`) in exactly the phone's shape: `id`, `created_at`,
+  `updated_at`, `name`, `by_when` null, `status` parked, plus `source` claude. The phone has no
+  `source` column on projects and drops it, so "from Claude" shows only in `list_projects`, not in
+  the app. The server keeps the source when the phone sends the project back; a project new from
+  the app is the owner's. Round-trip test with the phone's own schema in `server/test/projects.test.ts`.
+
 ## Product-rule notes
 - CLAUDE.md says "no suggestions anywhere" and "local-first, no server for v1". The owner chose this feature knowingly; tasks from Claude are ordinary tasks, and the app itself still never shows advice.
 - Data model addition: `task.source` (owner / claude); sync columns (`updated_at`, `deleted_at` already exist).

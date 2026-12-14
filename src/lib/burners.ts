@@ -19,7 +19,7 @@ export type BurnerStep = { id: string; done: boolean; position: number; text: st
  * The moved rows get exactly this time as updated_at, so any later real choice wins on every
  * device and on the server (last write wins), and running it twice changes nothing.
  */
-export const BURNER_MOVE_CUTOFF = '2026-12-14T20:00:00.000Z';
+export const BURNER_MOVE_CUTOFF = '2026-12-14T23:00:00.000Z';
 
 /** Would the one-time move park this project? (Mirrors the SQL in MIGRATION_11.) */
 export function movesToBack(p: Pick<BurnerProject, 'status' | 'updated_at'>, cutoff = BURNER_MOVE_CUTOFF): boolean {

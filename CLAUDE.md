@@ -20,7 +20,7 @@ The owner is not a programmer. Explain choices in plain language, keep steps sma
 - Projects: one front burner (status `active`), the rest on the back burner (`parked`); any number of to-dos, any to-do can go on any day (docs/11-burners.md).
 - No gamification: no streak flames, points, confetti, badges, or guilt wording. Progress rewards quietly: rings, levels, a two-second bar after ticking a habit, a milestone card once.
 - No suggestions and no coach sentences anywhere. The app never gives advice.
-- Weekly review: habit review → tasks not done, one at a time → the week's ring. No written questions.
+- Weekly review: habit review → tasks not done, one at a time → once "Is this still your front burner?" (only when one project is in front) → the week's ring. No written questions.
 - Progress: follow `docs/06-progress.md` exactly (colours, formulas, drawing of the rings).
 - Language: English. App name: Daily 10.
 - No feature that is not in the spec. If something seems missing, ask before adding.

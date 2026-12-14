@@ -1,5 +1,13 @@
 # Changelog
 
+## Projects on the website, in the weekly review and through Claude — 14 Dec 2026
+- Website, laptop: the front burner's path in a calm column with the back burner in its own column beside it (a closed card; open, it runs down its own column and never covers the path). Hover a to-do for Put on today, Tomorrow and a grip to drag it. Keys: ↑↓ point, Space done, Enter put on a day…, ⌥↑/⌥↓ move, N add, B back burner (also in the ? list). With nothing in front: Okido beside the open shelf with Start buttons. Dialogs are centred; Esc or a click outside closes them.
+- Website, tablet: one column with the shelf as a card at its foot. Phone width: the iPhone page, with Move up / Move down in the to-do sheet. Typing a to-do or a title and pressing Enter keeps the field open on the web too.
+- Someday → Project on the website: a Project chip in the task sheet.
+- Weekly review: after the tasks it asks once "Is this still your front burner?" — Keep it, or Swap… to choose another (the old one keeps its to-dos). Skipped when nothing is in front.
+- Claude connector 1.5.0: `list_projects` (the front burner with its to-dos, the back-burner titles) and `add_project` (a title on the back burner, not twice). Claude cannot start, swap, finish, edit or delete projects.
+- The one-time move also runs after every sync, so a new browser or a reinstall gets the same result; it never undoes a choice made after the cut-off. The cut-off is set to this release (see docs/11-burners.md, "The cut-off").
+
 ## Projects: one front burner, the rest on the back burner — 14 Dec 2026
 - Later › Projects is now one page for the project you are working on (the "front burner"): its title, "2 of 7 done · next: …", "Park or finish…", and its to-dos as a path (ticks for done, a ring for the next one, dots for the rest, the day on the right). Hold a to-do and drag it to change the order; tap it for Put on today / Tomorrow / Pick a day… / Make it next / Delete. Any to-do can go on any day.
 - The other projects wait on the "back burner": a plain card at the foot of the page. Tap it to see the titles, start one (Okido asks once whether to swap) or add a title. A back-burner project is just a title until it comes to the front.
@@ -8,7 +16,7 @@
 - The update moves every existing project to the back burner once, with one line on Today, "Projects are on the back burner." with Choose. Nothing is deleted; the to-dos come back when a project comes to the front. The move is safe with sync: any choice made after it wins (database version 11).
 - Someday → Project now makes a back-burner title from the task.
 - Gone: the old project list, the "new project" screen and the three-projects limit.
-- Website: works as before, with the phone layout in the middle of the screen. The laptop layout follows later.
+- Website: works as before, with the phone layout in the middle of the screen (the laptop layout came the same day, above).
 - Rules with tests in `src/lib/burners.ts` and `src/data/__tests__/burnersRepo.test.ts`.
 
 ## Website: "+ Add a task" under a full card stays open — 13 Dec 2026
