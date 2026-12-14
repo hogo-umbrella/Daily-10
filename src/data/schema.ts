@@ -1,7 +1,7 @@
 // SQLite schema, from docs/03-data-model.md. Every row has id, created_at, updated_at
 // so sync can be added later. Lists (weekdays, choices) are stored as JSON text.
 // Booleans are 0 / 1. Dates are "YYYY-MM-DD" (local), timestamps ISO strings.
-import { BURNER_MOVE_CUTOFF } from '@/lib/burners';
+import { BURNER_MOVE_CUTOFF } from '../lib/burners';
 
 const COMMON = `id TEXT PRIMARY KEY NOT NULL,
   created_at TEXT NOT NULL,

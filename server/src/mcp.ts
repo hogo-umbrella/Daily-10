@@ -1,18 +1,20 @@
 // The MCP server Claude connects to. Claude can read and add (tasks, birthdays, "Good to know"
-// notes), nothing else: it cannot tick off, change or delete anything.
+// notes, back-burner project titles), nothing else: it cannot tick off, change or delete anything.
 import { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod';
 import type { Db } from './db.js';
 import { CLAUDE_REPEATS, describeRule, firstOccurrenceOnOrAfter, type ServerRule } from './repeatRules.js';
-import { addDays, dayMonthText, todayIn, type BirthdayRow, type NoteRow, type TaskRow } from './rules.js';
+import { addDays, dayMonthText, todayIn, type BirthdayRow, type NoteRow, type ProjectRecord, type StepRecord, type TaskRow } from './rules.js';
 import {
   activeRules,
   addClaudeBirthday,
   addClaudeNote,
+  addClaudeProject,
   addClaudeRepeatingTask,
   addClaudeTask,
   birthdaysOn,
   listBirthdays,
+  listBurners,
   listDay,
   listNext,
   listRules,
@@ -85,11 +87,15 @@ const noteLine = (n: NoteRow, date: string) => {
   return bits.join(' ');
 };
 
+const todoBrief = (s: StepRecord) => ({ text: s.text, done: !!s.done, ...(s.planned_date ? { on_day: s.planned_date } : {}) });
+const projectBrief = (p: ProjectRecord) => ({ title: p.name, from_claude: p.source === 'claude' });
+const projectMark = (p: ProjectRecord) => (p.source === 'claude' ? ' (from Claude)' : '');
+
 const bad = (text: string) => ({ content: [{ type: 'text' as const, text }], isError: true });
 
 export function buildMcpServer(db: Db, tz: string): McpServer {
   const server = new McpServer(
-    { name: 'okido', title: 'Okido', version: '1.4.0' },
+    { name: 'okido', title: 'Okido', version: '1.5.0' },
     {
       instructions:
         `Okido (formerly Daily 10) is the owner's to-do app: each day is a card with ten lines (ten is the standard, not a limit), ` +
@@ -106,9 +112,13 @@ export function buildMcpServer(db: Db, tz: string): McpServer {
         `with the age when the birth year is known. Never add a birthday as a task (no "X jarig" lines), and add it once, not per year.\n` +
         `- A good-to-know (add_good_to_know) is something to know on a day, not to do: a school holiday, someone away, a bin day, a reminder of context. ` +
         `It shows as a note above the card, has no checkbox, does not take one of the ten lines and does not move to Next.\n` +
-        `Look first to avoid repeats: list_day shows a day's tasks (repeating ones labelled), birthdays and good-to-knows; list_birthdays shows all birthdays; ` +
+        `Projects (Later › Projects in the app) work as a front burner and a back burner: one project at a time is on the front burner and has to-dos; ` +
+        `every other project waits on the back burner as a title only. list_projects shows both. add_project adds a title to the back burner, nothing more. ` +
+        `You cannot start, swap, park, finish, rename or delete a project, and you cannot add, tick off or change its to-dos: the owner decides what goes on the front burner, in the app. ` +
+        `A project is not a task: do not add a project's to-dos with add_task.\n` +
+        `Look first to avoid repeats: list_projects shows the projects; list_day shows a day's tasks (repeating ones labelled), birthdays and good-to-knows; list_birthdays shows all birthdays; ` +
         `list_next shows Next; list_repeating shows every repeating task. ` +
-        `Everything you add is marked "from Claude". You cannot tick off, change, stop or delete anything (also not a repeating task); ` +
+        `Everything you add is marked "from Claude". You cannot tick off, change, stop or delete anything (also not a repeating task or a project); ` +
         `if something needs changing, ask the owner to do it in the app.`,
     },
   );
@@ -223,6 +233,66 @@ export function buildMcpServer(db: Db, tz: string): McpServer {
         content: [{ type: 'text', text: `Repeating tasks (today is ${today}):\n${body}` }],
         structuredContent: { today, repeating: rules.map((r) => ruleBrief(r, today)) },
       };
+    },
+  );
+
+  server.registerTool(
+    'list_projects',
+    {
+      title: 'List projects',
+      description:
+        `The owner's projects. The front burner (normally one project) with its to-dos in his order, each open or done ` +
+        `(and the day it is put on, when he put it on a day), and the back burner: titles only, waiting their turn. ` +
+        `Closed projects are not listed. Check this before add_project.`,
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      const { front, back } = await listBurners(db);
+      const parts: string[] = [];
+      if (!front.length) parts.push('Front burner: nothing (the owner has not chosen one).');
+      for (const p of front) {
+        const done = p.todos.filter((t) => t.done).length;
+        const todos = p.todos.length
+          ? p.todos.map((t, i) => `${i + 1}. [${t.done ? 'x' : ' '}] ${t.text}${t.planned_date && !t.done ? ` (on ${t.planned_date})` : ''}`).join('\n')
+          : 'No to-dos yet.';
+        parts.push(`Front burner: ${p.name}${projectMark(p)} (${done} of ${p.todos.length} done)\n${todos}`);
+      }
+      if (front.length > 1) parts.push('(More than one project is in front; the app asks the owner which one stays.)');
+      parts.push(back.length ? `Back burner (${back.length}):\n${back.map((p) => `- ${p.name}${projectMark(p)}`).join('\n')}` : 'Back burner: empty.');
+      return {
+        content: [{ type: 'text', text: parts.join('\n') }],
+        structuredContent: {
+          front_burner: front.map((p) => ({
+            ...projectBrief(p),
+            done: p.todos.filter((t) => t.done).length,
+            open: p.todos.filter((t) => !t.done).length,
+            todos: p.todos.map(todoBrief),
+          })),
+          back_burner: back.map(projectBrief),
+        },
+      };
+    },
+  );
+
+  server.registerTool(
+    'add_project',
+    {
+      title: 'Add a project to the back burner',
+      description:
+        `Add a project title to the back burner, where projects wait their turn as titles only. Nothing else: no to-dos, no date, ` +
+        `and it never goes on the front burner (only the owner chooses that, in the app). A project with the same title on either burner ` +
+        `(case ignored) is not added twice; check list_projects first. Keep the title short (under 200 characters). It is marked "from Claude".`,
+      inputSchema: z.object({ title: z.string().describe('The project title, short, in the owner\'s words.') }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    async ({ title }) => {
+      const r = await addClaudeProject(db, title);
+      if (!r.ok) return bad(r.error);
+      const p = r.project;
+      const where = p.status === 'active' ? 'on the front burner' : p.status === 'parked' ? 'on the back burner' : 'there';
+      const msg = r.created ? `Added "${p.name}" to the back burner.` : `"${p.name}" is already ${where}; not added again.`;
+      return { content: [{ type: 'text', text: msg }], structuredContent: { created: r.created, project: projectBrief(p) } };
     },
   );
 

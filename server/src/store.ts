@@ -30,8 +30,14 @@ import {
   planAddTask,
   TASK_COLUMNS,
   type BirthdayRow,
+  claudeProjectRecord,
   type NoteRow,
+  planAddProject,
+  type ProjectRecord,
   type PushChange,
+  sameProject,
+  splitBurners,
+  type StepRecord,
   type RecordTable,
   type TaskRow,
 } from './rules.js';
@@ -265,12 +271,13 @@ const isRecord = (t: string): t is RecordTable => t !== 'task' && t !== 'birthda
 
 /**
  * Store a phone row (last write wins, like tasks). A row deleted earlier comes back if newer.
- * A repeat rule keeps its source like a task does: a new rule from the phone is the owner's, and
- * a rule Claude added stays "from Claude" whatever the phone sends (older builds leave it out).
+ * A repeat rule and a project keep their source like a task does: a new one from the phone is
+ * the owner's, and one Claude added stays "from Claude" whatever the phone sends (the phone has
+ * no source column on projects, and older builds leave it out on rules).
  */
 async function pushRecord(db: Db, table: RecordTable, id: string, updatedAt: string, data: Record<string, unknown>) {
-  const isRule = table === 'repeat_rule';
-  const stored = isRule ? { ...data, source: 'owner' } : data;
+  const keepsSource = table === 'repeat_rule' || table === 'project';
+  const stored = keepsSource ? { ...data, source: 'owner' } : data;
   await db.query(
     `INSERT INTO sync_record (tbl, id, updated_at, data, deleted_at, rev) VALUES ($1, $2, $3, $4, NULL, nextval('task_rev'))
      ON CONFLICT (tbl, id) DO UPDATE SET updated_at = EXCLUDED.updated_at,
@@ -279,7 +286,7 @@ async function pushRecord(db: Db, table: RecordTable, id: string, updatedAt: str
          ELSE EXCLUDED.data END,
        deleted_at = NULL, rev = nextval('task_rev')
      WHERE sync_record.updated_at <= EXCLUDED.updated_at`,
-    [table, id, updatedAt, JSON.stringify(stored), isRule],
+    [table, id, updatedAt, JSON.stringify(stored), keepsSource],
   );
 }
 
@@ -448,6 +455,84 @@ export async function addClaudeRepeatingTask(
     [id, iso, JSON.stringify(data)],
   );
   return { ok: true, created: true, rule: ruleFromRecord(id, data)! };
+}
+
+// ---------- projects (front and back burner; stored as the phone's project rows) ----------
+
+const recordData = (d: unknown) => ((typeof d === 'string' ? JSON.parse(d) : d) ?? {}) as Record<string, unknown>;
+
+function projectFrom(id: string, d: Record<string, unknown>): ProjectRecord | null {
+  if (typeof d.name !== 'string') return null;
+  const status = d.status === 'active' || d.status === 'parked' || d.status === 'done' ? d.status : null;
+  if (!status) return null;
+  return {
+    id,
+    created_at: String(d.created_at ?? ''),
+    updated_at: String(d.updated_at ?? ''),
+    name: d.name,
+    by_when: typeof d.by_when === 'string' ? d.by_when : null,
+    status,
+    source: d.source === 'claude' ? 'claude' : 'owner',
+  };
+}
+
+/** Every project the server holds (not deleted), in no particular order. */
+export async function listProjectRecords(db: Db): Promise<ProjectRecord[]> {
+  const { rows } = await db.query<{ id: string; data: unknown }>(`SELECT id, data FROM sync_record WHERE tbl = 'project' AND deleted_at IS NULL`);
+  return rows.map((r) => projectFrom(r.id, recordData(r.data))).filter((p): p is ProjectRecord => !!p);
+}
+
+/** The to-dos of these projects, in the owner's order. */
+export async function stepsOf(db: Db, projectIds: string[]): Promise<StepRecord[]> {
+  if (!projectIds.length) return [];
+  const { rows } = await db.query<{ id: string; data: unknown }>(
+    `SELECT id, data FROM sync_record WHERE tbl = 'project_step' AND deleted_at IS NULL AND data->>'project_id' = ANY($1::text[])`,
+    [projectIds],
+  );
+  return rows
+    .map((r) => {
+      const d = recordData(r.data);
+      return {
+        id: r.id,
+        project_id: String(d.project_id),
+        position: Number(d.position ?? 0),
+        text: String(d.text ?? ''),
+        done: Number(d.done ?? 0) ? 1 : 0,
+        planned_date: typeof d.planned_date === 'string' ? d.planned_date : null,
+      };
+    })
+    .sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : 1));
+}
+
+export type Burners = { front: (ProjectRecord & { todos: StepRecord[] })[]; back: ProjectRecord[] };
+
+/** list_projects: the front burner (normally one) with its to-dos, and the back-burner titles. */
+export async function listBurners(db: Db): Promise<Burners> {
+  const { front, back } = splitBurners(await listProjectRecords(db));
+  const steps = await stepsOf(db, front.map((p) => p.id));
+  return { front: front.map((p) => ({ ...p, todos: steps.filter((s) => s.project_id === p.id) })), back };
+}
+
+export type AddProjectResult = { ok: true; created: boolean; project: ProjectRecord } | { ok: false; error: string };
+
+/**
+ * add_project: a title on the back burner, nothing else (no to-dos, no date, never the front).
+ * Written as the phone's own project row so the phone applies it on its next sync. Not added
+ * when a project on either burner already has this title (case ignored).
+ */
+export async function addClaudeProject(db: Db, name: unknown, now = new Date()): Promise<AddProjectResult> {
+  const plan = planAddProject(name);
+  if (!plan.ok) return plan;
+  const same = sameProject(plan.name, await listProjectRecords(db));
+  if (same) return { ok: true, created: false, project: same };
+  const id = randomUUID();
+  const iso = now.toISOString();
+  const data = claudeProjectRecord(id, plan.name, iso);
+  await db.query(
+    `INSERT INTO sync_record (tbl, id, updated_at, data, deleted_at, rev) VALUES ('project', $1, $2, $3, NULL, nextval('task_rev'))`,
+    [id, iso, JSON.stringify(data)],
+  );
+  return { ok: true, created: true, project: data };
 }
 
 // ---------- the owner's time zone ----------

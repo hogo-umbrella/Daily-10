@@ -400,3 +400,67 @@ export function parseAnyChange(c: unknown): PushAny | null {
     },
   };
 }
+
+// ---------- projects (front burner and back burner, docs/11-burners.md) ----------
+
+/**
+ * A project as the phone stores it (table `project`, synced as a sync_record row):
+ * status 'active' = the front burner (at most one), 'parked' = the back burner, 'done' = closed.
+ * `source` lives only on the server (the phone has no such column and leaves it out): 'claude'
+ * for a title Claude added, kept when the phone sends the row back.
+ */
+export type ProjectRecord = {
+  id: string;
+  created_at: string;
+  updated_at: string;
+  name: string;
+  by_when: string | null;
+  status: 'active' | 'parked' | 'done';
+  source?: string;
+};
+
+/** A to-do of a project as the phone stores it (table `project_step`). */
+export type StepRecord = {
+  id: string;
+  project_id: string;
+  position: number;
+  text: string;
+  done: number;
+  planned_date: string | null;
+};
+
+export type AddProjectPlan = { ok: true; name: string } | { ok: false; error: string };
+
+/** add_project(title): a back-burner title only, one line, under MAX_TEXT characters. */
+export function planAddProject(name: unknown): AddProjectPlan {
+  if (typeof name !== 'string') return { ok: false, error: 'The project needs a title.' };
+  const clean = name.replace(/\s+/g, ' ').trim();
+  if (!clean) return { ok: false, error: 'The project needs a title.' };
+  if (clean.length > MAX_TEXT) return { ok: false, error: `Keep the title under ${MAX_TEXT} characters.` };
+  return { ok: true, name: clean };
+}
+
+/** A project still on a burner (front or back) with this title, case and spaces ignored. Closed ones do not count. */
+export function sameProject<T extends Pick<ProjectRecord, 'name' | 'status'>>(name: string, projects: T[]): T | null {
+  const key = name.replace(/\s+/g, ' ').trim().toLowerCase();
+  return projects.find((p) => p.status !== 'done' && p.name.replace(/\s+/g, ' ').trim().toLowerCase() === key) ?? null;
+}
+
+/**
+ * The row add_project writes, in exactly the phone's column shape (id, created_at, updated_at,
+ * name, by_when, status) so the phone applies it like its own; plus `source` for the server.
+ */
+export function claudeProjectRecord(id: string, name: string, iso: string): ProjectRecord {
+  return { id, created_at: iso, updated_at: iso, name, by_when: null, status: 'parked', source: 'claude' };
+}
+
+/** The front burner first (latest change first, as the phone shows it), then the back burner, oldest first. */
+export function splitBurners<T extends Pick<ProjectRecord, 'status' | 'updated_at' | 'created_at' | 'id'>>(projects: T[]): { front: T[]; back: T[] } {
+  const front = projects
+    .filter((p) => p.status === 'active')
+    .sort((a, b) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : a.id < b.id ? -1 : 1));
+  const back = projects
+    .filter((p) => p.status === 'parked')
+    .sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0));
+  return { front, back };
+}

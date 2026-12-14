@@ -246,7 +246,7 @@ describe('MCP tools and sync end to end', () => {
 
     const list = await mcpCall(claude.access_token, 'tools/list');
     expect(list.status).toBe(200);
-    expect(list.body.result.tools.map((t: { name: string }) => t.name).sort()).toEqual(['add_birthday', 'add_good_to_know', 'add_task', 'list_birthdays', 'list_day', 'list_next', 'list_repeating']);
+    expect(list.body.result.tools.map((t: { name: string }) => t.name).sort()).toEqual(['add_birthday', 'add_good_to_know', 'add_project', 'add_task', 'list_birthdays', 'list_day', 'list_next', 'list_projects', 'list_repeating']);
 
     const add = await mcpCall(claude.access_token, 'tools/call', { name: 'add_task', arguments: { text: 'Book dentist' } });
     expect(add.body.result.content[0].text).toBe('Added "Book dentist" to Next.');
@@ -262,6 +262,33 @@ describe('MCP tools and sync end to end', () => {
 
     const day = await mcpCall(claude.access_token, 'tools/call', { name: 'list_day', arguments: { date: '2026-12-05' } });
     expect(day.body.result.content[0].text).toContain('Own task');
+  });
+  it('Claude lists projects and adds a back-burner title once; the phone pulls it as a parked project', async () => {
+    const id = await register();
+    const claude = await tokens(id, CLAUDE_CB, 'https://d10.test/mcp');
+    const phone = await tokens(APP_CLIENT_ID, 'daily10://auth', 'https://d10.test/api');
+    const call = (name: string, args: Record<string, unknown>) => mcpCall(claude.access_token, 'tools/call', { name, arguments: args });
+    const t = '2026-12-01T00:00:00.000Z';
+    await request(app).post('/api/sync').set('Authorization', `Bearer ${phone.access_token}`).send({
+      cursor: 0,
+      changes: [
+        { table: 'project', id: 'p1', created_at: t, updated_at: t, name: 'Renovation', by_when: null, status: 'active' },
+        { table: 'project_step', id: 's1', created_at: t, updated_at: t, project_id: 'p1', position: 0, text: 'Measure', done: 1, planned_date: null, done_at: t },
+        { table: 'project_step', id: 's2', created_at: t, updated_at: t, project_id: 'p1', position: 1, text: 'Get quotes', done: 0, planned_date: null, done_at: null },
+      ],
+    });
+    const list = await call('list_projects', {});
+    expect(list.body.result.content[0].text).toContain('Front burner: Renovation (1 of 2 done)');
+    expect(list.body.result.structuredContent.front_burner[0]).toMatchObject({ title: 'Renovation', done: 1, open: 1 });
+    const add = await call('add_project', { title: 'Tax archive' });
+    expect(add.body.result.content[0].text).toBe('Added "Tax archive" to the back burner.');
+    const again = await call('add_project', { title: 'TAX archive' });
+    expect(again.body.result.structuredContent).toMatchObject({ created: false });
+    const list2 = await call('list_projects', {});
+    expect(list2.body.result.content[0].text).toContain('- Tax archive (from Claude)');
+    const pull = await request(app).post('/api/sync').set('Authorization', `Bearer ${phone.access_token}`).send({ cursor: 0, changes: [] });
+    const rec = pull.body.records.find((r: { table: string; name?: string }) => r.table === 'project' && r.name === 'Tax archive');
+    expect(rec).toMatchObject({ status: 'parked', by_when: null, deleted_at: null });
   });
   it('Claude adds a birthday and a good-to-know; list_day shows both, also a year later; the phone pulls them', async () => {
     const id = await register();
