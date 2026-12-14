@@ -3,6 +3,7 @@
 import { addDays, dayAndMonth, daysFromUntil, weekStart } from '@/lib/dates';
 import { habitRhythmText, habitsForDay } from '@/lib/habits';
 import { bringForwardPlan, makeNextOrder, moveInOrder } from '@/lib/burners';
+import { BURNER_MOVE_SQL } from './schema';
 import {
   describeRule,
   newRule,
@@ -1112,6 +1113,16 @@ export function unplanStep(r: { step: ProjectStep; task: Task | null; taskId: st
   if (r.task) restoreTaskSnapshot(r.task);
   else getDb().runSync('DELETE FROM task WHERE id = ?', r.taskId);
   restoreStep(r.step);
+}
+
+/**
+ * The one-time move again, after a sync (docs/11-burners.md, "The cut-off"): projects that
+ * arrived from the server still active with a change from before the cut-off (a fresh browser,
+ * whose migration ran on an empty database) go to the back burner as they did on every other
+ * device. Changes after the cut-off are left alone. Returns how many moved.
+ */
+export function repeatBurnerMove(): number {
+  return getDb().runSync(BURNER_MOVE_SQL).changes;
 }
 
 /** Someday → Project: the task becomes a title on the back burner (docs/11-burners.md, question 5). */

@@ -389,11 +389,18 @@ ALTER TABLE repeat_rule ADD COLUMN source TEXT NOT NULL DEFAULT 'owner';
  *   Running it again (or on a second device) changes nothing: every moved row equals the cut-off.
  * The outbox triggers send the moved rows to the server like any edit.
  */
+/**
+ * The move itself (also run after every sync, src/data/sync.ts): a project row that arrives
+ * later with an older change time (a browser signed in fresh, a project last edited before the
+ * release) is moved the same way. Safe to run any number of times.
+ */
+export const BURNER_MOVE_SQL = `UPDATE project SET status = 'parked', updated_at = '${BURNER_MOVE_CUTOFF}'
+  WHERE status = 'active' AND updated_at < '${BURNER_MOVE_CUTOFF}';`;
+
 export const MIGRATION_11 = `
 INSERT OR REPLACE INTO app_meta (key, value)
   SELECT 'burners_moved', CAST(COUNT(*) AS TEXT) FROM project WHERE status <> 'done';
-UPDATE project SET status = 'parked', updated_at = '${BURNER_MOVE_CUTOFF}'
-  WHERE status = 'active' AND updated_at < '${BURNER_MOVE_CUTOFF}';
+${BURNER_MOVE_SQL}
 `;
 
 /** Ordered migrations; index + 1 is the user_version after running it. */

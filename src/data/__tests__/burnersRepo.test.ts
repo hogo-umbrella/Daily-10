@@ -81,6 +81,37 @@ describe('migration 11: the one-time move to the back burner', () => {
   });
 });
 
+describe('the move again after a sync, and the old phone build meanwhile', () => {
+  it('a fresh browser (migration ran on an empty database) parks what arrives from before the cut-off', () => {
+    mockDb = openTestDb();
+    // Rows as they come from the server: two still in front from before the release, one chosen after it.
+    addProject(mockDb, 'old1', 'active', OLD);
+    addProject(mockDb, 'old2', 'active', OLD);
+    addProject(mockDb, 'new', 'active', LATER);
+    expect(repo.repeatBurnerMove()).toBe(2);
+    expect(status(mockDb, 'old1')).toEqual({ status: 'parked', updated_at: BURNER_MOVE_CUTOFF });
+    expect(status(mockDb, 'new')).toEqual({ status: 'active', updated_at: LATER });
+    expect(repo.repeatBurnerMove()).toBe(0);
+  });
+
+  it('a project changed on the old build after the cut-off stays as it is; two in front are caught by the two-in-front choice', () => {
+    mockDb = openTestDb(MIGRATIONS.length - 1);
+    addProject(mockDb, 'untouched', 'active', OLD);
+    // The old build after the release: "Make this card active" on two cards (its limit was three).
+    addProject(mockDb, 'a', 'active', LATER);
+    addProject(mockDb, 'b', 'active', '2026-12-21T09:00:00.000Z');
+    mockDb.migrate(MIGRATIONS.length - 1);
+    repo.repeatBurnerMove();
+    const fronts = repo.listProjects().filter((p) => p.status === 'active').map((p) => p.id);
+    expect(fronts.sort()).toEqual(['a', 'b']);
+    expect(status(mockDb, 'untouched')?.status).toBe('parked');
+    // Keeping one (the Later › Projects choice) parks the other; the move never undoes it.
+    repo.bringForward('a');
+    repo.repeatBurnerMove();
+    expect(repo.listProjects().filter((p) => p.status === 'active').map((p) => p.id)).toEqual(['a']);
+  });
+});
+
 describe('repo: one front burner', () => {
   beforeEach(() => {
     mockDb = openTestDb();

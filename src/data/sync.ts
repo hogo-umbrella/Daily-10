@@ -28,7 +28,7 @@ import {
 import { getDb, nowIso } from './db';
 import { notifyChanged, onDataChanged, setPullBeforeNewDay } from './index';
 import { deleteEverything } from './menuRepo';
-import { carryOver } from './repo';
+import { carryOver, repeatBurnerMove } from './repo';
 import { tokenStore } from './tokenStore';
 
 const IS_WEB = Platform.OS === 'web';
@@ -367,6 +367,9 @@ async function runSync(): Promise<SyncOutcome> {
     }
     // Everything has come in: links to a habit, rule or step that still is not here are cleared.
     if (clearDanglingLinks()) changedHere = true;
+    // Projects that came in still in front from before the release go to the back burner,
+    // as the one-time move did on every device (docs/11-burners.md). Sent up on the next sync.
+    if (repeatBurnerMove() > 0) changedHere = true;
     setState('last_sync', nowIso());
     setState('last_error', null);
   } catch (e) {
