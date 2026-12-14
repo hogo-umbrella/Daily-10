@@ -4,6 +4,59 @@ Design proposal, 13 Dec 2026. Not built yet: the owner approves the pictures fir
 Pictures: `design/screens/App-Burners.png` (phone, a–h) and `design/screens/Web-Burners.png`
 (laptop). Exact styles: `design/source/App-Burners.dc.html`, `design/source/Web-Burners.dc.html`.
 
+**Update 14 Dec 2026: the owner chose layout option 5, "A path and a shelf"** (out of five in
+`design/screens/App-Burners-Options.png`). The chosen layout is drawn for every form factor:
+`design/screens/App-Burners-Path.png` (iPhone, 14 screens) and
+`design/screens/Web-Burners-Path-Laptop.png`, `-Tablet.png`, `-MobileWeb.png`; exact styles in
+`design/source/App-Burners-Path.dc.html` and `design/source/Web-Burners-Path.dc.html`.
+Where the section below differs from the older rules further down, this section wins.
+What it costs and how to build it safely: `docs/12-burners-impact.md`.
+
+## Chosen layout: a path and a shelf (option 5)
+- **The page is the project.** Later › Projects keeps its segments; under them the front burner's
+  name as a large Newsreader title (34 on the phone, 40 on a laptop), then one line
+  "2 of 7 done · next: Get three quotes" and "Park or finish…" on the right. An optional third
+  line "Done by Fri 29 Jan" only when a date is set. No card, no tint: the path is the strong element.
+- **The path.** The to-dos as a vertical line of markers, rows 52 high: done = filled green circle
+  with a tick, text struck through and muted; the **next** to-do (the first open one in your order)
+  = a green ring with a dot, text semibold; other open ones = a small hollow dot. The line is green
+  up to the next to-do, pale after it. A day sits on the right ("today" in green, "Thu" muted).
+  Last row: dashed "+ Add a to-do". Done to-dos stay on the path (they no longer fold away).
+- **Dots, not numbers** (recommendation, drawn). Numbers would promise a fixed order and jump
+  after every drag; the count is in the line under the title. VoiceOver still reads "To-do 3 of 7".
+- **The order is yours.** Phone: hold and drag (the row lifts with a grip, a tinted slot shows where
+  it lands), VoiceOver Move up / Move down. Laptop: drag the grip that appears on hover, or ⌥↑ ⌥↓.
+  Phone browser: Move up / Move down in the to-do sheet. Everywhere: "Make it next" in the sheet.
+  The ring for "next" follows the order.
+- **Any to-do on any day.** Tap a to-do: sheet with the text, **Put on today** / **Tomorrow**,
+  "Pick a day…", "Make it next", the line "Any to-do can go on a day. The order on the path stays
+  yours." and "Delete this to-do". On a laptop, hovering a row shows Put on today and Tomorrow.
+- **The shelf.** The back burner is a small stacked card at the foot of the page: "Back burner ·
+  4 projects ›". Tapping it opens it over the path (path faded above, "Fold away" closes): titles
+  with ›, "+ Add a project" (one field, title only, done adds and keeps the field open), note
+  "Just titles. Tap one to put it on the front burner." Tapping a title with a front burner
+  present opens the swap sheet (Swap / Keep, "Finish Renovation first…", "Delete this project").
+- **Empty front burner:** 3D calm Okido, "Nothing on the front burner." / "Choose one. Its to-dos
+  come when it is in front." and the shelf already open and lifted under it, titled "Choose from
+  the back burner", with **Start** on every title.
+- **Finished:** the last tick turns the whole path green; 3D happy Okido "Renovation is done." /
+  "Seven to-dos, all ticked.", **Close this project**, and "Add a to-do" for when it was not really
+  done. Close → "Choose your next front burner" (single choice, Put on the front burner / Not now).
+- **Today:** the project mark "Renovation ›" on the line; the quiet nudge and the one-time line as
+  described below (h, g1).
+- **One-time page:** "Your projects are on the back burner." / "Choose one for the front. Its
+  steps come back as to-dos." with the shelf open and Start on every title.
+- **Website, laptop:** the shelf gets its **own column** (300 wide) beside a 520 path column, closed
+  as the same stacked card and opening downwards in place. Reason: a laptop has width to spare and
+  little height, and a side column never covers a to-do. Keys: ↑ ↓ point, Space done, Enter opens
+  the to-do (put on a day), ⌥↑ ⌥↓ move, N add, B opens the back burner. (T and M stay "today" and
+  "Menu" as now.)
+- **Website, tablet (portrait and landscape):** one 440 column as on every tablet page, the shelf
+  at its foot, opening over the path like on the iPhone. **Phone width:** the iPhone layout in the
+  browser; click instead of swipe, Move up / Move down instead of hold-and-drag.
+- **Data:** store front as `active` and back as `parked` (no new values; see
+  `docs/12-burners-impact.md`, risk 2). This replaces the `front` / `back` idea under "Data" below.
+
 ## The idea (from Make Time)
 You work on one project at a time. That one is on the **front burner**: it has to-dos. Every
 other project waits on the **back burner** as a short title only. When the front burner is
@@ -26,7 +79,7 @@ This replaces "max 3 active project cards" and "Park / Make this card active" in
    12 pt, "Renovation ›"). Tapping the pill opens Later › Projects; tapping the text opens the task
    sheet as always (e2). Ticking it on the card ticks the to-do, and the other way round (the
    link that exists now through `project_step_id`).
-5. **Done to-dos fold away** under "Show 2 done" at the bottom of the card, so the card shows
+5. *(Replaced by option 5: done to-dos stay on the path, struck through.)* **Done to-dos fold away** under "Show 2 done" at the bottom of the card, so the card shows
    what is still to do. The bar on top says "2 of 5 done". A new project with no ticked to-do
    shows no bar (d3).
 6. **No more ten-line limit** on a project: the front burner holds as many to-dos as needed
@@ -108,13 +161,17 @@ Suggested, nothing more:
   to-dos. The owner decides what goes on the front burner.
 
 ## Data (for the build, plain)
-- `project.status`: `front` (at most one), `back` (was `active` / `parked`), `done` (closed; exists now).
+- `project.status`: ~~`front` / `back`~~ → keep `active` (= front, at most one), `parked` (= back), `done` (closed). Old builds understand these words (option 5 update, 14 Dec).
 - `project_step` stays as it is; it is called "to-do" in the app.
 - A rule in the data layer refuses a second `front` project; tests for: one front burner,
   swap, park keeps to-dos, the migration (all to back, steps untouched), and the nudge's
   conditions.
 
 ## Open questions for the owner
+Suggested defaults applied in the option 5 pictures (not yet confirmed): 1 keep the words, 2 no limit,
+3 "Done by" optional (front only, not dropped), 4 all day, 5 yes, 6 **changed**: the review asks once
+"Is this still your front burner?".
+
 1. **Name in the app:** "Front burner" / "Back burner" as written, or plainer ("Now" / "Later
    projects")? Recommendation: keep the book's words, they are short and clear.
 2. **Ten lines:** drop the ten-line limit on a project, as drawn? Recommendation: yes.
