@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton, SecondaryButton, TextButton } from '@/components/Buttons';
 import { OkidoLarge, OkidoLine } from '@/components/Okido';
+import { ChooseBody } from '@/components/BurnerSheets';
 import { Screen } from '@/components/Screen';
 import { UndoBar } from '@/components/UndoBar';
 import { useWebKeyEvents } from '@/components/useWebKeys';
@@ -16,6 +17,7 @@ import {
   type DayDot,
   type HabitReviewRow,
 } from '@/lib/review';
+import { progressLine, REVIEW_BURNER_TEXT, reviewBurnerAsks, reviewSwapOptions } from '@/lib/burners';
 import { formatShortDay } from '@/lib/dates';
 import { pickHabitNudge, weekReviewedMood, weekReviewedText } from '@/lib/okidoReview';
 import type { Task } from '@/lib/types';
@@ -24,11 +26,12 @@ import { colors, fonts, layout, scoreTextColours } from '@/theme';
 /** What was decided for a task: a day (ISO weekday), Already done, Delete, or left on Next. */
 type Decision = { kind: 'day'; weekday: number } | { kind: 'done' } | { kind: 'delete' } | { kind: 'next' };
 
-type Step = { kind: 'habits' } | { kind: 'count' } | { kind: 'task'; index: number } | { kind: 'reviewed' };
+type Step = { kind: 'habits' } | { kind: 'count' } | { kind: 'task'; index: number } | { kind: 'burner' } | { kind: 'reviewed' };
 
 /**
  * The weekly review (App-Weekly-Review). No tab bar. Habit review → how many tasks not done →
- * one task per screen → Week reviewed. Close on every screen keeps what was decided.
+ * one task per screen → once "Is this still your front burner?" (only with a front burner,
+ * docs/11-burners.md) → Week reviewed. Close on every screen keeps what was decided.
  * Opened from the bar on Today or Menu → Weekly review; `week` is the Monday of the week.
  */
 export default function WeeklyReview() {
@@ -58,8 +61,12 @@ export default function WeeklyReview() {
     setStep({ kind: 'reviewed' });
   }, [monday, today]);
 
+  // Asked once per review, about the project that was in front when the review opened.
+  const [burnerAsk] = useState(() => !!reviewBurnerAsks(repo.listProjects()));
+  const afterTasks = () => (burnerAsk ? setStep({ kind: 'burner' }) : finish());
+
   const goToTask = (index: number) => {
-    if (index >= tasks.length) finish();
+    if (index >= tasks.length) afterTasks();
     else setStep({ kind: 'task', index });
   };
 
@@ -79,6 +86,7 @@ export default function WeeklyReview() {
     if (advanceTimer.current) return;
     if (step.kind === 'count') setStep({ kind: 'habits' });
     else if (step.kind === 'task') setStep(step.index === 0 ? { kind: 'count' } : { kind: 'task', index: step.index - 1 });
+    else if (step.kind === 'burner') setStep(tasks.length ? { kind: 'task', index: tasks.length - 1 } : { kind: 'habits' });
   };
 
   const counter = step.kind === 'task' ? `Not done · ${step.index + 1} of ${tasks.length}` : '';
@@ -87,7 +95,7 @@ export default function WeeklyReview() {
     <Screen bottomInset>
       <View style={styles.bar}>
         <View style={styles.side}>
-          {step.kind === 'count' || step.kind === 'task' ? (
+          {step.kind === 'count' || step.kind === 'task' || step.kind === 'burner' ? (
             <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="Back" hitSlop={{ left: 12, right: 12 }} style={styles.sideBtn}>
               <Text style={styles.backText}>Back</Text>
             </Pressable>
@@ -107,7 +115,7 @@ export default function WeeklyReview() {
         <HabitReview
           monday={monday}
           rows={habits}
-          onNext={() => (tasks.length === 0 ? finish() : setStep({ kind: 'count' }))}
+          onNext={() => (tasks.length === 0 ? afterTasks() : setStep({ kind: 'count' }))}
         />
       ) : null}
 
@@ -150,6 +158,8 @@ export default function WeeklyReview() {
           }}
         />
       ) : null}
+
+      {step.kind === 'burner' ? <BurnerQuestion onDone={finish} /> : null}
 
       {step.kind === 'reviewed' ? <Reviewed monday={monday} today={today} /> : null}
 
@@ -364,7 +374,73 @@ function KeyHint({ keys, label }: { keys: string[]; label: string }) {
   );
 }
 
-// ---------- 4 · Week reviewed ----------
+// ---------- 4 · Is this still your front burner? ----------
+
+function BurnerQuestion({ onDone }: { onDone: () => void }) {
+  const [data] = useState(() => {
+    const projects = repo.listProjects();
+    const front = reviewBurnerAsks(projects);
+    return { front, steps: front ? repo.projectSteps(front.id) : [], back: reviewSwapOptions(projects) };
+  });
+  const [swapping, setSwapping] = useState(false);
+  const [picked, setPicked] = useState<string | null>(data.back[0]?.id ?? null);
+  const { front } = data;
+  if (!front) return null;
+  return (
+    <View style={styles.flex}>
+      <View style={{ height: 40 }} />
+      {swapping && data.back.length ? (
+        <ScrollView style={styles.flex} contentContainerStyle={styles.chooseBox} showsVerticalScrollIndicator={false}>
+          <ChooseBody
+            title={REVIEW_BURNER_TEXT.swapTitle}
+            subtitle={`${front.name} goes to the back burner. Its to-dos are kept for when it comes back.`}
+            options={data.back.map((p) => ({ id: p.id, name: p.name }))}
+            selected={picked}
+            onSelect={setPicked}
+            confirmLabel="Put on the front burner"
+            onConfirm={() => {
+              if (!picked) return;
+              repo.bringForward(picked);
+              notifyChanged();
+              onDone();
+            }}
+            footer={<TextButton label="Keep it" onPress={onDone} />}
+          />
+        </ScrollView>
+      ) : (
+        <>
+          <Text style={styles.title} accessibilityRole="header">
+            {REVIEW_BURNER_TEXT.question}
+          </Text>
+          <View style={{ height: 22 }} />
+          <View style={styles.taskCard}>
+            <Text style={styles.taskName}>{front.name}</Text>
+            <Text style={styles.taskWas}>{progressLine(data.steps)}</Text>
+          </View>
+          <View style={styles.flex} />
+          <PrimaryButton label={REVIEW_BURNER_TEXT.keep} onPress={onDone} />
+          {swapping ? null : (
+            <SecondaryButton
+              label={data.back.length ? REVIEW_BURNER_TEXT.swap : REVIEW_BURNER_TEXT.swapOnlyBack}
+              onPress={() => {
+                if (data.back.length) {
+                  setSwapping(true);
+                  return;
+                }
+                repo.parkProject(front.id);
+                notifyChanged();
+                onDone();
+              }}
+              style={{ marginTop: 10 }}
+            />
+          )}
+        </>
+      )}
+    </View>
+  );
+}
+
+// ---------- 5 · Week reviewed ----------
 
 function Reviewed({ monday, today }: { monday: string; today: string }) {
   const summary = useMemo(() => review.weekSummary(monday, today), [monday, today]);
@@ -471,6 +547,7 @@ const styles = StyleSheet.create({
   dayTextOn: { fontFamily: fonts.ui600, color: colors.card },
 
   reviewedBlock: { alignItems: 'center' },
+  chooseBox: { gap: 12, paddingBottom: 16 },
   nudge: { marginTop: -12, paddingBottom: 2 },
   undo: { position: 'absolute', left: layout.padX, right: layout.padX, bottom: 90 },
 });

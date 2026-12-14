@@ -17,6 +17,8 @@ import {
   nudgeLine,
   pathDayLabel,
   progressLine,
+  reviewBurnerAsks,
+  reviewSwapOptions,
   shelfCount,
   stepsBackLine,
   swapNote,
@@ -242,5 +244,24 @@ describe('Okido on Today: the nudge', () => {
   it('the one-time line comes before "No highlight yet"', () => {
     const noHighlight = { ...facts, lines: [{ done: false, isHabit: false, highlight: false }], projectsMoved: true };
     expect(pickTodayOkido(noHighlight)).toMatchObject({ kind: 'line', line: { id: 'moved', text: 'Projects are on the back burner.' } });
+  });
+});
+
+describe('weekly review: "Is this still your front burner?"', () => {
+  it('asks about the one front burner', () => {
+    const ps = [p('a', 'parked', BEFORE, '1'), p('f', 'active'), p('b', 'parked', BEFORE, '2'), p('d', 'done')];
+    expect(reviewBurnerAsks(ps)?.id).toBe('f');
+  });
+  it('skips with no front burner, and with two in front (settled on Later › Projects)', () => {
+    expect(reviewBurnerAsks([p('a', 'parked'), p('d', 'done')])).toBeNull();
+    expect(reviewBurnerAsks([])).toBeNull();
+    expect(reviewBurnerAsks([p('a', 'active'), p('b', 'active', AFTER)])).toBeNull();
+  });
+  it('Swap… offers the back burner, oldest first; Swap = bring that one forward, the front goes back', () => {
+    const ps = [p('b', 'parked', BEFORE, '2'), p('f', 'active'), p('a', 'parked', BEFORE, '1'), p('d', 'done')];
+    expect(reviewSwapOptions(ps).map((x) => x.id)).toEqual(['a', 'b']);
+    const after = applyPlan(ps, bringForwardPlan(ps, 'b'));
+    expect(frontProjects(after).map((x) => x.id)).toEqual(['b']);
+    expect(after.find((x) => x.id === 'f')?.status).toBe('parked');
   });
 });

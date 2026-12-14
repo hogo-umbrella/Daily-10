@@ -195,6 +195,32 @@ export function todoA11yLabel(text: string, index: number, count: number, state:
   return parts.join(', ');
 }
 
+// ---------- weekly review ----------
+
+/** The review's one question about projects (docs/11-burners.md, question 6). */
+export const REVIEW_BURNER_TEXT = {
+  question: 'Is this still your front burner?',
+  keep: 'Keep it',
+  swap: 'Swap…',
+  swapTitle: 'Which one comes forward?',
+  swapOnlyBack: 'Put it on the back burner',
+} as const;
+
+/**
+ * Does the weekly review ask "Is this still your front burner?", and about which project?
+ * Only with exactly one front burner: with none there is nothing to ask, and two in front are
+ * settled on Later › Projects (Okido asks there), not in the review.
+ */
+export function reviewBurnerAsks<T extends BurnerProject>(projects: T[]): T | null {
+  const fronts = frontProjects(projects);
+  return fronts.length === 1 ? fronts[0] : null;
+}
+
+/** "Swap…" in the review: the back-burner titles to choose from (the front itself left out). */
+export function reviewSwapOptions<T extends BurnerProject>(projects: T[]): T[] {
+  return backBurner(projects);
+}
+
 // ---------- Today ----------
 
 export type NudgeFacts = {
