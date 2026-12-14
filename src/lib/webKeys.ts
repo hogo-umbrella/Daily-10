@@ -22,6 +22,8 @@ export type KeyAction =
   | 'remove'
   // Adding, undo
   | 'add'
+  // Later › Projects: open or fold the back burner
+  | 'backBurner'
   | 'undo'
   | 'clearFocus';
 
@@ -79,6 +81,8 @@ export function keyAction(e: KeyInput): KeyAction | null {
       return 'menu';
     case 'n':
       return 'add';
+    case 'b':
+      return 'backBurner';
   }
   return null;
 }

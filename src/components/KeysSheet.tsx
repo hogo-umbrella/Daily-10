@@ -16,6 +16,17 @@ const GROUPS: { title: string; rows: [string, string[]][] }[] = [
     ],
   },
   {
+    title: 'Later › Projects',
+    rows: [
+      ['Point at a to-do', ['↑', '↓']],
+      ['Done / not done', ['Space']],
+      ['Put it on a day…', ['Enter']],
+      ['Move it on the path', ['Alt ↑', 'Alt ↓']],
+      ['Add a to-do', ['N']],
+      ['Open or fold the back burner', ['B']],
+    ],
+  },
+  {
     title: 'Adding',
     rows: [
       ['Type a new task', ['N']],

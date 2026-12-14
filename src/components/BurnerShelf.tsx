@@ -2,7 +2,7 @@
 // at the foot of the page ("Back burner · 4 projects ›"; no stacked edges, owner 14 Dec 2026);
 // open, a panel of titles with › (or Start when the front burner is empty) and "+ Add a project".
 import { useRef, useState, type ComponentRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BURNER_TEXT, shelfCount } from '@/lib/burners';
 import { colors, fonts } from '@/theme';
 
@@ -43,10 +43,16 @@ type PanelProps = {
   /** The most the list of titles may take before it scrolls. */
   maxListHeight?: number;
   onTyping?: (on: boolean) => void;
+  /**
+   * Website (Web-Burners-Path): `note` in place of the tap wording, the count as a plain number,
+   * "Fold away" without ⌄ on tablet and laptop, Start as an outlined button, and on a laptop
+   * "Open…" on the row under the mouse.
+   */
+  web?: { note: string; foldChevron: boolean; startButton: boolean; hoverOpen: boolean };
 };
 
 /** The open shelf, or the lifted "Choose from the back burner" panel. */
-export function ShelfPanel({ titles, mode, onPressTitle, onAdd, onFold, floating, maxListHeight, onTyping }: PanelProps) {
+export function ShelfPanel({ titles, mode, onPressTitle, onAdd, onFold, floating, maxListHeight, onTyping, web }: PanelProps) {
   const [adding, setAdding] = useState(false);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -72,17 +78,18 @@ export function ShelfPanel({ titles, mode, onPressTitle, onAdd, onFold, floating
         </Text>
         {choose ? (
           <Text style={styles.headRight} maxFontSizeMultiplier={1.4}>
-            {shelfCount(titles.length)}
+            {web ? titles.length : shelfCount(titles.length)}
           </Text>
         ) : (
           <Pressable onPress={onFold} accessibilityRole="button" accessibilityLabel={BURNER_TEXT.foldAway} style={styles.fold}>
             <Text style={styles.headRight} maxFontSizeMultiplier={1.4}>
-              {BURNER_TEXT.foldAway} ⌄
+              {BURNER_TEXT.foldAway}
+              {web && !web.foldChevron ? '' : ' ⌄'}
             </Text>
           </Pressable>
         )}
       </View>
-      {!choose && !adding ? <Text style={styles.note}>{BURNER_TEXT.shelfNote}</Text> : null}
+      {!choose && !adding ? <Text style={styles.note}>{web?.note ?? BURNER_TEXT.shelfNote}</Text> : null}
       <ScrollView
         ref={scrollRef}
         onContentSizeChange={() => {
@@ -101,12 +108,32 @@ export function ShelfPanel({ titles, mode, onPressTitle, onAdd, onFold, floating
             accessibilityRole="button"
             accessibilityLabel={choose ? `${t.name}. Start` : t.name}
             accessibilityHint={choose ? 'Puts it on the front burner' : 'Opens it'}
-            style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
+            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+              styles.row,
+              web?.hoverOpen && !choose && hovered && styles.rowHover,
+              pressed && { opacity: 0.6 },
+            ]}
           >
-            <Text style={styles.rowText} numberOfLines={1}>
-              {t.name}
-            </Text>
-            {choose ? <Text style={styles.start}>Start</Text> : <Text style={styles.chevron}>›</Text>}
+            {({ hovered }: { hovered?: boolean }) => (
+              <>
+                <Text style={styles.rowText} numberOfLines={1}>
+                  {t.name}
+                </Text>
+                {choose ? (
+                  web?.startButton ? (
+                    <View style={styles.startBox}>
+                      <Text style={styles.startBoxText}>Start</Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.start}>Start</Text>
+                  )
+                ) : web?.hoverOpen && hovered ? (
+                  <Text style={styles.open}>Open…</Text>
+                ) : (
+                  <Text style={styles.chevron}>›</Text>
+                )}
+              </>
+            )}
           </Pressable>
         ))}
         {adding ? (
@@ -129,6 +156,8 @@ export function ShelfPanel({ titles, mode, onPressTitle, onAdd, onFold, floating
               placeholderTextColor={colors.placeholder}
               returnKeyType="done"
               submitBehavior="submit"
+              // The website keeps the field open after Enter too (react-native-web reads blurOnSubmit).
+              {...WEB_KEEP_OPEN}
               autoCapitalize="sentences"
               selectionColor={colors.green}
               cursorColor={colors.green}
@@ -154,6 +183,9 @@ export function ShelfPanel({ titles, mode, onPressTitle, onAdd, onFold, floating
     </View>
   );
 }
+
+/** react-native-web ignores submitBehavior; without this Enter would close the field. */
+const WEB_KEEP_OPEN = Platform.OS === 'web' ? ({ blurOnSubmit: false } as object) : {};
 
 const styles = StyleSheet.create({
   closed: {
@@ -211,6 +243,10 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, fontFamily: fonts.ui400, fontSize: 16, color: colors.ink },
   chevron: { fontFamily: fonts.ui400, fontSize: 18, color: colors.muted },
   start: { fontFamily: fonts.ui600, fontSize: 14, color: START },
+  rowHover: { backgroundColor: '#EFEADF', marginHorizontal: -10, paddingHorizontal: 10, borderRadius: 6 },
+  open: { fontFamily: fonts.ui600, fontSize: 14, color: colors.ink },
+  startBox: { height: 32, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.green, borderRadius: 7, justifyContent: 'center' },
+  startBoxText: { fontFamily: fonts.ui600, fontSize: 13, color: colors.green },
   addRow: { justifyContent: 'flex-start', gap: 10, borderBottomWidth: 1, borderBottomColor: colors.cardLine },
   addPlus: { width: 14, textAlign: 'center', fontFamily: fonts.ui400, fontSize: 18, color: ACTION },
   addText: { fontFamily: fonts.ui400, fontSize: 15, color: ACTION },

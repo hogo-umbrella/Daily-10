@@ -140,6 +140,8 @@ export const BURNER_TEXT = {
   addBar: 'Just a title. To-dos come when it moves to the front.',
   chooseFromBack: 'Choose from the back burner',
   empty: { title: 'Nothing on the front burner.', subtext: 'Choose one. Its to‑dos come when it is in front.' },
+  /** Laptop: the shelf is beside the text, not under it. */
+  emptyBeside: { title: 'Nothing on the front burner.', subtext: 'Choose one from the back burner. Its to‑dos come when it is in front.' },
   firstTime: { title: 'Your projects are on the back burner.', subtext: 'Choose one for the front. Its steps come back as to‑dos.' },
   swapPanel: 'One front burner at a time. Swap?',
   todoNote: 'Any to-do can go on a day. The order on the path stays yours.',

@@ -55,6 +55,8 @@ type TodoSheetProps = {
   isNext: boolean;
   canMoveUp: boolean;
   canMoveDown: boolean;
+  /** Move up / Move down buttons (website without a drag: phone width and tablet). */
+  showMove?: boolean;
   onClose: () => void;
   onRename: (text: string) => void;
   onToday: () => void;
@@ -80,7 +82,7 @@ export function TodoSheet(p: TodoSheetProps) {
     fn();
   };
   // The phone browser has no hold-and-drag: Move up / Move down here (Web-Burners-Path, phone width).
-  const web = Platform.OS === 'web';
+  const web = Platform.OS === 'web' && p.showMove !== false;
   return (
     <Sheet visible={p.visible} onClose={close} accessibilityLabel={`To-do in ${p.projectName}`} style={styles.sheet}>
       <Field

@@ -14,6 +14,7 @@ import { TaskSheet } from '@/components/TaskSheet';
 import { TopBar } from '@/components/TopBar';
 import { UndoBar } from '@/components/UndoBar';
 import { useLaterUndo } from '@/components/useLaterUndo';
+import { useWebLayout, WIDE } from '@/components/useWebLayout';
 import { useReducedMotion } from '@/components/useReducedMotion';
 import { notifyChanged, repo, useDataVersion, useTodayKey } from '@/data';
 import { bundleLabel, fromLabel, laterPlaceText, rowNote } from '@/lib/later';
@@ -97,9 +98,13 @@ export default function Later() {
     return tab.addListener('blur', () => setReviewCleared(false));
   }, [navigation]);
 
+  // Website, laptop: Projects is wider, the path (520) with the back burner's own column (300)
+  // beside it (Web-Burners-Path-Laptop); the title and segments keep the usual 440.
+  const webLayout = useWebLayout();
+  const projectsWide = list === 'Projects' && webLayout === 'laptop';
   return (
-    <Screen>
-      <View style={styles.head}>
+    <Screen style={projectsWide ? styles.projectsWide : undefined}>
+      <View style={[styles.head, projectsWide && styles.headNarrow]}>
         <TopBar title="Later" />
         <Segments
           options={LISTS}
@@ -225,7 +230,7 @@ export default function Later() {
       )}
 
       {u.undo ? (
-        <View style={styles.undo}>
+        <View style={[styles.undo, projectsWide && styles.undoNarrow]}>
           <UndoBar key={u.undo.key} message={u.undo.message} onUndo={u.onUndo} onTimeout={u.clear} />
         </View>
       ) : null}
@@ -316,6 +321,9 @@ const styles = StyleSheet.create({
   bundleReview: { fontFamily: fonts.ui600, fontSize: 14, color: colors.ink },
   chevron: { fontFamily: fonts.ui400, fontSize: 18, color: colors.ink },
   undo: { position: 'absolute', left: layout.padX, right: layout.padX, bottom: 12 },
+  projectsWide: { width: 520 + 64 + 300 + 2 * layout.padX },
+  headNarrow: { width: WIDE.column },
+  undoNarrow: { right: undefined, width: 520 },
   projectShadow: {
     borderRadius: layout.cardRadius,
     backgroundColor: colors.project,

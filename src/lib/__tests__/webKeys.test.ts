@@ -24,6 +24,10 @@ describe('keyAction', () => {
     expect(keyAction({ key: 'z', metaKey: true })).toBe('undo');
     expect(keyAction({ key: 'z', ctrlKey: true })).toBe('undo');
     expect(keyAction({ key: 'Escape' })).toBe('clearFocus');
+    // Later › Projects (Web-Burners-Path): B opens or folds the back burner.
+    expect(keyAction({ key: 'b' })).toBe('backBurner');
+    expect(keyAction({ key: 'B' })).toBe('backBurner');
+    expect(keyAction({ key: 'b', metaKey: true })).toBeNull();
   });
 
   test('the browser keeps its own shortcuts', () => {

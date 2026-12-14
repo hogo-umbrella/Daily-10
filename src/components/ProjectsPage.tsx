@@ -25,6 +25,10 @@ import { PrimaryButton } from './Buttons';
 import { ConfirmDialog } from './ConfirmDialog';
 import { OkidoImage, OkidoLarge, OkidoLine } from './Okido';
 import type { useLaterUndo } from './useLaterUndo';
+import { useWebKeys } from './useWebKeys';
+import { useWebLayout } from './useWebLayout';
+import { stepFocus } from '@/lib/webKeys';
+import { clickWords } from '@/lib/webWords';
 
 type Undo = ReturnType<typeof useLaterUndo>;
 type Snapshot = repo.StatusSnapshot;
@@ -43,6 +47,22 @@ export function ProjectsPage({ today, reduced, u }: { today: string; reduced: bo
   }, [version]);
   const { fronts, front, back, steps } = data;
   const twoFronts = fronts.length > 1;
+
+  // Website (Web-Burners-Path): a laptop gives the back burner its own column beside the path;
+  // tablet and phone width keep the iPhone page. With a mouse (tablet, laptop) a to-do shows
+  // Put on today, Tomorrow and a grip on hover.
+  const web = useWebLayout();
+  const onWeb = Platform.OS === 'web';
+  const laptop = web === 'laptop';
+  const wideWeb = onWeb && web !== 'phone';
+  const shelfWeb = onWeb
+    ? {
+        note: web === 'tablet' ? BURNER_TEXT.shelfNote : clickWords(BURNER_TEXT.shelfNote, true),
+        foldChevron: web === 'phone',
+        startButton: web !== 'phone',
+        hoverOpen: laptop,
+      }
+    : undefined;
 
   // ----- one-time texts and lines that last until you leave -----
   const [firstTime] = useState(() => repo.movedPageShows());
@@ -141,6 +161,59 @@ export function ProjectsPage({ today, reduced, u }: { today: string; reduced: bo
     u.show(`${step.text} is on ${where}`, () => repo.unplanStep(r));
   };
 
+  // ----- website keys: ↑ ↓ point, Space done, Enter put on a day…, ⌥↑ ⌥↓ move, N add, B back burner -----
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const focus = focusId && steps.some((x) => x.id === focusId) ? focusId : null;
+  const toggleStep = (id: string) => {
+    const x = steps.find((y) => y.id === id);
+    if (!x) return;
+    repo.setStepDone(id, !x.done);
+    notifyChanged();
+  };
+  useWebKeys((a) => {
+    const ids = steps.map((x) => x.id);
+    switch (a) {
+      case 'up':
+      case 'down':
+        if (!front || twoFronts || !ids.length) return false;
+        setFocusId(stepFocus(ids, focus, a === 'up' ? -1 : 1));
+        return true;
+      case 'add':
+        if (!front || twoFronts) return false;
+        setShelfOpen(false);
+        setAdding(true);
+        return true;
+      case 'backBurner':
+        if (!front || twoFronts) return false;
+        setShelfOpen((o) => !o);
+        return true;
+      case 'clearFocus':
+        if (shelfOpen) setShelfOpen(false);
+        else if (focus) setFocusId(null);
+        else return false;
+        return true;
+      case 'undo':
+        if (!u.undo) return false;
+        u.onUndo();
+        return true;
+    }
+    if (!focus) return false;
+    switch (a) {
+      case 'toggle':
+        toggleStep(focus);
+        return true;
+      case 'open':
+        setTodoFor(focus);
+        return true;
+      case 'moveUp':
+      case 'moveDown':
+        repo.moveStep(focus, a === 'moveUp' ? -1 : 1);
+        notifyChanged();
+        return true;
+    }
+    return false;
+  });
+
   const todoIndex = todoFor ? steps.findIndex((s) => s.id === todoFor) : -1;
   const todo = todoIndex >= 0 ? steps[todoIndex] : null;
 
@@ -193,14 +266,18 @@ export function ProjectsPage({ today, reduced, u }: { today: string; reduced: bo
       </View>
     );
   } else if (!front0) {
-    const texts = firstTime ? BURNER_TEXT.firstTime : BURNER_TEXT.empty;
-    body = (
+    const texts = firstTime ? BURNER_TEXT.firstTime : laptop ? BURNER_TEXT.emptyBeside : BURNER_TEXT.empty;
+    body = laptop ? (
+      <View style={styles.emptyLaptop}>
+        <OkidoLarge mood="calm" size={120} title={texts.title} subtext={texts.subtext} titleSize={30} />
+      </View>
+    ) : (
       <View>
         <View style={styles.empty}>
           <OkidoLarge mood="calm" size={104} title={texts.title} subtext={texts.subtext} titleSize={24} />
         </View>
         <View style={styles.choosePanel}>
-          <ShelfPanel titles={backTitles} mode="choose" floating onPressTitle={start} onAdd={addTitle} />
+          <ShelfPanel titles={backTitles} mode="choose" floating onPressTitle={start} onAdd={addTitle} web={shelfWeb} />
         </View>
       </View>
     );
@@ -208,14 +285,14 @@ export function ProjectsPage({ today, reduced, u }: { today: string; reduced: bo
     const showFinished = finished && !adding;
     const done = finishedTexts(front0.name, steps.length);
     body = (
-      <View style={shelfOpen && styles.faded}>
+      <View style={shelfOpen && !laptop && styles.faded}>
         {backLine && backLine.id === front0.id ? (
           <View style={styles.backLine}>
             <OkidoLine mood="happy" text={backLine.text} />
           </View>
         ) : null}
         <View style={styles.titleBlock}>
-          <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={1.3}>
+          <Text style={[styles.title, laptop && styles.titleLaptop]} accessibilityRole="header" maxFontSizeMultiplier={1.3}>
             {front0.name}
           </Text>
           <View style={styles.subRow}>
@@ -246,13 +323,16 @@ export function ProjectsPage({ today, reduced, u }: { today: string; reduced: bo
           }))}
           finished={showFinished}
           reduced={reduced}
-          onPress={setTodoFor}
-          onToggle={(id) => {
-            const s = steps.find((x) => x.id === id);
-            if (!s) return;
-            repo.setStepDone(id, !s.done);
-            notifyChanged();
+          hoverTools={wideWeb}
+          focusedId={onWeb ? focus : null}
+          onToday={(id) => plan(id, today)}
+          onTomorrow={(id) => plan(id, addDays(today, 1))}
+          onPress={(id) => {
+            // With a keyboard (tablet, laptop) the clicked to-do is also the one the keys point at.
+            if (wideWeb) setFocusId(id);
+            setTodoFor(id);
           }}
+          onToggle={toggleStep}
           onReorder={(ids) => {
             repo.reorderSteps(ids);
             notifyChanged();
@@ -282,6 +362,8 @@ export function ProjectsPage({ today, reduced, u }: { today: string; reduced: bo
                   placeholderTextColor={colors.placeholder}
                   returnKeyType="done"
                   submitBehavior="submit"
+                  // The website keeps the field open after Enter too (react-native-web reads blurOnSubmit).
+                  {...WEB_KEEP_OPEN}
                   autoCapitalize="sentences"
                   selectionColor={colors.green}
                   cursorColor={colors.green}
@@ -293,6 +375,7 @@ export function ProjectsPage({ today, reduced, u }: { today: string; reduced: bo
           }
           setScrollEnabled={setScrollEnabled}
         />
+        {laptop && !showFinished ? <PathKeys /> : null}
         {showFinished ? (
           <View style={styles.finished}>
             <View style={styles.finishedRow}>
@@ -331,51 +414,8 @@ export function ProjectsPage({ today, reduced, u }: { today: string; reduced: bo
   const deleting = byId(deleteFor);
   const nextTitles = chooseNextTitles(chooseNext?.closedName ?? null);
 
-  return (
-    <View
-      ref={areaRef}
-      style={styles.area}
-      onLayout={() => areaRef.current?.measureInWindow((_x, y, _w, h) => setAreaBox({ y, h }))}
-    >
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        scrollEnabled={scrollEnabled && !shelfOpen}
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
-        showsVerticalScrollIndicator={false}
-      >
-        {body}
-      </ScrollView>
-      {showClosedShelf ? (
-        <View style={styles.closedWrap}>
-          <ClosedShelf count={back.length} onOpen={() => setShelfOpen(true)} />
-        </View>
-      ) : null}
-      {shelfOpen && front0 ? (
-        <>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => {
-              Keyboard.dismiss();
-              setShelfOpen(false);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={BURNER_TEXT.foldAway}
-          />
-          <View style={[styles.openShelf, { bottom: shelfLift }]}>
-            <ShelfPanel
-              titles={backTitles}
-              mode="open"
-              onPressTitle={onShelfTitle}
-              onAdd={addTitle}
-              onFold={() => setShelfOpen(false)}
-              maxListHeight={Math.max(160, areaBox.h - shelfLift - 96)}
-            />
-          </View>
-        </>
-      ) : null}
-
+  const sheets = (
+    <>
       <TodoSheet
         key={todo?.id ?? 'none'}
         visible={!!todo}
@@ -385,6 +425,8 @@ export function ProjectsPage({ today, reduced, u }: { today: string; reduced: bo
         isNext={!!todo && todo.id === next?.id}
         canMoveUp={todoIndex > 0}
         canMoveDown={todoIndex >= 0 && todoIndex < steps.length - 1}
+        // Move up / Move down in the sheet where there is no drag: the phone browser and the tablet.
+        showMove={onWeb && !laptop}
         onClose={() => setTodoFor(null)}
         onRename={(t) => {
           if (todo) repo.updateStepText(todo.id, t);
@@ -556,9 +598,144 @@ export function ProjectsPage({ today, reduced, u }: { today: string; reduced: bo
         }}
         onCancel={() => setDeleteFor(null)}
       />
+    </>
+  );
+
+  if (laptop) {
+    // The shelf's own column (300) beside the path (520); it never covers a to-do.
+    let shelf: ReactNode = null;
+    if (!front0 && !twoFronts) {
+      shelf = <ShelfPanel titles={backTitles} mode="choose" floating onPressTitle={start} onAdd={addTitle} web={shelfWeb} />;
+    } else if (shelfOpen && front0) {
+      shelf = (
+        <ShelfPanel
+          titles={backTitles}
+          mode="open"
+          floating
+          onPressTitle={onShelfTitle}
+          onAdd={addTitle}
+          onFold={() => setShelfOpen(false)}
+          maxListHeight={Math.max(160, areaBox.h - 140)}
+          web={shelfWeb}
+        />
+      );
+    } else if (back.length || front0) {
+      shelf = (
+        <View>
+          <ClosedShelf count={back.length} onOpen={() => setShelfOpen(true)} />
+          <View style={styles.shelfHint}>
+            <Text style={styles.hintText}>Click or press </Text>
+            <Kbd k="B" />
+            <Text style={styles.hintText}> to open.</Text>
+          </View>
+        </View>
+      );
+    }
+    return (
+      <View
+        ref={areaRef}
+        style={[styles.area, styles.laptopRow]}
+        onLayout={() => areaRef.current?.measureInWindow((_x, y, _w, h) => setAreaBox({ y, h }))}
+      >
+        <ScrollView
+          style={[styles.scroll, styles.scrollWide, styles.pathColumn]}
+          contentContainerStyle={[styles.content, styles.contentWide, styles.contentLaptop]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {body}
+        </ScrollView>
+        <View style={styles.shelfColumn}>{shelf}</View>
+        {sheets}
+      </View>
+    );
+  }
+
+  return (
+    <View
+      ref={areaRef}
+      style={styles.area}
+      onLayout={() => areaRef.current?.measureInWindow((_x, y, _w, h) => setAreaBox({ y, h }))}
+    >
+      <ScrollView
+        style={[styles.scroll, wideWeb && styles.scrollWide]}
+        contentContainerStyle={[styles.content, wideWeb && styles.contentWide]}
+        scrollEnabled={scrollEnabled && !shelfOpen}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        showsVerticalScrollIndicator={false}
+      >
+        {body}
+      </ScrollView>
+      {showClosedShelf ? (
+        <View style={styles.closedWrap}>
+          <ClosedShelf count={back.length} onOpen={() => setShelfOpen(true)} />
+        </View>
+      ) : null}
+      {shelfOpen && front0 ? (
+        <>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => {
+              Keyboard.dismiss();
+              setShelfOpen(false);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={BURNER_TEXT.foldAway}
+          />
+          <View style={[styles.openShelf, wideWeb && styles.openShelfWide, { bottom: shelfLift }]}>
+            <ShelfPanel
+              titles={backTitles}
+              mode="open"
+              floating={wideWeb}
+              onPressTitle={onShelfTitle}
+              onAdd={addTitle}
+              onFold={() => setShelfOpen(false)}
+              maxListHeight={Math.max(160, areaBox.h - shelfLift - 96)}
+              web={shelfWeb}
+            />
+          </View>
+        </>
+      ) : null}
+      {sheets}
     </View>
   );
 }
+
+function Kbd({ k }: { k: string }) {
+  return (
+    <View style={styles.kbd}>
+      <Text style={styles.kbdText}>{k}</Text>
+    </View>
+  );
+}
+
+/** Laptop: the keys of the path, under it (Web-Burners-Path laptop). */
+function PathKeys() {
+  const items: [string[], string][] = [
+    [['↑', '↓'], 'point'],
+    [['Space'], 'done'],
+    [['Enter'], 'put on a day…'],
+    [['⌥', '↑', '⌥', '↓'], 'move'],
+    [['N'], 'add'],
+    [['B'], 'back burner'],
+  ];
+  return (
+    <View style={styles.keys} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {items.map(([keys, label]) => (
+        <View key={label} style={styles.keyItem}>
+          {keys.map((k, i) => (
+            <Kbd key={`${k}${i}`} k={k} />
+          ))}
+          <Text style={styles.hintText}> {label}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** react-native-web ignores submitBehavior; without this Enter would close the field. */
+const WEB_KEEP_OPEN = Platform.OS === 'web' ? ({ blurOnSubmit: false } as object) : {};
 
 const styles = StyleSheet.create({
   area: { flex: 1 },
@@ -568,6 +745,7 @@ const styles = StyleSheet.create({
   backLine: { marginTop: -12, marginBottom: 10 },
   titleBlock: { gap: 6, paddingHorizontal: 2, paddingBottom: 16 },
   title: { fontFamily: fonts.serif500, fontSize: 34, lineHeight: 38, color: colors.ink },
+  titleLaptop: { fontSize: 40, lineHeight: 44 },
   subRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, minHeight: 24 },
   progress: { flex: 1, fontFamily: fonts.ui400, fontSize: 14, lineHeight: 20, color: colors.mutedStrong },
   park: { fontFamily: fonts.ui500, fontSize: 13, lineHeight: 20, color: PATH.action },
@@ -601,4 +779,31 @@ const styles = StyleSheet.create({
   twoCard: { backgroundColor: colors.card, borderRadius: 12, padding: 20, gap: 12 },
   closedWrap: { paddingBottom: 12, paddingTop: 4 },
   openShelf: { position: 'absolute', left: -layout.padX, right: -layout.padX },
+  // Tablet: the open shelf is a lifted card inside the column (Web-Burners-Path-Tablet).
+  openShelfWide: { left: 0, right: 0, marginBottom: 12 },
+  // Website with a mouse: room on the left for the hover grip (30 left of the row).
+  scrollWide: { marginLeft: -44 },
+  contentWide: { paddingLeft: 44 },
+  laptopRow: { flexDirection: 'row', gap: 64 + 12 },
+  // 44 on the left for the grip, 12 on the right for the tinted hover row; the path itself is 520.
+  pathColumn: { flex: 1, maxWidth: 44 + 520 + 12, marginRight: -12 },
+  contentLaptop: { paddingTop: 30, paddingRight: 12 },
+  shelfColumn: { width: 300, paddingTop: 30 },
+  emptyLaptop: { paddingTop: 30 },
+  shelfHint: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 2 },
+  hintText: { fontFamily: fonts.ui400, fontSize: 12, color: colors.mutedStrong },
+  keys: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6, paddingTop: 18 },
+  keyItem: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  kbd: {
+    minWidth: 20,
+    height: 22,
+    paddingHorizontal: 5,
+    borderWidth: 1,
+    borderColor: '#A39B8C',
+    borderRadius: 4,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  kbdText: { fontFamily: fonts.ui400, fontSize: 12, color: colors.mutedStrong },
 });

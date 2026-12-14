@@ -32,6 +32,12 @@ export type PathTodo = {
 
 type Props = {
   todos: PathTodo[];
+  /** Website with a mouse (tablet and laptop): hovering a row shows Put on today, Tomorrow and a grip to drag. */
+  hoverTools?: boolean;
+  /** Website keys: the to-do ↑ ↓ point at (a green ring). */
+  focusedId?: string | null;
+  onToday?: (id: string) => void;
+  onTomorrow?: (id: string) => void;
   reduced: boolean;
   /** Finished: tighter rows, no "+ Add a to-do" on the path. */
   finished?: boolean;
@@ -49,7 +55,21 @@ type Drag = { from: SharedValue<number>; to: SharedValue<number>; dy: SharedValu
 // Holding to drag is for touch screens; the phone browser uses Move up / Move down in the sheet.
 const CAN_DRAG = Platform.OS !== 'web';
 
-export function BurnerPath({ todos, reduced, finished = false, onPress, onToggle, onReorder, onAdd, addRow, setScrollEnabled }: Props) {
+export function BurnerPath({
+  todos,
+  reduced,
+  finished = false,
+  hoverTools = false,
+  focusedId = null,
+  onToday,
+  onTomorrow,
+  onPress,
+  onToggle,
+  onReorder,
+  onAdd,
+  addRow,
+  setScrollEnabled,
+}: Props) {
   const drag: Drag = { from: useSharedValue(-1), to: useSharedValue(-1), dy: useSharedValue(0) };
   const rowH = finished ? PATH.rowTight : PATH.row;
   const count = todos.length;
@@ -95,6 +115,10 @@ export function BurnerPath({ todos, reduced, finished = false, onPress, onToggle
           onToggle={onToggle}
           onLift={() => setScrollEnabled?.(false)}
           onDrop={drop}
+          hoverTools={hoverTools}
+          focused={focusedId === t.id}
+          onToday={onToday}
+          onTomorrow={onTomorrow}
         />
       ))}
       {finished ? null : addRow ?? (
@@ -146,7 +170,15 @@ function PathRow({
   onToggle,
   onLift,
   onDrop,
+  hoverTools,
+  focused,
+  onToday,
+  onTomorrow,
 }: {
+  hoverTools: boolean;
+  focused: boolean;
+  onToday?: (id: string) => void;
+  onTomorrow?: (id: string) => void;
   todo: PathTodo;
   index: number;
   count: number;
@@ -218,15 +250,56 @@ function PathRow({
     return { transform: [{ translateY: from >= 0 ? withTiming(shift, { duration: dur }) : 0 }], zIndex: 0 };
   });
 
+  // Website: the grip that shows under the mouse drags the row straight away (no hold).
+  const gripDrag = Gesture.Pan()
+    .minDistance(2)
+    .onStart(() => {
+      drag.from.set(index);
+      drag.to.set(index);
+      drag.dy.set(0);
+      runOnJS(lift)();
+    })
+    .onUpdate((e) => {
+      if (drag.from.value !== index) return;
+      const dy = Math.min((count - 1 - index) * rowH, Math.max(-index * rowH, e.translationY));
+      drag.dy.set(dy);
+      drag.to.set(Math.max(0, Math.min(count - 1, Math.round(index + dy / rowH))));
+    })
+    .onFinalize(() => {
+      if (drag.from.value !== index) return;
+      runOnJS(drop)(index, drag.to.value);
+    });
+  const [hovered, setHovered] = useState(false);
+  const showTools = hoverTools && hovered && !lifted;
+
   const actions = [
     ...(index > 0 ? [{ name: 'moveUp', label: 'Move up' }] : []),
     ...(index < count - 1 ? [{ name: 'moveDown', label: 'Move down' }] : []),
   ];
 
   return (
-    <Animated.View style={style}>
+    <Animated.View
+      style={style}
+      onPointerEnter={
+        hoverTools
+          ? (e) => {
+              if (e.nativeEvent.pointerType === 'mouse') setHovered(true);
+            }
+          : undefined
+      }
+      onPointerLeave={hoverTools ? () => setHovered(false) : undefined}
+    >
+      {showTools || (hoverTools && lifted) ? (
+        <GestureDetector gesture={gripDrag}>
+          <View style={[styles.hoverGrip, { height: rowH }]} accessibilityLabel={`Drag ${todo.text} up or down`}>
+            <View style={styles.gripLine} />
+            <View style={styles.gripLine} />
+          </View>
+        </GestureDetector>
+      ) : null}
       <GestureDetector gesture={hold}>
-        <View style={[styles.row, { height: rowH }, lifted && styles.lifted]}>
+        <View style={[styles.row, { height: rowH }, showTools && styles.hoverRow, lifted && styles.lifted]}>
+          {focused ? <View pointerEvents="none" style={styles.focusRing} /> : null}
           <Pressable
             onPress={() => onToggle(todo.id)}
             hitSlop={{ top: 8, bottom: 8, left: 12, right: 4 }}
@@ -253,13 +326,33 @@ function PathRow({
             >
               {todo.text}
             </Text>
-            {todo.day && !lifted ? (
+            {todo.day && !lifted && !(showTools && !todo.done) ? (
               <Text style={[styles.day, todo.day === 'today' && styles.today]} maxFontSizeMultiplier={1.3}>
                 {todo.day}
               </Text>
             ) : null}
           </Pressable>
-          {lifted ? (
+          {showTools && !todo.done ? (
+            <View style={styles.tools}>
+              <Pressable
+                onPress={() => onToday?.(todo.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`Put ${todo.text} on today`}
+                style={({ hovered: h }: { hovered?: boolean }) => [styles.toolDark, h && { opacity: 0.85 }]}
+              >
+                <Text style={styles.toolDarkText}>Put on today</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => onTomorrow?.(todo.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`Put ${todo.text} on tomorrow`}
+                style={({ hovered: h }: { hovered?: boolean }) => [styles.toolLight, h && { backgroundColor: colors.card }]}
+              >
+                <Text style={styles.toolLightText}>Tomorrow</Text>
+              </Pressable>
+            </View>
+          ) : null}
+          {lifted && !hoverTools ? (
             <View style={styles.grip} accessibilityElementsHidden importantForAccessibility="no">
               <View style={styles.gripLine} />
               <View style={styles.gripLine} />
@@ -321,6 +414,15 @@ const styles = StyleSheet.create({
   },
   addPlus: { fontFamily: fonts.ui400, fontSize: 16, lineHeight: 18, color: PATH.action },
   addText: { fontFamily: fonts.ui400, fontSize: 15, color: PATH.action },
+  // Website hover (Web-Burners-Path laptop): a tinted row, the grip 30 to the left of it.
+  hoverRow: { backgroundColor: '#ECE6DA', borderRadius: 8, marginHorizontal: -12, paddingHorizontal: 12 },
+  hoverGrip: { position: 'absolute', left: -30, top: 0, width: 28, alignItems: 'center', justifyContent: 'center', gap: 4, zIndex: 2, cursor: 'grab' } as object,
+  focusRing: { position: 'absolute', left: -12, right: -12, top: 2, bottom: 2, borderWidth: 2, borderColor: colors.green, borderRadius: 8 },
+  tools: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  toolDark: { height: 34, paddingHorizontal: 12, borderRadius: 7, backgroundColor: colors.ink, justifyContent: 'center' },
+  toolDarkText: { fontFamily: fonts.ui600, fontSize: 13, color: colors.card },
+  toolLight: { height: 34, paddingHorizontal: 12, borderRadius: 7, borderWidth: 1, borderColor: colors.ink, justifyContent: 'center' },
+  toolLightText: { fontFamily: fonts.ui600, fontSize: 13, color: colors.ink },
   grip: { width: 28, height: 44, alignItems: 'center', justifyContent: 'center', gap: 4 },
   gripLine: { width: 16, height: 2, borderRadius: 1, backgroundColor: '#8C847A' },
 });
