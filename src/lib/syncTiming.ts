@@ -21,6 +21,17 @@ export function requestTimeoutMs(lastAnswerAt: number | null, now: number): numb
   return lastAnswerAt !== null && now - lastAnswerAt < AWAKE_FOR_MS ? NORMAL_TIMEOUT_MS : WAKE_TIMEOUT_MS;
 }
 
+/** At most this many syncs directly after each other (a safety stop; normally one is enough). */
+export const MAX_FOLLOW_UPS = 3;
+
+/**
+ * Sync again at once? Yes when the last one went well but something changed here while it was
+ * under way: that change is still waiting, and the app may be about to close.
+ */
+export function syncAgain(input: { ok: boolean; waiting: number; followUps: number }): boolean {
+  return input.ok && input.waiting > 0 && input.followUps < MAX_FOLLOW_UPS;
+}
+
 export type AppStateName = 'active' | 'background' | 'inactive' | 'unknown' | 'extension' | string;
 
 /**

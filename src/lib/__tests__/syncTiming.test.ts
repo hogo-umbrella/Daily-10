@@ -1,4 +1,6 @@
 import {
+  MAX_FOLLOW_UPS,
+  syncAgain,
   AWAKE_FOR_MS,
   NORMAL_TIMEOUT_MS,
   newDayStep,
@@ -83,5 +85,14 @@ describe('settleWithin', () => {
     expect(done).toBe(false);
     jest.advanceTimersByTime(1);
     await expect(r).resolves.toBe('timeout');
+  });
+});
+
+describe('syncing again straight away', () => {
+  it('only after a good sync with something waiting, and never endlessly', () => {
+    expect(syncAgain({ ok: true, waiting: 1, followUps: 0 })).toBe(true);
+    expect(syncAgain({ ok: true, waiting: 0, followUps: 0 })).toBe(false);
+    expect(syncAgain({ ok: false, waiting: 1, followUps: 0 })).toBe(false);
+    expect(syncAgain({ ok: true, waiting: 1, followUps: MAX_FOLLOW_UPS })).toBe(false);
   });
 });

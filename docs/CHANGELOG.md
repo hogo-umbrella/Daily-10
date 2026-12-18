@@ -1,5 +1,14 @@
 # Changelog
 
+## Ready for the next TestFlight build — 18 Dec 2026
+- Updates over the air (`expo-updates`): from the next build on, most changes reach the phone without a new TestFlight build. How: docs/13-phone-updates.md.
+- The one-time move of projects to the back burner: the cut-off is now 18 Dec 2026, 19:30 UTC (it was 14 Dec, before the release). A moved project gets its own change time plus one millisecond instead of the cut-off, so the move can never undo a project renamed, closed or deleted on another device.
+- A project to-do that was carried over to Next (or waits in Someday) is moved when you pick it again, never added a second time.
+- Two devices that start the same day before seeing each other no longer keep double habit lines and repeating tasks: after a sync one of each stays, the ticked one first. This also tidies doubles that are already there.
+- Starting a day on one device no longer makes its old copies look new, so it cannot undo a tick or a move made on another device.
+- A change made while a sync is under way is sent straight after it, not up to two minutes later.
+- Seven packages brought to the versions Expo recommends (Expo Router 58.1, React Native 0.88.2 and others).
+
 ## Projects on the website, in the weekly review and through Claude — 14 Dec 2026
 - Website, laptop: the front burner's path in a calm column with the back burner in its own column beside it (a closed card; open, it runs down its own column and never covers the path). Hover a to-do for Put on today, Tomorrow and a grip to drag it. Keys: ↑↓ point, Space done, Enter put on a day…, ⌥↑/⌥↓ move, N add, B back burner (also in the ? list). With nothing in front: Okido beside the open shelf with Start buttons. Dialogs are centred; Esc or a click outside closes them.
 - Website, tablet: one column with the shelf as a card at its foot. Phone width: the iPhone page, with Move up / Move down in the to-do sheet. Typing a to-do or a title and pressing Enter keeps the field open on the web too.

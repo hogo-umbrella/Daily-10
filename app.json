@@ -5,6 +5,12 @@
     "owner": "rindert.dalstra",
     "scheme": "daily10",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/a63dfac4-3535-41c7-b158-527c4b5d9b24"
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",

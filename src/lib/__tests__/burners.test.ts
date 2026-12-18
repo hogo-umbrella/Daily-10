@@ -3,7 +3,6 @@ import {
   applyPlan,
   backBurner,
   bringForwardPlan,
-  BURNER_MOVE_CUTOFF,
   chooseNextSubtitle,
   finishedTexts,
   frontOf,
@@ -88,8 +87,8 @@ describe('the one-time move (migration 11)', () => {
     const all = [p('a', 'active', BEFORE), p('b', 'parked', BEFORE), p('c', 'done', BEFORE)];
     const after = applyBurnerMove(all);
     expect(after.map((x) => x.status)).toEqual(['parked', 'parked', 'done']);
-    // Only the moved row changes, and it gets the cut-off as its time, not "now".
-    expect(after[0].updated_at).toBe(BURNER_MOVE_CUTOFF);
+    // Only the moved row changes: its own time plus one millisecond, not "now".
+    expect(Date.parse(after[0].updated_at)).toBe(Date.parse(BEFORE) + 1);
     expect(after[1].updated_at).toBe(BEFORE);
   });
 

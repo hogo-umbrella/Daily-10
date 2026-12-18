@@ -16,19 +16,23 @@ export type BurnerStep = { id: string; done: boolean; position: number; text: st
  * The one-time move (MIGRATION_11): every project last changed before this moment goes to the
  * back burner. A project changed after it (a front burner chosen on a device that already has
  * this version) is left alone, so a device that updates late cannot undo that choice.
- * The moved rows get exactly this time as updated_at, so any later real choice wins on every
- * device and on the server (last write wins), and running it twice changes nothing.
+ * A moved row gets its own change time plus one millisecond: just newer than the copy it came
+ * from, so the move reaches every device, and older than any other real change (a rename, a
+ * close, a new front burner), so it never undoes one. Running it twice changes nothing.
+ * Never set this to a time that is still to come: the move runs after every sync.
  */
-export const BURNER_MOVE_CUTOFF = '2026-12-14T23:00:00.000Z';
+export const BURNER_MOVE_CUTOFF = '2026-12-18T19:30:00.000Z';
 
 /** Would the one-time move park this project? (Mirrors the SQL in MIGRATION_11.) */
 export function movesToBack(p: Pick<BurnerProject, 'status' | 'updated_at'>, cutoff = BURNER_MOVE_CUTOFF): boolean {
   return p.status === 'active' && p.updated_at < cutoff;
 }
 
+const oneMsLater = (iso: string) => new Date(Date.parse(iso) + 1).toISOString();
+
 /** The project rows after the one-time move (for tests and to reason about it). */
 export function applyBurnerMove<T extends BurnerProject>(projects: T[], cutoff = BURNER_MOVE_CUTOFF): T[] {
-  return projects.map((p) => (movesToBack(p, cutoff) ? { ...p, status: 'parked' as const, updated_at: cutoff } : p));
+  return projects.map((p) => (movesToBack(p, cutoff) ? { ...p, status: 'parked' as const, updated_at: oneMsLater(p.updated_at) } : p));
 }
 
 // ---------- one front burner ----------

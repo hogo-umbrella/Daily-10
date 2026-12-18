@@ -383,10 +383,10 @@ ALTER TABLE repeat_rule ADD COLUMN source TEXT NOT NULL DEFAULT 'owner';
  *   this device only), for Okido's one-time line on Today and text on Later › Projects.
  * - Every project that was active and last changed before the cut-off goes to the back burner.
  *   Its to-dos, and tasks already on a day, are not touched.
- * - The moved rows get the cut-off itself as updated_at, not "now": a front burner chosen after
- *   the cut-off (on a device that updated earlier) is newer and wins everywhere (last write
- *   wins on the server and on every device), so a device that updates late cannot undo it.
- *   Running it again (or on a second device) changes nothing: every moved row equals the cut-off.
+ * - A moved row gets its own updated_at plus one millisecond, not "now": any other change made
+ *   to the project (renamed, closed, brought to the front) on another device is newer and wins
+ *   everywhere (last write wins), so a device with an old copy cannot undo it.
+ *   Running it again changes nothing, and a second device gives the same row the same time.
  * The outbox triggers send the moved rows to the server like any edit.
  */
 /**
@@ -394,7 +394,8 @@ ALTER TABLE repeat_rule ADD COLUMN source TEXT NOT NULL DEFAULT 'owner';
  * later with an older change time (a browser signed in fresh, a project last edited before the
  * release) is moved the same way. Safe to run any number of times.
  */
-export const BURNER_MOVE_SQL = `UPDATE project SET status = 'parked', updated_at = '${BURNER_MOVE_CUTOFF}'
+export const BURNER_MOVE_SQL = `UPDATE project SET status = 'parked',
+  updated_at = COALESCE(strftime('%Y-%m-%dT%H:%M:%fZ', updated_at, '+0.001 seconds'), '${BURNER_MOVE_CUTOFF}')
   WHERE status = 'active' AND updated_at < '${BURNER_MOVE_CUTOFF}';`;
 
 export const MIGRATION_11 = `

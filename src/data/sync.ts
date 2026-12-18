@@ -8,7 +8,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 import { deviceTimeZone, todayKey } from '@/lib/dates';
-import { requestTimeoutMs, retryDelay, syncForAppState, WAKE_TIMEOUT_MS } from '@/lib/syncTiming';
+import { requestTimeoutMs, retryDelay, syncAgain, syncForAppState, WAKE_TIMEOUT_MS } from '@/lib/syncTiming';
 import {
   BIRTHDAY_SYNC_COLUMNS,
   NOTE_SYNC_COLUMNS,
@@ -28,7 +28,7 @@ import {
 import { getDb, nowIso } from './db';
 import { notifyChanged, onDataChanged, setPullBeforeNewDay } from './index';
 import { deleteEverything } from './menuRepo';
-import { carryOver, repeatBurnerMove } from './repo';
+import { carryOver, removeDoubleLines, repeatBurnerMove } from './repo';
 import { tokenStore } from './tokenStore';
 
 const IS_WEB = Platform.OS === 'web';
@@ -312,16 +312,30 @@ export async function signOut() {
 // ---------- the sync itself ----------
 
 let running: Promise<void> | null = null;
+let followUps = 0;
+
+const waitingToSend = () => getDb().getFirstSync<{ n: number }>('SELECT COUNT(*) AS n FROM sync_outbox')?.n ?? 0;
 
 /** Send what changed, bring in what changed on the server. Safe to call often. */
 export function syncNow(): Promise<void> {
   if (getState('on') !== '1' || !serverUrl()) return Promise.resolve();
   if (running) return running;
+  let ok = false;
   running = runSync()
-    .then(afterSync)
+    .then((outcome) => {
+      ok = outcome === 'ok';
+      afterSync(outcome);
+    })
     .finally(() => {
       running = null;
       emit();
+      // Something changed here while this sync was under way: send it now, not in two minutes.
+      if (syncAgain({ ok, waiting: waitingToSend(), followUps })) {
+        followUps += 1;
+        void syncNow();
+      } else {
+        followUps = 0;
+      }
     });
   emit();
   return running;
@@ -370,6 +384,8 @@ async function runSync(): Promise<SyncOutcome> {
     // Projects that came in still in front from before the release go to the back burner,
     // as the one-time move did on every device (docs/11-burners.md). Sent up on the next sync.
     if (repeatBurnerMove() > 0) changedHere = true;
+    // Two devices that both started this day: one of each habit line and repeating task stays.
+    if (removeDoubleLines() > 0) changedHere = true;
     setState('last_sync', nowIso());
     setState('last_error', null);
   } catch (e) {
@@ -592,8 +608,7 @@ export function syncSoon() {
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => {
     timer = null;
-    const waiting = getDb().getFirstSync<{ n: number }>('SELECT COUNT(*) AS n FROM sync_outbox')?.n ?? 0;
-    if (waiting > 0) void syncNow();
+    if (waitingToSend() > 0) void syncNow();
   }, 3000);
 }
 
@@ -604,8 +619,7 @@ function pushNow() {
     clearTimeout(timer);
     timer = null;
   }
-  const waiting = getDb().getFirstSync<{ n: number }>('SELECT COUNT(*) AS n FROM sync_outbox')?.n ?? 0;
-  if (waiting > 0) void syncNow();
+  if (waitingToSend() > 0) void syncNow();
 }
 
 // A new day pulls first, so the midnight rule sees the other devices' moves (data/index.ts).

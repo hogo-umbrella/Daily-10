@@ -183,8 +183,8 @@ while building:
   kept." with the two titles as a radio list (newest first, preselected) and **Keep this one in
   front**. No new picture was drawn; it reuses the "Choose your next front burner" list.
 - **The one-time move** only parks projects last changed before the release cut-off
-  (`BURNER_MOVE_CUTOFF` in `src/lib/burners.ts`), and gives them that cut-off as their change
-  time, so any later choice on any device wins in sync. It runs once (database version 11) and
+  (`BURNER_MOVE_CUTOFF` in `src/lib/burners.ts`), and gives them their own change time plus one
+  millisecond, so any other real change on any device wins in sync. It runs once (database version 11) and
   remembers how many projects it moved (`app_meta` `burners_moved`).
 - Okido "standing still" (old screen 13) went with the old project card; not rebuilt.
 - Website: the phone layout, centred, on every width for now. The laptop side column and the
@@ -219,24 +219,21 @@ while building:
 - **Claude connector:** `list_projects` and `add_project` (see docs/08-claude-integration.md).
 
 ## The cut-off (why this time)
-`BURNER_MOVE_CUTOFF` is the time of the final part-2 commit, in UTC, rounded up to the next hour:
-**2026-12-14T23:00:00Z** (midnight, 15 Dec, Amsterdam time; the commit was made at about 22:05 UTC).
-- The move parks every project in front that was last changed **before** the cut-off and gives it
-  the cut-off as its change time. A project changed **after** the cut-off is never moved.
-- So the cut-off must not be later than the moment the owner starts using the new build. If it
-  were later, a front burner chosen on the new website before that time would be parked again
-  when the phone updates. If it were much earlier, changes made on the old phone build in between
-  would escape the move.
-- **The old phone build meanwhile:** until the new iPhone build is installed, the old build can
-  still start, park and finish projects. Anything it changes after the cut-off keeps its status
-  (it is newer). If that leaves two projects in front, the Projects page asks once which one
-  stays. Nothing is deleted either way.
-- **A fresh device** (a new browser, a reinstall): the move runs on the device's empty database
-  before the first sync brings the projects in. So the app now also runs the same move after
-  every sync (`repeatBurnerMove`); it only touches projects in front older than the cut-off, so
-  it never undoes a choice made after it. Tests in `src/data/__tests__/burnersRepo.test.ts`.
-- **Rounding up** leaves a window of under an hour: wait until after midnight (Amsterdam), 15 Dec,
-  before choosing a front burner on the new website or the new iPhone build.
+`BURNER_MOVE_CUTOFF` is **2026-12-18T19:30:00Z**, just before the release commit. (It was 14 Dec; the
+release came later.)
+- The move parks every project in front that was last changed **before** the cut-off. A project
+  changed **after** it is never moved.
+- It must never be a time still to come: the move runs after every sync, so it would park a front
+  burner chosen before that time again.
+- A moved row gets **its own change time plus one millisecond**. That is newer than the copy it
+  came from, so the move spreads, and older than any other real change, so it cannot bring back a
+  project closed, renamed or deleted on another device.
+- **The old phone build meanwhile:** a project created, renamed or activated on build 6 after the
+  cut-off stays in front. If that leaves two in front, the Projects page asks once which one stays.
+  So: leave projects alone between the push and installing the new build.
+- **A fresh device** (a new browser, a reinstall): the move runs on an empty database before the
+  first sync brings the projects in, so it also runs after every sync (`repeatBurnerMove`).
+  Tests in `src/data/__tests__/burnersRepo.test.ts`.
 
 ## Open questions for the owner (answered 14 Dec 2026, see above)
 Suggested defaults applied in the option 5 pictures (not yet confirmed): 1 keep the words, 2 no limit,

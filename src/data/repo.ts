@@ -355,6 +355,53 @@ function writePositions(ids: string[]) {
 }
 
 /**
+ * The order the app itself gives a day when it starts. The change time stays as it is: this is
+ * not the owner's change, and a device with old copies must not make them look new (they would
+ * win over a tick or a move made on another device).
+ */
+function arrangeDay(date: string) {
+  const d = getDb();
+  orderDay(allDayTasks(date), recurringCardOrder()).forEach((t, i) => {
+    if (t.position !== i) d.runSync('UPDATE task SET position = ? WHERE id = ?', i, t.id);
+  });
+}
+
+/**
+ * After a sync: when two devices started the same day before seeing each other, both made that
+ * day's habit lines and repeating tasks. Keep one of each. Every device picks the same one from
+ * the same rows: done first, then one with a choice made, then the last changed.
+ * Returns how many extra lines were removed.
+ */
+export function removeDoubleLines(): number {
+  const d = getDb();
+  const rows = d.getAllSync<{ id: string; kind: 'habit' | 'repeat'; what: string; day: string }>(
+    `SELECT id, kind, what, day FROM (
+       SELECT id, 'habit' AS kind, habit_id AS what, date AS day, done, is_highlight, choice_text, skipped, updated_at
+         FROM task WHERE habit_id IS NOT NULL AND list = 'day' AND date IS NOT NULL AND deleted_at IS NULL
+       UNION ALL
+       SELECT id, 'repeat', repeat_rule_id, occurrence_date, done, is_highlight, choice_text, skipped, updated_at
+         FROM task WHERE repeat_rule_id IS NOT NULL AND occurrence_date IS NOT NULL AND deleted_at IS NULL
+     ) ORDER BY done DESC, is_highlight DESC, choice_text IS NOT NULL DESC, skipped DESC, updated_at DESC, id`,
+  );
+  const kept = new Set<string>();
+  const extra = rows.filter((r) => {
+    const key = `${r.kind}|${r.what}|${r.day}`;
+    if (kept.has(key)) return true;
+    kept.add(key);
+    return false;
+  });
+  if (!extra.length) return 0;
+  const now = nowIso();
+  d.withTransactionSync(() => {
+    for (const r of extra) {
+      if (r.kind === 'habit') d.runSync('DELETE FROM task WHERE id = ?', r.id);
+      else d.runSync('UPDATE task SET deleted_at = ?, updated_at = ? WHERE id = ?', now, now, r.id);
+    }
+  });
+  return extra.length;
+}
+
+/**
  * Make sure a day has its habit lines. The first time a day is opened (or reached at
  * midnight) its due habits are added and the day gets the default order: habits in their
  * set order, then repeating tasks, then other tasks. Today and later days are kept up to
@@ -437,10 +484,10 @@ export function ensureDay(date: string, today: string) {
       );
       for (const id of stale) d.runSync('DELETE FROM task WHERE id = ?', id);
       // New habit lines and repeat copies take their place in the recurring order on top.
-      if (added.length) writePositions(orderDay(allDayTasks(date), recurringCardOrder()).map((t) => t.id));
+      if (added.length) arrangeDay(date);
     } else {
       // First time: recurring lines on top in their remembered order, then the other tasks.
-      writePositions(orderDay(allDayTasks(date), recurringCardOrder()).map((t) => t.id));
+      arrangeDay(date);
       d.runSync('INSERT OR IGNORE INTO opened_day (date, opened_at) VALUES (?, ?)', date, nowIso());
     }
   });
@@ -1077,7 +1124,8 @@ export function reorderSteps(orderedIds: string[]) {
 
 /**
  * Put a to-do on a day (Put on today, Tomorrow, Pick a day…). Any open to-do can go, in any
- * order (docs/11-burners.md rule 3). A to-do already on a day moves to the new day.
+ * order (docs/11-burners.md rule 3). A to-do that is already an open task (on a day, or carried
+ * over to Next or Someday) moves to the new day: never a second copy.
  * Returns what is needed to undo it.
  */
 export function planStep(
@@ -1089,7 +1137,8 @@ export function planStep(
   if (!step) return null;
   const d = getDb();
   const existing = d.getFirstSync<TaskRow>(
-    `SELECT * FROM task WHERE project_step_id = ? AND deleted_at IS NULL AND list = 'day' ORDER BY created_at DESC`,
+    `SELECT * FROM task WHERE project_step_id = ? AND deleted_at IS NULL AND done = 0
+     ORDER BY list = 'day' DESC, created_at DESC`,
     stepId,
   );
   ensureDay(date, today);
@@ -1097,7 +1146,7 @@ export function planStep(
   if (existing) {
     taskId = existing.id;
     d.runSync(
-      `UPDATE task SET date = ?, position = ?, is_highlight = 0, updated_at = ? WHERE id = ?`,
+      `UPDATE task SET list = 'day', date = ?, position = ?, is_highlight = 0, came_from_date = NULL, updated_at = ? WHERE id = ?`,
       date, endPosition('day', date), nowIso(), existing.id,
     );
   } else {

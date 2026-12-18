@@ -1,6 +1,5 @@
 // The front and back burner in the database itself (docs/11-burners.md): the one-time move
 // (migration 11), one front burner, any to-do on any day, Make it next, Someday → back burner.
-import { BURNER_MOVE_CUTOFF } from '@/lib/burners';
 import { MIGRATIONS } from '../schema';
 import { openTestDb, type TestDb } from '../__testing__/nodeDb';
 
@@ -15,6 +14,8 @@ jest.mock('../db', () => ({
 const repo = require('../repo') as typeof import('../repo');
 
 const OLD = '2026-11-01T09:00:00.000Z';
+/** A moved row: its own change time plus one millisecond. */
+const MOVED = '2026-11-01T09:00:00.001Z';
 const LATER = '2026-12-20T09:00:00.000Z';
 
 function addProject(db: TestDb, id: string, status: string, updatedAt: string, name = id) {
@@ -45,7 +46,7 @@ describe('migration 11: the one-time move to the back burner', () => {
     const steps = JSON.stringify(db.getAllSync('SELECT * FROM project_step ORDER BY id'));
     db.migrate(MIGRATIONS.length - 1);
 
-    expect(status(db, 'a')).toEqual({ status: 'parked', updated_at: BURNER_MOVE_CUTOFF });
+    expect(status(db, 'a')).toEqual({ status: 'parked', updated_at: MOVED });
     expect(status(db, 'b')?.status).toBe('parked');
     expect(status(db, 'c')).toEqual({ status: 'parked', updated_at: OLD });
     expect(status(db, 'd')).toEqual({ status: 'done', updated_at: OLD });
@@ -89,7 +90,7 @@ describe('the move again after a sync, and the old phone build meanwhile', () =>
     addProject(mockDb, 'old2', 'active', OLD);
     addProject(mockDb, 'new', 'active', LATER);
     expect(repo.repeatBurnerMove()).toBe(2);
-    expect(status(mockDb, 'old1')).toEqual({ status: 'parked', updated_at: BURNER_MOVE_CUTOFF });
+    expect(status(mockDb, 'old1')).toEqual({ status: 'parked', updated_at: MOVED });
     expect(status(mockDb, 'new')).toEqual({ status: 'active', updated_at: LATER });
     expect(repo.repeatBurnerMove()).toBe(0);
   });
@@ -109,6 +110,17 @@ describe('the move again after a sync, and the old phone build meanwhile', () =>
     repo.bringForward('a');
     repo.repeatBurnerMove();
     expect(repo.listProjects().filter((p) => p.status === 'active').map((p) => p.id)).toEqual(['a']);
+  });
+});
+
+describe('the move never undoes a newer change', () => {
+  it('a rename or a close made elsewhere before the release is newer than the moved row', () => {
+    mockDb = openTestDb();
+    addProject(mockDb, 'a', 'active', OLD);
+    repo.repeatBurnerMove();
+    const moved = status(mockDb, 'a')!.updated_at;
+    expect(moved > OLD).toBe(true);
+    expect(moved < '2026-12-10T09:00:00.000Z').toBe(true);
   });
 });
 
@@ -167,6 +179,17 @@ describe('repo: one front burner', () => {
     expect(repo.dayProjectMarks('2026-12-16').get(r!.taskId)).toEqual({ projectId: 'reno', name: 'Renovation' });
     expect(repo.projectOnDay('reno', '2026-12-16')).toBe(true);
     expect(repo.projectOnDay('reno', '2026-12-15')).toBe(false);
+  });
+
+  it.each(['next', 'someday'])('a to-do waiting in %s comes back to the day as the same task, and undo puts it back', (list) => {
+    const first = repo.planStep('r2', '2026-12-15', '2026-12-15')!;
+    mockDb.runSync("UPDATE task SET list = ?, date = NULL, came_from_date = '2026-12-15' WHERE id = ?", list, first.taskId);
+    const again = repo.planStep('r2', '2026-12-16', '2026-12-16')!;
+    expect(again.taskId).toBe(first.taskId);
+    const all = () => mockDb.getAllSync('SELECT list, date, came_from_date FROM task WHERE project_step_id = ? AND deleted_at IS NULL', 'r2');
+    expect(all()).toEqual([{ list: 'day', date: '2026-12-16', came_from_date: null }]);
+    repo.unplanStep(again);
+    expect(all()).toEqual([{ list, date: null, came_from_date: '2026-12-15' }]);
   });
 
   it('Make it next and Move up / down keep the order in the data', () => {
