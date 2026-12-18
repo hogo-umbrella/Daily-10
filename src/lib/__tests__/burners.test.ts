@@ -1,4 +1,5 @@
 import {
+  frontsTitle,
   applyBurnerMove,
   applyPlan,
   backBurner,
@@ -263,4 +264,9 @@ describe('weekly review: "Is this still your front burner?"', () => {
     expect(frontProjects(after).map((x) => x.id)).toEqual(['b']);
     expect(after.find((x) => x.id === 'f')?.status).toBe('parked');
   });
+});
+
+it('says how many projects are in front', () => {
+  expect(frontsTitle(2)).toBe('Two projects are in front.');
+  expect(frontsTitle(3)).toBe('Three projects are in front.');
 });

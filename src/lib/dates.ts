@@ -80,6 +80,12 @@ export function formatDayMonth(key: string): string {
   return `${WEEKDAYS_SHORT[d.getDay()]} ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
 }
 
+/** "Updated 18 Dec, 21:05": which version of the app is running (bottom of the Menu). */
+export function updatedLine(at: Date): string {
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `Updated ${at.getDate()} ${MONTHS_SHORT[at.getMonth()]}, ${two(at.getHours())}:${two(at.getMinutes())}`;
+}
+
 /** "December 2026": the title of a month calendar (month is 1–12). */
 export function formatMonthYear(year: number, month: number): string {
   return `${MONTHS[month - 1]} ${year}`;

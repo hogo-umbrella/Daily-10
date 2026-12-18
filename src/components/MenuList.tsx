@@ -1,7 +1,9 @@
 import { router, type Href } from 'expo-router';
+import * as Updates from 'expo-updates';
 import { useMemo } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { menu, useDataVersion, useTodayKey } from '@/data';
+import { updatedLine } from '@/lib/dates';
 import { MENU_SECTIONS } from '@/lib/menu';
 import { remindersOnText, reviewSummary } from '@/lib/reminders';
 import { resolutionCountText } from '@/lib/resolutions';
@@ -59,6 +61,8 @@ export function MenuList({ active }: { active?: string }) {
         );
       })}
       <View style={styles.end} />
+      {/* Phone: the version that is running (empty on the website and in development). */}
+      {Updates.createdAt ? <Text style={styles.updated}>{updatedLine(Updates.createdAt)}</Text> : null}
       {web === 'phone' && Platform.OS === 'web' ? <SignOutButton place="menu" /> : null}
     </View>
   );
@@ -79,5 +83,6 @@ const styles = StyleSheet.create({
   rowHover: { backgroundColor: '#EFEAE0' },
   title: { flexShrink: 1, fontFamily: fonts.ui600, fontSize: 16, color: colors.ink },
   value: { fontFamily: fonts.ui400, fontSize: 14, color: colors.mutedStrong },
+  updated: { marginTop: 16, fontFamily: fonts.ui400, fontSize: 14, color: colors.mutedStrong },
   end: { borderTopWidth: 1, borderTopColor: colors.hairline },
 });

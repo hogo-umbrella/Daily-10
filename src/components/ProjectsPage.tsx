@@ -9,6 +9,7 @@ import { addDays, formatDayMonth, formatShortDay } from '@/lib/dates';
 import {
   backBurner,
   BURNER_TEXT,
+  frontsTitle,
   finishedTexts,
   frontProjects,
   nextTodo,
@@ -249,7 +250,7 @@ export function ProjectsPage({ today, reduced, u }: { today: string; reduced: bo
         </View>
         <View style={styles.twoCard}>
           <ChooseBody
-            title={BURNER_TEXT.twoFronts.title}
+            title={frontsTitle(fronts.length)}
             subtitle={BURNER_TEXT.twoFronts.subtext}
             options={fronts.map((p) => ({ id: p.id, name: p.name }))}
             selected={selected}

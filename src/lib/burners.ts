@@ -154,7 +154,6 @@ export const BURNER_TEXT = {
   notNow: 'Not now',
   closeProject: 'Close this project',
   twoFronts: {
-    title: 'Two projects are in front.',
     subtext: 'One front burner at a time. Which one stays? The other waits on the back burner, its to-dos kept.',
     keep: 'Keep this one in front',
   },
@@ -162,6 +161,11 @@ export const BURNER_TEXT = {
   movedAction: 'Choose',
   nudgeAction: 'Pick one',
 } as const;
+
+/** More than one in front (an older build, another device): "Two projects are in front." */
+export function frontsTitle(n: number): string {
+  return `${numberWord(n, true)} projects are in front.`;
+}
 
 /** "3 projects ›" on the closed shelf. */
 export function shelfCount(n: number): string {

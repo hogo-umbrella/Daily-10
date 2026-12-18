@@ -1,5 +1,9 @@
 # Changelog
 
+## First update over the air — 18 Dec 2026
+- The bottom of the Menu on the phone shows which version is running: "Updated 18 Dec, 21:05".
+- With three or more projects in front, Okido says the right number ("Three projects are in front.").
+
 ## Ready for the next TestFlight build — 18 Dec 2026
 - Updates over the air (`expo-updates`): from the next build on, most changes reach the phone without a new TestFlight build. How: docs/13-phone-updates.md.
 - The one-time move of projects to the back burner: the cut-off is now 18 Dec 2026, 19:30 UTC (it was 14 Dec, before the release). A moved project gets its own change time plus one millisecond instead of the cut-off, so the move can never undo a project renamed, closed or deleted on another device.
