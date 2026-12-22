@@ -1,5 +1,9 @@
 # Changelog
 
+## Clean-up of old lines — 22 Dec 2026
+- Lines left behind by habits that no longer exist ("7min workout + wegen", "Sport") are removed from 23 Dec 2026 on; the new habits take their place. "Daily Prep" becomes a repeating task, every day, and keeps its lines.
+- Runs once on the server (`server/src/oldLines.ts`). It only writes a preview in the log until `OLD_LINES_CLEANUP=run` is set, after the owner has seen the list. Ticked lines and highlights stay.
+
 ## First update over the air — 18 Dec 2026
 - The bottom of the Menu on the phone shows which version is running: "Updated 18 Dec, 21:05".
 - With three or more projects in front, Okido says the right number ("Three projects are in front.").
