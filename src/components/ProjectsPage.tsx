@@ -21,7 +21,7 @@ import { byWhenLabel, deleteProjectText } from '@/lib/later';
 import { colors, fonts, layout } from '@/theme';
 import { BurnerPath, PATH } from './BurnerPath';
 import { ClosedShelf, ShelfPanel } from './BurnerShelf';
-import { ChooseBody, ChooseOneSheet, chooseNextTitles, ParkOrFinishSheet, PickDaySheet, RenameSheet, SwapSheet, TodoSheet } from './BurnerSheets';
+import { ChooseBody, ChooseOneSheet, chooseNextTitles, DoneBySheet, ParkOrFinishSheet, PickDaySheet, SwapSheet, TodoSheet } from './BurnerSheets';
 import { PrimaryButton } from './Buttons';
 import { ConfirmDialog } from './ConfirmDialog';
 import { OkidoImage, OkidoLarge, OkidoLine } from './Okido';
@@ -92,7 +92,7 @@ export function ProjectsPage({ today, reduced, u }: { today: string; reduced: bo
   const [pickFor, setPickFor] = useState<string | null>(null);
   const [swapFor, setSwapFor] = useState<string | null>(null);
   const [parkFor, setParkFor] = useState<{ id: string; thenId: string | null } | null>(null);
-  const [renameFor, setRenameFor] = useState<{ id: string; withDate: boolean } | null>(null);
+  const [doneByFor, setDoneByFor] = useState<string | null>(null);
   const [deleteFor, setDeleteFor] = useState<string | null>(null);
   const [chooseNext, setChooseNext] = useState<{ closedName: string; undo: Snapshot } | null>(null);
   const [twoPick, setTwoPick] = useState<string | null>(null);
@@ -411,9 +411,15 @@ export function ProjectsPage({ today, reduced, u }: { today: string; reduced: bo
   const showClosedShelf = !!front0 && !twoFronts && !(finished && !adding) && !shelfOpen;
   const swapping = byId(swapFor);
   const parking = byId(parkFor?.id);
-  const renaming = byId(renameFor?.id);
+  const dating = byId(doneByFor);
   const deleting = byId(deleteFor);
   const nextTitles = chooseNextTitles(chooseNext?.closedName ?? null);
+
+  const rename = (p: { id: string; by_when: string | null } | null, name: string) => {
+    if (!p) return;
+    repo.updateProject(p.id, name, p.by_when);
+    notifyChanged();
+  };
 
   const sheets = (
     <>
@@ -485,11 +491,7 @@ export function ProjectsPage({ today, reduced, u }: { today: string; reduced: bo
         name={swapping?.name ?? ''}
         frontName={front0?.name ?? ''}
         onClose={() => setSwapFor(null)}
-        onRename={() => {
-          const id = swapFor;
-          setSwapFor(null);
-          if (id) later(() => setRenameFor({ id, withDate: false }));
-        }}
+        onRename={(name) => rename(swapping, name)}
         onSwap={() => {
           const id = swapFor;
           setSwapFor(null);
@@ -540,10 +542,11 @@ export function ProjectsPage({ today, reduced, u }: { today: string; reduced: bo
             showUndo(`${parking.name} closed`, snap);
           }
         }}
-        onRename={() => {
+        onRename={(name) => rename(parking, name)}
+        onDoneBy={() => {
           const id = parkFor?.id;
           setParkFor(null);
-          if (id) later(() => setRenameFor({ id, withDate: true }));
+          if (id) later(() => setDoneByFor(id));
         }}
         onDelete={() => {
           const id = parkFor?.id;
@@ -572,17 +575,15 @@ export function ProjectsPage({ today, reduced, u }: { today: string; reduced: bo
         }}
       />
 
-      <RenameSheet
-        key={renameFor ? `rename-${renameFor.id}` : 'rename'}
-        visible={!!renaming}
-        name={renaming?.name ?? ''}
-        byWhen={renaming?.by_when ?? null}
-        withDate={!!renameFor?.withDate}
+      <DoneBySheet
+        key={doneByFor ? `done-by-${doneByFor}` : 'done-by'}
+        visible={!!dating}
+        byWhen={dating?.by_when ?? null}
         today={today}
-        onClose={() => setRenameFor(null)}
-        onSave={(name, byWhen) => {
-          if (renaming) repo.updateProject(renaming.id, name, byWhen);
-          setRenameFor(null);
+        onClose={() => setDoneByFor(null)}
+        onSave={(byWhen) => {
+          if (dating) repo.updateProject(dating.id, dating.name, byWhen);
+          setDoneByFor(null);
           notifyChanged();
         }}
       />

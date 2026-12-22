@@ -104,7 +104,8 @@ This replaces "max 3 active project cards" and "Park / Make this card active" in
 - **Front burner empty:** Start on a row (or tap the row, then "Put on the front burner").
   The project moves up and the card opens with "+ Add a to-do" ready, footer "Two or three to-dos
   are enough to start." (d3).
-- **Front burner taken:** tapping a title opens its sheet (d1): title with Rename…, then the
+- **Front burner taken:** tapping a title opens its sheet (d1): title with Rename… (or tap
+  the title; typed in place, 22 Dec 2026), then the
   Okido panel (alert) "One front burner at a time. Swap?" with **Swap** / **Keep**, the line
   "Swap puts Renovation on the back burner. Its to-dos are kept for when it comes back.", a row
   "Finish Renovation first…" and "Delete this project".
@@ -116,8 +117,8 @@ This replaces "max 3 active project cards" and "Park / Make this card active" in
   happy line, gone when you leave the screen).
 
 ## Parking and finishing ("Park or finish…" on the card)
-A small sheet with: **Park it** (back to the back burner, to-dos kept, Undo 5 s), **It is
-finished** (closes it), Rename…, Delete this project (confirmation naming the project and its
+A small sheet with the project's name (tap it or Rename… to change it), and: **Park it** (back to the back burner, to-dos kept, Undo 5 s), **It is
+finished** (closes it), Done by…, Delete this project (confirmation naming the project and its
 number of to-dos, as now).
 
 **Finishing by ticking** (f1): when the last open to-do is ticked, the card shows all to-dos

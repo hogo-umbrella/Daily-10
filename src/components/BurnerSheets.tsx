@@ -1,7 +1,7 @@
 // Sheets of Later › Projects (design App-Burners-Path): a to-do (7a), swap or finish first (5),
 // park or finish, choose your next front burner (8b), pick a day, rename.
 import { useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BURNER_TEXT, chooseNextSubtitle, swapNote } from '@/lib/burners';
 import { pickDayOptions } from '@/lib/later';
 import { colors, fonts, layout, type } from '@/theme';
@@ -43,6 +43,61 @@ function PlainButton({ label, onPress, color = ROW_INK }: { label: string; onPre
       <Text style={[styles.plainText, { color }]}>{label}</Text>
     </Pressable>
   );
+}
+
+// ---------- a project's name, changed in place ----------
+
+/**
+ * Tap the name (or "Rename…") to type a new one. Done, Enter, leaving the field, another row or
+ * closing the sheet all save; an empty name keeps the old one.
+ */
+function useNameEdit(name: string, onRename: (name: string) => void) {
+  const [editing, setEditing] = useState(false);
+  // The typed text; null = nothing to save (so closing and leaving the field never save twice).
+  const draft = useRef<string | null>(null);
+  const commit = () => {
+    const v = draft.current?.trim();
+    draft.current = null;
+    setEditing(false);
+    if (v && v !== name) onRename(v);
+  };
+  const head = (
+    <View style={styles.head}>
+      {editing ? (
+        <TextInput
+          defaultValue={name}
+          onChangeText={(t) => {
+            draft.current = t;
+          }}
+          autoFocus
+          returnKeyType="done"
+          submitBehavior="blurAndSubmit"
+          onSubmitEditing={commit}
+          onBlur={commit}
+          autoCapitalize="sentences"
+          selectionColor={colors.green}
+          cursorColor={colors.green}
+          accessibilityLabel="Project name"
+          style={[type.title, styles.headTitle, styles.nameInput]}
+        />
+      ) : (
+        <>
+          <Text style={[type.title, styles.headTitle]} accessibilityRole="header" numberOfLines={2} onPress={() => setEditing(true)}>
+            {name}
+          </Text>
+          <Pressable
+            onPress={() => setEditing(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Rename ${name}`}
+            style={styles.headAction}
+          >
+            <Text style={styles.headActionText}>Rename…</Text>
+          </Pressable>
+        </>
+      )}
+    </View>
+  );
+  return { head, commit };
 }
 
 // ---------- a to-do (7a) ----------
@@ -126,23 +181,21 @@ type SwapProps = {
   name: string;
   frontName: string;
   onClose: () => void;
-  onRename: () => void;
+  onRename: (name: string) => void;
   onSwap: () => void;
   onFinishFirst: () => void;
   onDelete: () => void;
 };
 
 export function SwapSheet({ visible, name, frontName, onClose, onRename, onSwap, onFinishFirst, onDelete }: SwapProps) {
+  const { head, commit } = useNameEdit(name, onRename);
+  const run = (fn: () => void) => () => {
+    commit();
+    fn();
+  };
   return (
-    <Sheet visible={visible} onClose={onClose} accessibilityLabel={name} style={styles.sheet}>
-      <View style={styles.head}>
-        <Text style={[type.title, styles.headTitle]} accessibilityRole="header" numberOfLines={2}>
-          {name}
-        </Text>
-        <Pressable onPress={onRename} accessibilityRole="button" style={styles.headAction}>
-          <Text style={styles.headActionText}>Rename…</Text>
-        </Pressable>
-      </View>
+    <Sheet visible={visible} onClose={run(onClose)} accessibilityLabel={name} style={styles.sheet}>
+      {head}
       <View style={styles.panel}>
         <View style={styles.panelTop}>
           <OkidoImage mood="alert" size={34} decorative />
@@ -151,13 +204,13 @@ export function SwapSheet({ visible, name, frontName, onClose, onRename, onSwap,
           </Text>
         </View>
         <View style={styles.pair}>
-          <PrimaryButton label="Swap" onPress={onSwap} style={[styles.half, styles.panelButton]} />
-          <SecondaryButton label="Keep" onPress={onClose} style={[styles.half, styles.panelButton]} />
+          <PrimaryButton label="Swap" onPress={run(onSwap)} style={[styles.half, styles.panelButton]} />
+          <SecondaryButton label="Keep" onPress={run(onClose)} style={[styles.half, styles.panelButton]} />
         </View>
       </View>
       <Text style={styles.note}>{swapNote(frontName)}</Text>
-      <SheetRow label={`Finish ${frontName} first…`} onPress={onFinishFirst} />
-      <DangerButton label="Delete this project" onPress={onDelete} />
+      <SheetRow label={`Finish ${frontName} first…`} onPress={run(onFinishFirst)} />
+      <DangerButton label="Delete this project" onPress={run(onDelete)} />
     </Sheet>
   );
 }
@@ -172,24 +225,28 @@ type ParkProps = {
   onClose: () => void;
   onPark: () => void;
   onFinished: () => void;
-  onRename: () => void;
+  onRename: (name: string) => void;
+  onDoneBy: () => void;
   onDelete: () => void;
 };
 
-export function ParkOrFinishSheet({ visible, name, thenName, onClose, onPark, onFinished, onRename, onDelete }: ParkProps) {
+export function ParkOrFinishSheet({ visible, name, thenName, onClose, onPark, onFinished, onRename, onDoneBy, onDelete }: ParkProps) {
+  const { head, commit } = useNameEdit(name, onRename);
+  const run = (fn: () => void) => () => {
+    commit();
+    fn();
+  };
   return (
-    <Sheet visible={visible} onClose={onClose} accessibilityLabel={`${name}: park or finish`} style={styles.sheet}>
-      <Text style={type.title} accessibilityRole="header" numberOfLines={2}>
-        {name}
-      </Text>
+    <Sheet visible={visible} onClose={run(onClose)} accessibilityLabel={`${name}: park or finish`} style={styles.sheet}>
+      {head}
       {thenName ? <Text style={styles.sub}>Then {thenName} comes forward.</Text> : null}
       <View>
-        <SheetRow label="Park it" onPress={onPark} hint="Back to the back burner, its to-dos kept" />
-        <SheetRow label="It is finished" onPress={onFinished} hint="Closes the project" />
-        {thenName ? null : <SheetRow label="Rename or Done by…" onPress={onRename} />}
+        <SheetRow label="Park it" onPress={run(onPark)} hint="Back to the back burner, its to-dos kept" />
+        <SheetRow label="It is finished" onPress={run(onFinished)} hint="Closes the project" />
+        {thenName ? null : <SheetRow label="Done by…" onPress={run(onDoneBy)} />}
       </View>
       <Text style={styles.note}>Parking keeps its to-dos for when it comes back. A finished project is closed and kept.</Text>
-      <DangerButton label="Delete this project" onPress={onDelete} />
+      <DangerButton label="Delete this project" onPress={run(onDelete)} />
     </Sheet>
   );
 }
@@ -309,41 +366,35 @@ export function PickDaySheet({ visible, today, onClose, onPick }: { visible: boo
   );
 }
 
-// ---------- Rename (and Done by, front burner only) ----------
+// ---------- Done by (front burner only) ----------
 
-export function RenameSheet({
+/** "Done by" is for the front burner only (owner, 14 Dec 2026: optional). */
+export function DoneBySheet({
   visible,
-  name,
   byWhen,
-  withDate,
   today,
   onClose,
   onSave,
 }: {
   visible: boolean;
-  name: string;
   byWhen: string | null;
-  /** "Done by" is for the front burner only (owner, 14 Dec 2026: optional). */
-  withDate: boolean;
   today: string;
   onClose: () => void;
-  onSave: (name: string, byWhen: string | null) => void;
+  onSave: (byWhen: string | null) => void;
 }) {
-  const nameRef = useRef(name);
   const [by, setBy] = useState(byWhen);
   return (
-    <Sheet visible={visible} onClose={onClose} accessibilityLabel="Rename" style={styles.sheet}>
+    <Sheet visible={visible} onClose={onClose} accessibilityLabel="Done by" style={styles.sheet}>
       <View style={styles.head}>
         <Text style={type.title} accessibilityRole="header">
-          {withDate ? 'Rename or Done by' : 'Rename'}
+          Done by
         </Text>
         <Pressable onPress={onClose} accessibilityRole="button" style={styles.headAction}>
           <Text style={styles.headActionText}>Close</Text>
         </Pressable>
       </View>
-      <Field label="Title" defaultValue={name} onChangeText={(t) => (nameRef.current = t)} returnKeyType="done" />
-      {withDate ? <DateField label="Done by (optional)" value={by} today={today} onChange={setBy} /> : null}
-      <PrimaryButton label="Save" onPress={() => onSave(nameRef.current, withDate ? by : byWhen)} />
+      <DateField label="Date (optional)" value={by} today={today} onChange={setBy} />
+      <PrimaryButton label="Save" onPress={() => onSave(by)} />
     </Sheet>
   );
 }
@@ -352,6 +403,15 @@ const styles = StyleSheet.create({
   sheet: { paddingTop: 22, gap: 12 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, gap: 12 },
   headTitle: { flex: 1 },
+  nameInput: {
+    minHeight: 44,
+    borderWidth: 2,
+    borderColor: colors.green,
+    borderRadius: layout.radius,
+    backgroundColor: colors.card,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
   headAction: { minHeight: layout.touch, justifyContent: 'center', paddingLeft: 12 },
   headActionText: { fontFamily: fonts.ui500, fontSize: 14, color: colors.ink },
   sub: { fontFamily: fonts.ui400, fontSize: 14, color: colors.mutedStrong },

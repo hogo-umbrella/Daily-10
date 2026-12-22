@@ -1,5 +1,8 @@
 # Changelog
 
+## Rename a project in its own window — 22 Dec 2026
+- Later › Projects: tap a project's name, or "Rename…" beside it, and type. Enter, leaving the field, another row or closing the window saves; an empty name keeps the old one. The same for a back-burner title. "Rename or Done by…" is now "Done by…".
+
 ## Clean-up of old lines — 22 Dec 2026
 - Lines left behind by habits that no longer exist ("7min workout + wegen", "Sport") are removed from 23 Dec 2026 on; the new habits take their place. "Daily Prep" becomes a repeating task, every day, and keeps its lines.
 - Runs once on the server (`server/src/oldLines.ts`). It only writes a preview in the log until `OLD_LINES_CLEANUP=run` is set, after the owner has seen the list. Ticked lines and highlights stay.
