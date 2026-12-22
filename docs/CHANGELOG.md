@@ -2,6 +2,7 @@
 
 ## Repeating tasks grouped by how often — 22 Dec 2026
 - Menu › Repeating tasks: headings from most to least often, custom rhythms under their own heading ("Every 2 weeks"). One line per task, long names end in "…", only the day on the right.
+- "Add a repeating task" is at the top as well as at the bottom.
 - Tap a task for its full name, which can now be changed there, and its rhythm. The new name goes to today's, later and waiting lines; earlier days and done lines keep theirs.
 
 ## Rename a project in its own window — 22 Dec 2026

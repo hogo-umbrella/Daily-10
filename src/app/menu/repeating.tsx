@@ -20,7 +20,7 @@ let undoSeq = 0;
 /**
  * Menu → Repeating tasks, grouped by how often, one line per task (owner, 22 Dec 2026). Tap a
  * task for its full name and rhythm, swipe left to stop.
- * Faint last line "Add a repeating task" (owner change, 5 Dec 2026): type the task, then the
+ * Faint line "Add a repeating task" at the top and the bottom (owner, 5 and 22 Dec 2026): type the task, then the
  * Repeat sheet; the rule starts today.
  */
 export default function Repeating() {
@@ -41,6 +41,10 @@ export default function Repeating() {
   const [naming, setNaming] = useState(false);
   const [draft, setDraft] = useState('');
   const [rhythmFor, setRhythmFor] = useState<string | null>(null);
+  const startAdding = () => {
+    setDraft('');
+    setNaming(true);
+  };
   const saveName = () => {
     const v = draft.trim();
     if (!v) return;
@@ -59,7 +63,8 @@ export default function Repeating() {
     <Screen>
       <ScrollView contentContainerStyle={menuStyles.scroll}>
         <MenuHeader title="Repeating tasks" description={findMenuSection('repeating')?.description} />
-        <View style={{ height: 4 }} />
+        {/* At the top too (owner, 22 Dec 2026): the list can get long. */}
+        <FaintRow label="Add a repeating task" onPress={startAdding} />
         {list.length === 0 ? <Text style={styles.empty}>Nothing repeats yet.</Text> : null}
         {groups.map((group) => (
           <View key={group.heading} style={styles.group}>
@@ -87,13 +92,7 @@ export default function Repeating() {
             ))}
           </View>
         ))}
-        <FaintRow
-          label="Add a repeating task"
-          onPress={() => {
-            setDraft('');
-            setNaming(true);
-          }}
-        />
+        {list.length ? <FaintRow label="Add a repeating task" onPress={startAdding} /> : null}
       </ScrollView>
       {undo ? (
         <View style={styles.undo}>

@@ -18,7 +18,7 @@ export const MENU_SECTIONS: MenuSection[] = [
     slug: 'repeating',
     title: 'Repeating tasks',
     description:
-      'Ordinary tasks that come back by themselves. To make one, tap a task on Today and choose Repeat…, or add one below.',
+      'Ordinary tasks that come back by themselves. To make one, tap a task on Today and choose Repeat…, or add one here.',
   },
   {
     slug: 'birthdays',
