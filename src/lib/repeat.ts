@@ -453,6 +453,77 @@ export function shortRhythm(p: RepeatPattern): string {
   }
 }
 
+/**
+ * Menu → Repeating tasks, grouped by how often (owner, 22 Dec 2026). The heading says how often,
+ * so a row only needs the day. Custom rhythms get a heading of their own ("Every 2 weeks") and
+ * all headings run from most to least often.
+ */
+export type RepeatGroupInfo = {
+  heading: string;
+  /** About how many days between two times: the order of the headings. */
+  days: number;
+  /** The day, on the right of the row: "Friday", "the 1st", "16 Oct"; '' when there is none. */
+  when: string;
+  /** Order within a group: calendar order, so the list does not shift from day to day. */
+  order: number;
+};
+
+const UNIT_DAYS: Record<RepeatUnit, number> = { day: 1, week: 7, month: 30.44, year: 365.25 };
+
+export function repeatGroup(p: RepeatPattern): RepeatGroupInfo {
+  const iv = Math.max(1, p.interval);
+  const info = (unit: RepeatUnit, when: string, order: number): RepeatGroupInfo => ({
+    heading: iv === 1 ? `Every ${unit}` : `Every ${iv} ${unit}s`,
+    days: UNIT_DAYS[unit] * iv,
+    when,
+    order,
+  });
+  switch (p.unit) {
+    case 'day':
+      return info('day', '', 0);
+    case 'week': {
+      const days = p.weekdays.length ? [...new Set(p.weekdays)].sort((a, b) => a - b) : [isoWeekdayOf(p.start_date)];
+      if (days.length === 7) return iv === 1 ? info('day', '', 0) : info('week', 'Mon to Sun', 1);
+      if (days.join() === '1,2,3,4,5') return info('week', 'Mon to Fri', 1);
+      if (days.length === 1) return info('week', WEEKDAY_NAMES[days[0] - 1], days[0]);
+      return info('week', days.map((w) => WEEKDAY_SHORT[w - 1]).join(', '), days[0]);
+    }
+    case 'month': {
+      const mode = p.month_mode ?? 'day_of_month';
+      if (mode === 'last_day') return info('month', 'last day', 32);
+      if (mode === 'nth_weekday') {
+        const n = p.nth ?? 1;
+        const wd = p.weekday ?? 1;
+        return info('month', `${n === -1 ? 'last' : ordinal(n)} ${WEEKDAY_SHORT[wd - 1]}`, (n === -1 ? 4 : n - 1) * 7 + wd / 10);
+      }
+      const d = p.day_of_month ?? 1;
+      return info('month', `the ${ordinal(d)}`, d);
+    }
+    case 'year': {
+      const [, sm, sd] = parts(p.start_date);
+      const m = p.month ?? sm;
+      const d = p.day_of_month ?? sd;
+      return info('year', `${d} ${MONTH_NAMES[m - 1].slice(0, 3)}`, m * 100 + d);
+    }
+  }
+}
+
+/** The rules under their headings, most often first; equal days keep the order they were made in. */
+export function groupByRhythm<T extends { rule: RepeatPattern }>(
+  items: T[],
+): { heading: string; items: (T & { when: string })[] }[] {
+  const groups = new Map<string, { heading: string; days: number; rows: { item: T & { when: string }; order: number }[] }>();
+  for (const item of items) {
+    const g = repeatGroup(item.rule);
+    const group = groups.get(g.heading) ?? { heading: g.heading, days: g.days, rows: [] };
+    group.rows.push({ item: { ...item, when: g.when }, order: g.order });
+    groups.set(g.heading, group);
+  }
+  return [...groups.values()]
+    .sort((a, b) => a.days - b.days)
+    .map((g) => ({ heading: g.heading, items: g.rows.sort((a, b) => a.order - b.order).map((r) => r.item) }));
+}
+
 /** Month "On" rows in Custom: "The 1st", "The first Thursday" (worked out from the day). */
 export function monthOptions(day: string): { dayOfMonth: number; nth: number; weekday: number; nthLabel: string } {
   const [, , d] = parts(day);

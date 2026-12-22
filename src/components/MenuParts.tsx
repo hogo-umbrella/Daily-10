@@ -44,6 +44,8 @@ export function MenuRow({
   chevron = true,
   style,
   borderTop = true,
+  oneLine = false,
+  label,
 }: {
   title: string;
   /** A small grey line under the title (e.g. "from Claude"). */
@@ -54,6 +56,10 @@ export function MenuRow({
   chevron?: boolean;
   style?: StyleProp<ViewStyle>;
   borderTop?: boolean;
+  /** Always one line: a long title ends in "…", the value keeps its room. */
+  oneLine?: boolean;
+  /** What VoiceOver reads, when it should say more than the row shows. */
+  label?: string;
 }) {
   const right = chevron ? (value ? `${value} ›` : '›') : (value ?? '');
   return (
@@ -61,7 +67,7 @@ export function MenuRow({
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : 'text'}
-      accessibilityLabel={[title, subtitle, value].filter(Boolean).join(', ')}
+      accessibilityLabel={label ?? [title, subtitle, value].filter(Boolean).join(', ')}
       style={({ pressed }) => [styles.row, borderTop && styles.rowBorder, pressed && { opacity: 0.6 }, style]}
     >
       {subtitle ? (
@@ -70,9 +76,15 @@ export function MenuRow({
           <Text style={styles.rowSubtitle}>{subtitle}</Text>
         </View>
       ) : (
-        <Text style={[styles.rowTitle, color ? { color } : null]}>{title}</Text>
+        <Text style={[styles.rowTitle, oneLine && styles.rowTitleOne, color ? { color } : null]} numberOfLines={oneLine ? 1 : undefined}>
+          {title}
+        </Text>
       )}
-      {right ? <Text style={styles.rowValue}>{right}</Text> : null}
+      {right ? (
+        <Text style={[styles.rowValue, oneLine && styles.rowValueOne]} numberOfLines={oneLine ? 1 : undefined}>
+          {right}
+        </Text>
+      ) : null}
     </Pressable>
   );
 }
@@ -319,9 +331,11 @@ const styles = StyleSheet.create({
   },
   rowBorder: { borderTopWidth: 1, borderTopColor: colors.hairline },
   rowTitle: { flexShrink: 1, fontFamily: fonts.ui600, fontSize: 16, color: colors.ink },
+  rowTitleOne: { flex: 1, fontFamily: fonts.ui500 },
   rowTitles: { flexShrink: 1, gap: 2, paddingVertical: 8 },
   rowSubtitle: { fontFamily: fonts.ui400, fontSize: 13, color: colors.mutedStrong },
   rowValue: { fontFamily: fonts.ui400, fontSize: 14, color: colors.mutedStrong, textAlign: 'right' },
+  rowValueOne: { flexShrink: 0, maxWidth: '55%', fontVariant: ['tabular-nums'] },
   faint: { justifyContent: 'center' },
   faintText: { fontFamily: fonts.ui400, fontSize: 15, color: colors.placeholder },
   swipeBg: { flexDirection: 'row', justifyContent: 'flex-end', backgroundColor: colors.delete },

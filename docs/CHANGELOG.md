@@ -1,5 +1,9 @@
 # Changelog
 
+## Repeating tasks grouped by how often — 22 Dec 2026
+- Menu › Repeating tasks: headings from most to least often, custom rhythms under their own heading ("Every 2 weeks"). One line per task, long names end in "…", only the day on the right.
+- Tap a task for its full name, which can now be changed there, and its rhythm. The new name goes to today's, later and waiting lines; earlier days and done lines keep theirs.
+
 ## Rename a project in its own window — 22 Dec 2026
 - Later › Projects: tap a project's name, or "Rename…" beside it, and type. Enter, leaving the field, another row or closing the window saves; an empty name keeps the old one. The same for a back-burner title. "Rename or Done by…" is now "Done by…".
 

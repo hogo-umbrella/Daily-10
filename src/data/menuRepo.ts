@@ -268,6 +268,27 @@ export function changeRuleRhythm(ruleId: string, pattern: RepeatPattern | null, 
 }
 
 /**
+ * A new name from Menu → Repeating tasks. The rule and its open lines (today, later, Next,
+ * Someday) take it; earlier days and lines already done keep the name they had. The rule itself
+ * stays the same one, so its days, its place on the card and "from Claude" do not change.
+ */
+export function renameRule(ruleId: string, name: string, today: string) {
+  const v = name.replace(/\s+/g, ' ').trim();
+  const rule = getRule(ruleId);
+  if (!rule || !v || v === rule.text) return;
+  const d = getDb();
+  d.withTransactionSync(() => {
+    const now = nowIso();
+    d.runSync('UPDATE repeat_rule SET text = ?, updated_at = ? WHERE id = ?', v, now, ruleId);
+    d.runSync(
+      `UPDATE task SET text = ?, updated_at = ?
+       WHERE repeat_rule_id = ? AND done = 0 AND deleted_at IS NULL AND (list != 'day' OR date >= ?)`,
+      v, now, ruleId, today,
+    );
+  });
+}
+
+/**
  * "Add a repeating task" in Menu → Repeating tasks: a new rule from today. Today's copy lands
  * on today's card when today matches the rule. Returns the rule's id, or null when nothing was made.
  */

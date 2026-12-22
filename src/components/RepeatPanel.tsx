@@ -287,7 +287,7 @@ function defaultEndDate(day: string): string {
   return toDateKey(d);
 }
 
-function Header({
+export function Header({
   left,
   leftLabel,
   title,

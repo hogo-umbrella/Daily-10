@@ -16,7 +16,10 @@ import {
   readyChoices,
   ruleForUnit,
   ruleFromMenu,
+  groupByRhythm,
+  repeatGroup,
   shortRhythm,
+  type RepeatPattern,
   stopRepeating,
   type RepeatRule,
 } from '../repeat';
@@ -489,5 +492,60 @@ describe('Menu → Repeating tasks → Add a repeating task (owner change, 5 Dec
   it('no text or "Does not repeat" makes nothing', () => {
     expect(ruleFromMenu('   ', ruleForUnit('day', today), today)).toBeNull();
     expect(ruleFromMenu('Task', null, today)).toBeNull();
+  });
+});
+
+describe('Menu → Repeating tasks, grouped by how often', () => {
+  const at = (unit: Parameters<typeof ruleForUnit>[0], patch: Partial<RepeatPattern> = {}) => ({ ...ruleForUnit(unit, THU_1_APRIL), ...patch });
+  const g = (p: RepeatPattern) => [repeatGroup(p).heading, repeatGroup(p).when];
+
+  it('the heading says how often, the row only the day', () => {
+    expect(g(at('day'))).toEqual(['Every day', '']);
+    expect(g(at('week', { weekdays: [5] }))).toEqual(['Every week', 'Friday']);
+    expect(g(at('week', { weekdays: [4, 1] }))).toEqual(['Every week', 'Mon, Thu']);
+    expect(g(at('week', { weekdays: [1, 2, 3, 4, 5] }))).toEqual(['Every week', 'Mon to Fri']);
+    expect(g(at('month', { day_of_month: 1 }))).toEqual(['Every month', 'the 1st']);
+    expect(g(at('month', { month_mode: 'last_day' }))).toEqual(['Every month', 'last day']);
+    expect(g(at('month', { month_mode: 'nth_weekday', nth: -1, weekday: 5 }))).toEqual(['Every month', 'last Fri']);
+    expect(g(at('year', { month: 10, day_of_month: 16 }))).toEqual(['Every year', '16 Oct']);
+  });
+
+  it('custom rhythms get their own heading; all seven days is every day', () => {
+    expect(g(at('day', { interval: 3 }))).toEqual(['Every 3 days', '']);
+    expect(g(at('week', { interval: 2, weekdays: [5] }))).toEqual(['Every 2 weeks', 'Friday']);
+    expect(g(at('month', { interval: 3, day_of_month: 20 }))).toEqual(['Every 3 months', 'the 20th']);
+    expect(g(at('year', { interval: 2 }))).toEqual(['Every 2 years', '1 Apr']);
+    expect(g(at('week', { weekdays: [1, 2, 3, 4, 5, 6, 7] }))).toEqual(['Every day', '']);
+    expect(g(at('week', { weekdays: [] }))).toEqual(['Every week', 'Thursday']);
+  });
+
+  it('headings run from most to least often, rows in calendar order', () => {
+    const item = (text: string, rule: RepeatPattern) => ({ text, rule });
+    const out = groupByRhythm([
+      item('dec', at('year', { month: 12, day_of_month: 1 })),
+      item('oct a', at('year', { month: 10, day_of_month: 16 })),
+      item('oct b', at('year', { month: 10, day_of_month: 16 })),
+      item('2 years', at('year', { interval: 2 })),
+      item('last', at('month', { month_mode: 'last_day' })),
+      item('1st', at('month', { day_of_month: 1 })),
+      item('3 months', at('month', { interval: 3 })),
+      item('2 weeks', at('week', { interval: 2 })),
+      item('friday', at('week', { weekdays: [5] })),
+      item('3 days', at('day', { interval: 3 })),
+      item('10 days', at('day', { interval: 10 })),
+      item('daily', at('day')),
+    ]);
+    expect(out.map((x) => [x.heading, x.items.map((i) => i.text)])).toEqual([
+      ['Every day', ['daily']],
+      ['Every 3 days', ['3 days']],
+      ['Every week', ['friday']],
+      ['Every 10 days', ['10 days']],
+      ['Every 2 weeks', ['2 weeks']],
+      ['Every month', ['1st', 'last']],
+      ['Every 3 months', ['3 months']],
+      ['Every year', ['oct a', 'oct b', 'dec']],
+      ['Every 2 years', ['2 years']],
+    ]);
+    expect(groupByRhythm([])).toEqual([]);
   });
 });

@@ -2,9 +2,11 @@
 // - sample data for the Later tab (Next, Someday, project steps), added once;
 // - "a day passes": every stored date moves back n days, then the midnight rule runs.
 //   This tests midnight without touching the phone's clock.
+import { ruleForUnit, type RepeatPattern } from '@/lib/repeat';
+import type { RepeatUnit } from '@/lib/types';
 import { addDays, weekStart } from '@/lib/dates';
 import { getDb, newId, nowIso } from './db';
-import { ensureSettings } from './menuRepo';
+import { addRepeatingTask, ensureSettings } from './menuRepo';
 import { addListTask, getMeta, runMidnight, setMeta } from './repo';
 import { sampleHistory, SAMPLE_WEEK_COUNT } from './sampleProgress';
 import { seedIfEmpty } from './seed';
@@ -231,4 +233,21 @@ export function resetReviews() {
   const d = getDb();
   d.runSync('DELETE FROM review_bar');
   d.runSync('DELETE FROM weekly_review');
+}
+
+/** Repeating tasks of every kind, long names and custom rhythms included (development only). */
+export function seedRepeats(today: string) {
+  const add = (text: string, unit: RepeatUnit, patch: Partial<RepeatPattern> = {}) =>
+    addRepeatingTask(text, { ...ruleForUnit(unit, today), ...patch }, today);
+  add('Check the car insurance with the broker, about €1.200 (ends 16/11)', 'year', { month: 10, day_of_month: 16 });
+  add('Check the home insurance and the fire cover (ends 15/8)', 'year', { month: 7, day_of_month: 15 });
+  add('Have the boiler serviced', 'year', { interval: 2, month: 9, day_of_month: 1 });
+  add('Water the plants', 'day', { interval: 3 });
+  add('Put the bins out', 'week', { interval: 2, weekdays: [4] });
+  add('Call the accountant about the VAT return and the invoices', 'month', { interval: 3, day_of_month: 20 });
+  add('Rent', 'month', { month_mode: 'last_day', day_of_month: null });
+  add('Timesheet', 'month', { day_of_month: 1 });
+  add('Swim', 'week', { weekdays: [2, 6] });
+  add('Stand-up', 'week', { weekdays: [1, 2, 3, 4, 5] });
+  add('Plan the day', 'day');
 }
