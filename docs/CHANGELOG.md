@@ -1,5 +1,11 @@
 # Changelog
 
+## The highlight is for Hogo — 23 Dec 2026
+- "Choose one" under the card shows the front burner's open to-dos (next one first) instead of every line. One tap puts the to-do on today and makes it the highlight.
+- "Something else for Hogo…" picks a loose task from the card. Habits can no longer be picked.
+- The highlight switch asks "Is this one for Hogo?" for a task that is not a project's to-do.
+- With an empty front burner the sheet leads to Projects.
+
 ## Repeating tasks grouped by how often — 22 Dec 2026
 - Menu › Repeating tasks: headings from most to least often, custom rhythms under their own heading ("Every 2 weeks"). One line per task, long names end in "…", only the day on the right.
 - "Add a repeating task" is at the top as well as at the bottom.

@@ -33,7 +33,7 @@ Tapping a task's text opens one bottom sheet. Tapping outside closes it. Rows th
 Ordinary task on Today, top to bottom:
 1. The task name, with "Rename…" on the right (opens the keyboard with the name selected).
 2. "Mark as done" (primary button; "Mark as not done" when it is done).
-3. "Today's highlight" switch. If the day already has another highlight, the switch stays off and shows: "<Day> already has a highlight: <name>. One highlight a day." The highlight is set only here; there is no switch above the keyboard.
+3. "Today's highlight" switch. If the day already has another highlight, the switch stays off and shows: "<Day> already has a highlight: <name>. One highlight a day." Highlights are for Hogo (owner, 23 Dec 2026): for a task that is not a project's to-do the switch first asks "Is this one for Hogo?" (Yes, it is / No). The other way to set it is "Choose one" under the card: the front burner's open to-dos, the next one first; one tap puts it on today as the highlight. "Something else for Hogo…" lists the loose tasks on the card, never habits. There is no switch above the keyboard.
 4. "Repeat…" with the current rhythm on the right ("Never", "Every month on the 1st").
 5. "Move to": Tomorrow, Next, Someday. Acts at once, closes the sheet, Undo for 5 seconds.
 6. "Delete". A single task: deleted at once with Undo. A repeating task: a question "Delete "<name>"? It repeats <rhythm>." with "Only today's", "Stop repeating", "Cancel".

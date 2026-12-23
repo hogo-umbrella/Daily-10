@@ -693,6 +693,15 @@ export function swapHighlight(id: string) {
   });
 }
 
+/**
+ * A front-burner to-do becomes the day's highlight (owner, 23 Dec 2026): it goes on that day when
+ * it is not there yet (never a second copy) and takes over from any other highlight.
+ */
+export function highlightStep(stepId: string, date: string, today: string) {
+  const r = planStep(stepId, date, today);
+  if (r) swapHighlight(r.taskId);
+}
+
 // ---------- birthdays ----------
 
 /** age: what they turn in this day's year, null without a birth year. */

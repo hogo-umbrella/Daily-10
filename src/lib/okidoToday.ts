@@ -49,6 +49,8 @@ export type TodayFacts = {
   daysSinceInstall: number | null;
   /** The website: tips speak of clicks and keys. */
   web?: boolean;
+  /** Open to-dos of the front burner: the highlight is chosen from them (owner, 23 Dec 2026). */
+  frontTodos?: number;
   /** The one-time line after the move to the back burner (burners.movedLineShows). */
   projectsMoved?: boolean;
   /** The nudge, already filled in ("Renovation isn’t on today."), or null (burners.nudgeLine). */
@@ -97,8 +99,8 @@ export function lineFor(id: TodayLineId, f: TodayFacts): TodayLine | null {
       return f.frontBurnerNudge ? { id: 'fb', mood: 'calm', text: f.frontBurnerNudge, action: { label: 'Pick one' } } : null;
     case '1': {
       const hasHighlight = f.lines.some((l) => l.highlight);
-      // Any open line can be the highlight: habits, repeating and one-off tasks (owner, 12 Dec 2026).
-      const pickable = f.lines.some((l) => !l.done && !l.skipped);
+      // The highlight comes from the front burner (owner, 23 Dec 2026), so its to-dos count too.
+      const pickable = f.lines.some((l) => !l.done && !l.skipped) || (f.frontTodos ?? 0) > 0;
       return !hasHighlight && pickable ? line('1', 'calm', 'No highlight yet.', {}, 'Choose one') : null;
     }
   }
@@ -164,7 +166,31 @@ export function tickToast(l: { done: boolean; highlight: boolean; isHabit: boole
   return null;
 }
 
-/** Item 1, "Choose one": every open line on today's card, in card order; done and skipped lines left out. */
-export function highlightChoices<T extends { done: boolean; skipped?: boolean }>(lines: T[]): T[] {
-  return lines.filter((l) => !l.done && !l.skipped);
+/**
+ * "Something else for Hogo…" under the front burner's to-dos (owner, 23 Dec 2026): the open tasks
+ * on today's card, in card order. Habits are never for Hogo, and a project's to-do is already in
+ * the list above it.
+ */
+export function otherHighlightChoices<
+  T extends { done: boolean; skipped?: boolean; habit_id?: string | null; project_step_id?: string | null },
+>(lines: T[]): T[] {
+  return lines.filter((l) => !l.done && !l.skipped && !l.habit_id && !l.project_step_id);
 }
+
+/** Every project is for Hogo, so only a task outside a project gets the question first. */
+export function asksIfHogo(task: { project_step_id?: string | null }): boolean {
+  return !task.project_step_id;
+}
+
+/** The sheet "Today's highlight". */
+export const HIGHLIGHT_PICK = {
+  title: 'Today’s highlight',
+  from: (project: string) => `From ${project}, your front burner`,
+  noTodos: (project: string) => `${project} has no open to-dos.`,
+  noFront: 'Nothing on the front burner.',
+  addTodo: 'Add a to-do…',
+  chooseProject: 'Choose a project…',
+  other: 'Something else for Hogo…',
+  otherTitle: 'Something else for Hogo',
+  otherSubtitle: 'From today’s card',
+} as const;

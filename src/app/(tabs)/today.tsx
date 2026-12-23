@@ -61,7 +61,7 @@ import { rowNote } from "@/lib/later";
 import { frontOf, movedLineShows, nudgeLine, orderPath } from "@/lib/burners";
 import { keyboardDismissModeFor } from "@/lib/keyboardDismiss";
 import { isMoveToTomorrow, tomorrowNudge } from "@/lib/okidoTasks";
-import { claudeShowTarget, highlightChoices, pickTodayOkido, tickToast, type TodayLineId } from "@/lib/okidoToday";
+import { asksIfHogo, claudeShowTarget, HIGHLIGHT_PICK, otherHighlightChoices, pickTodayOkido, tickToast, type TodayLineId } from "@/lib/okidoToday";
 import { backPhrase, samePattern } from "@/lib/repeat";
 import { displayText, moveItem } from "@/lib/rules";
 import { moveMessage, type MoveTarget } from "@/lib/tasks";
@@ -507,6 +507,13 @@ export default function Today() {
   const sheetLine = sheetFor ? lines.find((l) => l.id === sheetFor) : undefined;
   // Okido 11: the switch was turned on while the day already has a highlight (Swap / Keep).
   const [highlightConflict, setHighlightConflict] = useState(false);
+  // Highlights are for Hogo (owner, 23 Dec 2026): a task outside a project is asked about first.
+  const [highlightAsk, setHighlightAsk] = useState(false);
+  const applyHighlight = (id: string, on: boolean) => {
+    const r = repo.setHighlight(id, on);
+    setHighlightConflict(!r.ok);
+    notifyChanged();
+  };
   const habit = sheetLine?.habit_id ? repo.habitInfo(sheetLine.habit_id) : null;
   const repeat = sheetLine?.repeat_rule_id ? repo.repeatInfo(sheetLine.id) : null;
   // "Delete" on a repeating task asks first: Only today's / Stop repeating / Cancel.
@@ -514,6 +521,7 @@ export default function Today() {
   const closeSheet = () => {
     setSheetFor(null);
     setHighlightConflict(false);
+    setHighlightAsk(false);
   };
   const sheetMove = (target: MoveTarget, day?: string) => {
     if (!sheetLine) return;
@@ -534,7 +542,8 @@ export default function Today() {
 
   // ----- Okido under the card (phase 2; design/okido/okido-lines.json) -----
   const sync = useSyncStatus();
-  const [pickHighlight, setPickHighlight] = useState(false);
+  // The highlight sheet: the front burner's to-dos first, then ("other") the loose tasks on the card.
+  const [pickHighlight, setPickHighlight] = useState<"project" | "other" | null>(null);
   useEffect(() => {
     // Remember today's highlight: tomorrow's line 17 needs it after midnight moved it to Next.
     if (date !== today) return;
@@ -575,6 +584,7 @@ export default function Today() {
       web: WEB,
       projectsMoved: moved,
       frontBurnerNudge: nudge,
+      frontTodos: front?.openCount ?? 0,
     });
     return { view, claude, front };
   }, [date, today, version, lines, sync.signedIn, sync.error, sync.busy]);
@@ -591,8 +601,9 @@ export default function Today() {
     const f = okidoState?.front;
     return f ? orderPath(repo.projectSteps(f.id)).filter((s) => !s.done).map((s) => ({ id: s.id, text: s.text })) : [];
   }, [okidoState?.front, version]);
-  // Every open line on the card, habits and repeating tasks too, in card order (okidoToday.highlightChoices).
-  const highlightOptions = highlightChoices(lines).map((l) => ({ id: l.id, text: displayText(l) }));
+  const frontName = okidoState?.front?.name ?? null;
+  const otherOptions = otherHighlightChoices(lines).map((l) => ({ id: l.id, text: displayText(l) }));
+  const closeHighlight = () => setPickHighlight(null);
 
   const okidoAction = (id: TodayLineId) => {
     switch (id) {
@@ -628,7 +639,7 @@ export default function Today() {
         router.navigate({ pathname: "/later", params: { list: "Next", at: String(Date.now()) } });
         return;
       case "1":
-        setPickHighlight(true);
+        setPickHighlight("project");
         return;
       case "moved":
         repo.markMovedChosen();
@@ -861,13 +872,43 @@ export default function Today() {
         }}
       />
       <HighlightPickSheet
-        visible={pickHighlight}
-        tasks={highlightOptions}
-        onClose={() => setPickHighlight(false)}
+        visible={!!pickHighlight}
+        title={pickHighlight === "other" ? HIGHLIGHT_PICK.otherTitle : HIGHLIGHT_PICK.title}
+        subtitle={
+          pickHighlight === "other"
+            ? HIGHLIGHT_PICK.otherSubtitle
+            : !frontName
+              ? HIGHLIGHT_PICK.noFront
+              : frontTodos.length
+                ? HIGHLIGHT_PICK.from(frontName)
+                : HIGHLIGHT_PICK.noTodos(frontName)
+        }
+        tasks={pickHighlight === "other" ? otherOptions : frontTodos.map((s, i) => (i === 0 ? { ...s, note: "next" } : s))}
+        more={
+          pickHighlight === "other"
+            ? []
+            : [
+                ...(frontTodos.length
+                  ? []
+                  : [
+                      {
+                        label: frontName ? HIGHLIGHT_PICK.addTodo : HIGHLIGHT_PICK.chooseProject,
+                        onPress: () => {
+                          closeHighlight();
+                          openProjects();
+                        },
+                      },
+                    ]),
+                ...(otherOptions.length ? [{ label: HIGHLIGHT_PICK.other, onPress: () => setPickHighlight("other") }] : []),
+              ]
+        }
+        back={pickHighlight === "other" ? { label: "Back", onPress: () => setPickHighlight("project") } : undefined}
+        onClose={closeHighlight}
         onPick={(id) => {
-          repo.setHighlight(id, true);
+          if (pickHighlight === "other") repo.setHighlight(id, true);
+          else repo.highlightStep(id, today, today);
           notifyChanged();
-          setPickHighlight(false);
+          closeHighlight();
         }}
       />
       <HighlightPickSheet
@@ -918,10 +959,17 @@ export default function Today() {
         highlightConflict={highlightConflict}
         onHighlight={(on) => {
           if (!sheetLine) return;
-          const r = repo.setHighlight(sheetLine.id, on);
-          setHighlightConflict(!r.ok);
-          notifyChanged();
+          const ask = on && asksIfHogo(sheetLine);
+          setHighlightAsk(ask);
+          setHighlightConflict(false);
+          if (!ask) applyHighlight(sheetLine.id, on);
         }}
+        highlightAsk={highlightAsk}
+        onHighlightYes={() => {
+          setHighlightAsk(false);
+          if (sheetLine) applyHighlight(sheetLine.id, true);
+        }}
+        onHighlightNo={() => setHighlightAsk(false)}
         onSwapHighlight={() => {
           if (!sheetLine) return;
           repo.swapHighlight(sheetLine.id);

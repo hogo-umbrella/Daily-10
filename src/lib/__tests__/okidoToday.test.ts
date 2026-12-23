@@ -1,5 +1,6 @@
 import {
-  highlightChoices,
+  asksIfHogo,
+  otherHighlightChoices,
   claudeShowTarget,
   lineFor,
   numberWord,
@@ -100,6 +101,8 @@ describe('the Okido line on Today', () => {
     expect(lineFor('1', facts({ lines: open(2, { isHabit: true }) }))).not.toBeNull();
     expect(lineFor('1', facts({ lines: open(2, { isHabit: true, skipped: true }) }))).toBeNull();
     expect(lineFor('1', facts({ lines: open(2, { done: true }) }))).toBeNull();
+    // An open to-do on the front burner is enough: the highlight is chosen from there.
+    expect(lineFor('1', facts({ lines: [], frontTodos: 3 }))).not.toBeNull();
   });
 
   it('A1 is gone: nothing else applies, so no line', () => {
@@ -116,16 +119,21 @@ describe('the Okido line on Today', () => {
   });
 });
 
-describe('highlightChoices', () => {
-  it('lists every open line in card order, habits included; done and skipped left out', () => {
+describe('the highlight is for Hogo', () => {
+  it('something else: open tasks in card order; no habits, project to-dos, done or skipped lines', () => {
     const lines = [
-      { id: 'a', done: false, habit: true },
+      { id: 'a', done: false, habit_id: 'h' },
       { id: 'b', done: true },
-      { id: 'c', done: false, skipped: true, habit: true },
-      { id: 'd', done: false },
-      { id: 'e', done: false, repeat: true },
+      { id: 'c', done: false, skipped: true },
+      { id: 'd', done: false, habit_id: null, project_step_id: null },
+      { id: 'e', done: false, project_step_id: 's' },
+      { id: 'f', done: false },
     ];
-    expect(highlightChoices(lines).map((l) => l.id)).toEqual(['a', 'd', 'e']);
+    expect(otherHighlightChoices(lines).map((l) => l.id)).toEqual(['d', 'f']);
+  });
+  it('a project to-do is never asked about, a loose task is', () => {
+    expect(asksIfHogo({ project_step_id: 's' })).toBe(false);
+    expect(asksIfHogo({ project_step_id: null })).toBe(true);
   });
 });
 

@@ -1,6 +1,6 @@
 import { useRef, useState, type ComponentRef } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { HIGHLIGHT_SWAP, TOMORROW_NUDGE } from '@/lib/okidoTasks';
+import { HIGHLIGHT_ASK, HIGHLIGHT_SWAP, TOMORROW_NUDGE } from '@/lib/okidoTasks';
 import type { RepeatPattern } from '@/lib/repeat';
 import type { MoveTarget } from '@/lib/tasks';
 import { colors, fonts, layout } from '@/theme';
@@ -31,6 +31,10 @@ type Props = {
    * panel "One highlight a day. Swap it?" shows under the switch (in place of the old error).
    */
   highlightConflict?: boolean;
+  /** The switch was turned on for a task outside a project: "Is this one for Hogo?" */
+  highlightAsk?: boolean;
+  onHighlightYes?: () => void;
+  onHighlightNo?: () => void;
   onSwapHighlight?: () => void;
   onKeepHighlight?: () => void;
   /**
@@ -203,11 +207,21 @@ export function TaskSheet(props: Props) {
               <View style={styles.row}>
                 <Text style={styles.label}>Today’s highlight</Text>
                 <Switch
-                  value={!!props.highlight}
+                  value={!!props.highlight || !!props.highlightAsk}
                   onChange={props.onHighlight}
                   accessibilityLabel="Today’s highlight"
                 />
               </View>
+              {props.highlightAsk ? (
+                <View style={styles.panel} accessibilityLiveRegion="polite">
+                  <OkidoPanel
+                    mood="alert"
+                    text={HIGHLIGHT_ASK.text}
+                    primary={{ label: HIGHLIGHT_ASK.primary, onPress: () => props.onHighlightYes?.() }}
+                    secondary={{ label: HIGHLIGHT_ASK.secondary, onPress: () => props.onHighlightNo?.() }}
+                  />
+                </View>
+              ) : null}
               {props.highlightConflict ? (
                 <View style={styles.panel} accessibilityLiveRegion="polite">
                   <OkidoPanel

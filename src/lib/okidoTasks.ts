@@ -2,6 +2,9 @@
 // Pure rules only; the sheet and Today call these.
 import { addDays } from './dates';
 
+/** The highlight is for Hogo (owner, 23 Dec 2026): asked for a task that is not a project's to-do. */
+export const HIGHLIGHT_ASK = { text: 'Is this one for Hogo?', primary: 'Yes, it is', secondary: 'No' } as const;
+
 /** Item 11: the panel that replaces the "one highlight a day" error. */
 export const HIGHLIGHT_SWAP = { text: 'One highlight a day. Swap it?', primary: 'Swap', secondary: 'Keep' } as const;
 

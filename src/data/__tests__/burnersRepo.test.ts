@@ -192,6 +192,19 @@ describe('repo: one front burner', () => {
     expect(all()).toEqual([{ list, date: null, came_from_date: '2026-12-15' }]);
   });
 
+  it('a to-do as the highlight: on today once, and it takes over from another highlight', () => {
+    const day = '2026-12-15';
+    mockDb.runSync(
+      "INSERT INTO task (id, created_at, updated_at, text, list, date, position, is_highlight) VALUES ('old', ?, ?, 'Old', 'day', ?, 0, 1)",
+      OLD, OLD, day,
+    );
+    const copies = () => mockDb.getAllSync('SELECT date, is_highlight FROM task WHERE project_step_id = ? AND deleted_at IS NULL', 'r2');
+    repo.highlightStep('r2', day, day);
+    repo.highlightStep('r2', day, day);
+    expect(copies()).toEqual([{ date: day, is_highlight: 1 }]);
+    expect(repo.getTask('old')?.is_highlight).toBe(false);
+  });
+
   it('Make it next and Move up / down keep the order in the data', () => {
     repo.makeStepNext('r3');
     expect(repo.projectSteps('reno').map((s) => s.id)).toEqual(['r1', 'r3', 'r2']);
