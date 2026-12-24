@@ -1,6 +1,7 @@
-// Feedback round 1, item 4: habit lines and repeating tasks ("recurring lines") always sit at the
-// top of a day, in one order the owner sets by dragging. That order is remembered per habit and
-// per repeat rule (card_order) and used for every day from then on. One-off tasks follow below.
+// Habit lines and repeating tasks ("recurring lines") start a day at the top, in one order the
+// owner sets by dragging. That order is remembered per habit and per repeat rule (card_order) and
+// used for every day from then on. One-off tasks start below them, but any line can be dragged
+// anywhere on its own day, also between the recurring ones (owner, 24 Dec 2026).
 
 export type RecurringTemplate = {
   /** "h:<habit id>" or "r:<repeat rule id>". */
@@ -41,29 +42,48 @@ export function recurringOrder(templates: RecurringTemplate[]): string[] {
 }
 
 /**
- * A day's lines in order: recurring lines first, in card order; then one-off tasks, keeping the
- * order they are given in. A recurring line whose template is unknown goes last of the group.
+ * Puts lines that are new on a day in their place and leaves every other line where it is (the
+ * owner may have mixed them). A new recurring line goes right after the recurring line that comes
+ * before it in card order, else right before the one that comes after it, else on top. On a day
+ * without recurring lines yet that gives the starting order: recurring on top, then the others.
  */
-export function orderDay<T extends LineRefs>(lines: T[], order: string[]): T[] {
+export function placeNew<T extends LineRefs & { id: string }>(lines: T[], order: string[], newIds: string[]): T[] {
   const rank = new Map(order.map((k, i) => [k, i]));
-  const recurring: { t: T; r: number; i: number }[] = [];
-  const others: T[] = [];
-  lines.forEach((t, i) => {
-    const k = recurringKey(t);
-    if (k) recurring.push({ t, r: rank.get(k) ?? Number.POSITIVE_INFINITY, i });
-    else others.push(t);
-  });
-  recurring.sort((a, b) => (a.r !== b.r ? a.r - b.r : a.i - b.i));
-  return [...recurring.map((x) => x.t), ...others];
+  const rankOf = (t: T) => rank.get(recurringKey(t) ?? '') ?? Number.POSITIVE_INFINITY;
+  const isNew = new Set(newIds);
+  const out = lines.filter((t) => !isNew.has(t.id) || !recurringKey(t));
+  const added = lines
+    .filter((t) => isNew.has(t.id) && recurringKey(t))
+    .map((t, i) => ({ t, r: rankOf(t), i }))
+    .sort((a, b) => (a.r !== b.r ? a.r - b.r : a.i - b.i));
+  for (const { t, r } of added) {
+    let before = -1;
+    let after = -1;
+    out.forEach((o, i) => {
+      if (!recurringKey(o)) return;
+      const ro = rankOf(o);
+      if (ro <= r) {
+        if (before < 0 || ro >= rankOf(out[before])) before = i;
+      } else if (after < 0 || ro < rankOf(out[after])) after = i;
+    });
+    out.splice(before >= 0 ? before + 1 : Math.max(0, after), 0, t);
+  }
+  return out;
 }
 
 /**
- * After a drag: recurring lines first (a one-off dropped among them snaps back below the group,
- * a recurring line dropped among the one-offs goes back to the end of the group), each part in
- * the order the drag left it.
+ * A new card order on a day that was already made: the recurring lines swap places among
+ * themselves; the one-off tasks between them stay where the owner put them.
  */
-export function recurringFirst<T extends LineRefs>(lines: T[]): T[] {
-  return [...lines.filter((t) => recurringKey(t)), ...lines.filter((t) => !recurringKey(t))];
+export function reseat<T extends LineRefs>(lines: T[], order: string[]): T[] {
+  const rank = new Map(order.map((k, i) => [k, i]));
+  const rankOf = (t: T) => rank.get(recurringKey(t) ?? '') ?? Number.POSITIVE_INFINITY;
+  const sorted = lines
+    .filter((t) => recurringKey(t))
+    .map((t, i) => ({ t, r: rankOf(t), i }))
+    .sort((a, b) => (a.r !== b.r ? a.r - b.r : a.i - b.i));
+  let next = 0;
+  return lines.map((t) => (recurringKey(t) ? sorted[next++].t : t));
 }
 
 /**

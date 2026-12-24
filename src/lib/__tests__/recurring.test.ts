@@ -1,4 +1,4 @@
-import { mergeOrder, orderDay, recurringFirst, recurringKey, recurringOrder, type RecurringTemplate } from '../recurring';
+import { mergeOrder, placeNew, recurringKey, recurringOrder, reseat, type RecurringTemplate } from '../recurring';
 
 const line = (id: string, kind?: 'h' | 'r', ref = id) => ({
   id,
@@ -41,20 +41,25 @@ describe('recurring lines (feedback 1, item 4)', () => {
     expect(order).toEqual(['r:prep', 'h:workout', 'h:sport', 'h:new', 'r:new']);
   });
 
-  it('a day: recurring lines first in card order, one-offs below in their own order', () => {
+  it('a day that starts: recurring lines first in card order, one-offs below in their own order', () => {
     const lines = [line('milk'), line('sport', 'h'), line('call'), line('prep', 'r'), line('workout', 'h')];
-    const out = orderDay(lines, ['r:prep', 'h:workout', 'h:sport']);
+    const out = placeNew(lines, ['r:prep', 'h:workout', 'h:sport'], ['sport', 'prep', 'workout']);
     expect(out.map((l) => l.id)).toEqual(['prep', 'workout', 'sport', 'milk', 'call']);
   });
 
-  it('after a drag, a one-off above the group snaps back below it', () => {
-    const dragged = [line('milk'), line('prep', 'r'), line('workout', 'h'), line('call')];
-    expect(recurringFirst(dragged).map((l) => l.id)).toEqual(['prep', 'workout', 'milk', 'call']);
+  it('a new recurring line takes its place; lines the owner mixed stay where they are', () => {
+    const order = ['r:prep', 'h:workout', 'h:read', 'h:bed'];
+    const mixed = [line('prep', 'r'), line('milk'), line('read', 'h'), line('call'), line('bed', 'h')];
+    const add = (l: ReturnType<typeof line>) => placeNew([...mixed, l], order, [l.id]).map((x) => x.id);
+    expect(add(line('workout', 'h'))).toEqual(['prep', 'workout', 'milk', 'read', 'call', 'bed']);
+    expect(add(line('unknown', 'r'))).toEqual(['prep', 'milk', 'read', 'call', 'bed', 'unknown']);
+    expect(placeNew([line('milk'), line('read', 'h'), line('prep', 'r')], order, ['prep']).map((x) => x.id)).toEqual(['milk', 'prep', 'read']);
+    expect(placeNew(mixed, order, []).map((x) => x.id)).toEqual(mixed.map((x) => x.id));
   });
 
-  it('after a drag, a recurring line dropped among one-offs goes back to the group', () => {
-    const dragged = [line('prep', 'r'), line('milk'), line('workout', 'h')];
-    expect(recurringFirst(dragged).map((l) => l.id)).toEqual(['prep', 'workout', 'milk']);
+  it('a new card order on a mixed day: recurring lines swap places, one-offs stay', () => {
+    const day = [line('prep', 'r'), line('milk'), line('workout', 'h'), line('call')];
+    expect(reseat(day, ['h:workout', 'r:prep']).map((l) => l.id)).toEqual(['workout', 'milk', 'prep', 'call']);
   });
 
   it('the new order is remembered for lines that are not on the dragged day', () => {
@@ -64,7 +69,7 @@ describe('recurring lines (feedback 1, item 4)', () => {
     const out = mergeOrder(full, ['r:prep', 'h:workout', 'h:sport']);
     expect(out).toEqual(['r:prep', 'h:read', 'h:workout', 'h:sport']);
     // Tomorrow, with Read due as well, the three keep the dragged order.
-    const tomorrow = orderDay([line('sport', 'h'), line('read', 'h'), line('workout', 'h'), line('prep', 'r')], out);
+    const tomorrow = reseat([line('sport', 'h'), line('read', 'h'), line('workout', 'h'), line('prep', 'r')], out);
     expect(tomorrow.map((l) => l.id)).toEqual(['prep', 'read', 'workout', 'sport']);
   });
 

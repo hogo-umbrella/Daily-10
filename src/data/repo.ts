@@ -23,7 +23,7 @@ import { checkHighlight, planMidnight, type HighlightCheck } from '@/lib/rules';
 import { planMove, type MoveTarget } from '@/lib/tasks';
 import { ageOn, birthdaysToShow, type BirthdayDismissal } from '@/lib/reminders';
 import { linesToRemove } from '@/lib/resolutions';
-import { mergeOrder, orderDay, recurringFirst, recurringKey, recurringOrder, type RecurringTemplate } from '@/lib/recurring';
+import { mergeOrder, placeNew, recurringKey, recurringOrder, reseat, type RecurringTemplate } from '@/lib/recurring';
 import type { Habit, HabitChoice, Task } from '@/lib/types';
 import { getDb, newId, nowIso } from './db';
 
@@ -355,13 +355,14 @@ function writePositions(ids: string[]) {
 }
 
 /**
- * The order the app itself gives a day when it starts. The change time stays as it is: this is
+ * Gives lines that are new on a day their place; the rest keeps the owner's order, also when it was
+ * set on another device before this one opened the day. The change time stays as it is: this is
  * not the owner's change, and a device with old copies must not make them look new (they would
  * win over a tick or a move made on another device).
  */
-function arrangeDay(date: string) {
+function arrangeDay(date: string, added: string[]) {
   const d = getDb();
-  orderDay(allDayTasks(date), recurringCardOrder()).forEach((t, i) => {
+  placeNew(allDayTasks(date), recurringCardOrder(), added).forEach((t, i) => {
     if (t.position !== i) d.runSync('UPDATE task SET position = ? WHERE id = ?', i, t.id);
   });
 }
@@ -370,29 +371,40 @@ function arrangeDay(date: string) {
  * After a sync: when two devices started the same day before seeing each other, both made that
  * day's habit lines and repeating tasks. Keep one of each. Every device picks the same one from
  * the same rows: done first, then one with a choice made, then the last changed.
+ * When the one that stays was never touched but another was, it takes that one's place on the
+ * card: the owner may have dragged lines on the other device.
  * Returns how many extra lines were removed.
  */
 export function removeDoubleLines(): number {
   const d = getDb();
-  const rows = d.getAllSync<{ id: string; kind: 'habit' | 'repeat'; what: string; day: string }>(
-    `SELECT id, kind, what, day FROM (
-       SELECT id, 'habit' AS kind, habit_id AS what, date AS day, done, is_highlight, choice_text, skipped, updated_at
+  const rows = d.getAllSync<{
+    id: string; kind: 'habit' | 'repeat'; what: string; day: string; position: number; created_at: string; updated_at: string;
+  }>(
+    `SELECT id, kind, what, day, position, created_at, updated_at FROM (
+       SELECT id, 'habit' AS kind, habit_id AS what, date AS day, done, is_highlight, choice_text, skipped, position, created_at, updated_at
          FROM task WHERE habit_id IS NOT NULL AND list = 'day' AND date IS NOT NULL AND deleted_at IS NULL
        UNION ALL
-       SELECT id, 'repeat', repeat_rule_id, occurrence_date, done, is_highlight, choice_text, skipped, updated_at
+       SELECT id, 'repeat', repeat_rule_id, occurrence_date, done, is_highlight, choice_text, skipped, position, created_at, updated_at
          FROM task WHERE repeat_rule_id IS NOT NULL AND occurrence_date IS NOT NULL AND deleted_at IS NULL
      ) ORDER BY done DESC, is_highlight DESC, choice_text IS NOT NULL DESC, skipped DESC, updated_at DESC, id`,
   );
-  const kept = new Set<string>();
+  const kept = new Map<string, (typeof rows)[number]>();
+  const place = new Map<string, number>();
+  const touched = (r: (typeof rows)[number]) => r.updated_at > r.created_at;
   const extra = rows.filter((r) => {
     const key = `${r.kind}|${r.what}|${r.day}`;
-    if (kept.has(key)) return true;
-    kept.add(key);
-    return false;
+    const keep = kept.get(key);
+    if (!keep) {
+      kept.set(key, r);
+      return false;
+    }
+    if (!touched(keep) && touched(r) && !place.has(keep.id) && r.position !== keep.position) place.set(keep.id, r.position);
+    return true;
   });
   if (!extra.length) return 0;
   const now = nowIso();
   d.withTransactionSync(() => {
+    for (const [id, position] of place) d.runSync('UPDATE task SET position = ?, updated_at = ? WHERE id = ?', position, now, id);
     for (const r of extra) {
       if (r.kind === 'habit') d.runSync('DELETE FROM task WHERE id = ?', r.id);
       else d.runSync('UPDATE task SET deleted_at = ?, updated_at = ? WHERE id = ?', now, now, r.id);
@@ -483,11 +495,11 @@ export function ensureDay(date: string, today: string) {
         dueIds,
       );
       for (const id of stale) d.runSync('DELETE FROM task WHERE id = ?', id);
-      // New habit lines and repeat copies take their place in the recurring order on top.
-      if (added.length) arrangeDay(date);
+      // New habit lines and repeat copies take their place in the recurring order.
+      if (added.length) arrangeDay(date, added);
     } else {
       // First time: recurring lines on top in their remembered order, then the other tasks.
-      arrangeDay(date);
+      arrangeDay(date, added);
       d.runSync('INSERT OR IGNORE INTO opened_day (date, opened_at) VALUES (?, ?)', date, nowIso());
     }
   });
@@ -626,22 +638,21 @@ export function recurringCardOrder(): string[] {
 }
 
 /**
- * A line was dragged on a day (`orderedIds` = the day's lines after the drag). Recurring lines stay
- * on top (a one-off dropped above them snaps back below). When the recurring lines changed order,
- * that order is remembered for every habit and repeat rule, and today and the later days that
- * were already made follow it.
+ * A line was dragged on a day (`orderedIds` = the day's lines after the drag). Any line can go
+ * anywhere; that place is for this day only. When the recurring lines changed order among
+ * themselves, that order is remembered for every habit and repeat rule, and today and the later
+ * days that were already made follow it.
  */
 export function dragDay(date: string, today: string, orderedIds: string[]) {
   const d = getDb();
   const byId = new Map(allDayTasks(date).map((t) => [t.id, t]));
   const lines = orderedIds.map((id) => byId.get(id)).filter((t): t is Task => !!t);
-  const ordered = recurringFirst(lines);
-  const dayKeys = ordered.map(recurringKey).filter((k): k is string => !!k);
+  const dayKeys = lines.map(recurringKey).filter((k): k is string => !!k);
   const full = recurringCardOrder();
   const before = full.filter((k) => dayKeys.includes(k));
   const changed = before.join() !== dayKeys.join();
   d.withTransactionSync(() => {
-    writePositions(ordered.map((t) => t.id));
+    writePositions(lines.map((t) => t.id));
     if (!changed) return;
     const next = mergeOrder(full, dayKeys);
     const now = nowIso();
@@ -652,7 +663,7 @@ export function dragDay(date: string, today: string, orderedIds: string[]) {
     const days = d.getAllSync<{ date: string }>('SELECT date FROM opened_day WHERE date >= ? AND date != ?', today, date);
     for (const { date: other } of days) {
       const current = allDayTasks(other);
-      const re = orderDay(current, next);
+      const re = reseat(current, next);
       if (re.some((t, i) => t.id !== current[i].id)) writePositions(re.map((t) => t.id));
     }
   });

@@ -1,5 +1,10 @@
 # Changelog
 
+## Any task anywhere on the day — 24 Dec 2026
+- A one-off task can be dragged between habits and repeating tasks and stays there, for that day only. It no longer jumps back below them.
+- Habits and repeating tasks still start each day on top, in their remembered order.
+- The order is kept when another device opens the same day or a new recurring line arrives.
+
 ## The highlight is for Hogo — 23 Dec 2026
 - "Choose one" under the card shows the front burner's open to-dos (next one first) instead of every line. One tap puts the to-do on today and makes it the highlight.
 - "Something else for Hogo…" picks a loose task from the card. Habits can no longer be picked.

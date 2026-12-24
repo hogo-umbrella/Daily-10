@@ -156,3 +156,72 @@ describe('a change made while a sync is under way', () => {
     }
   });
 });
+
+describe('any line anywhere on its own day', () => {
+  const texts = (db: TestDb, day = DAY) => {
+    mockDb = db;
+    return repo.dayLines(day).map((l) => l.text);
+  };
+  const dragTo = (db: TestDb, order: string[], day = DAY) => {
+    mockDb = db;
+    const ids = new Map(repo.dayLines(day).map((l) => [l.text, l.id]));
+    repo.dragDay(day, DAY, order.map((t) => ids.get(t)!));
+  };
+  const MIXED = ['Run', 'Call Anna', 'Vitamins', 'Bins'];
+
+  it('a one-off stays between recurring lines, and the next day starts as usual', () => {
+    const phone = device();
+    startDay(phone);
+    expect(texts(phone)).toEqual(['Run', 'Vitamins', 'Bins', 'Call Anna']);
+    dragTo(phone, MIXED);
+    repo.ensureDay(DAY, DAY);
+    expect(texts(phone)).toEqual(MIXED);
+    expect(phone.getAllSync('SELECT id FROM repeat_rule WHERE card_order IS NOT NULL')).toEqual([]);
+    repo.ensureDay('2026-12-19', DAY);
+    expect(texts(phone, '2026-12-19')).toEqual(['Run', 'Vitamins']);
+  });
+
+  it('a new recurring order on another day leaves the one-off where it was', () => {
+    const phone = device();
+    startDay(phone);
+    dragTo(phone, MIXED);
+    repo.ensureDay('2026-12-19', DAY);
+    dragTo(phone, ['Vitamins', 'Run'], '2026-12-19');
+    expect(texts(phone)).toEqual(['Vitamins', 'Call Anna', 'Run', 'Bins']);
+  });
+
+  it('the website keeps the order from the phone when it opens the day after a sync', () => {
+    const phone = device();
+    const web = device();
+    mockNow = '2026-12-18T07:00:00.000Z';
+    startDay(phone);
+    mockNow = '2026-12-18T08:00:00.000Z';
+    dragTo(phone, MIXED);
+    mockDb = web;
+    pull(phone, web);
+    startDay(web);
+    expect(texts(web)).toEqual(MIXED);
+  });
+
+  it('and also when it had already made the day itself before the sync', () => {
+    const phone = device();
+    const web = device();
+    insert(phone, 'task', { id: 'second', created_at: OLD, updated_at: OLD, text: 'Mail Bob', list: 'day', date: DAY, position: 8 });
+    mockNow = '2026-12-18T07:00:00.000Z';
+    startDay(phone);
+    const order = ['Run', 'Call Anna', 'Mail Bob', 'Vitamins', 'Bins'];
+    mockNow = '2026-12-18T08:00:00.000Z';
+    dragTo(phone, order);
+    mockNow = '2026-12-18T09:00:00.000Z';
+    startDay(web);
+    pull(phone, web);
+    mockDb = web;
+    repo.removeDoubleLines();
+    expect(texts(web)).toEqual(order);
+    // Back on the phone the same lines stay, in the same order.
+    pull(web, phone);
+    mockDb = phone;
+    repo.removeDoubleLines();
+    expect(texts(phone)).toEqual(order);
+  });
+});

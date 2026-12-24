@@ -247,7 +247,7 @@ export default function Today() {
     const ids = lines.map((l) => l.id);
     const target = Math.max(0, Math.min(ids.length - 1, to));
     if (target === from) return;
-    // Recurring lines stay on top in their remembered order (feedback 1, item 4).
+    // Any line can go anywhere on its own day (owner, 24 Dec 2026).
     repo.dragDay(date, today, moveItem(ids, from, target));
     notifyChanged();
   };
