@@ -1,5 +1,9 @@
 # Changelog
 
+## Typing your own option for a habit — 27 Dec 2026
+- The Time field takes minutes as well as a clock time: "60" becomes "60 min", "18:30" stays. No colon is added while typing any more. A habit without clock times shows 30, 45 and 60 min as chips.
+- The option chosen for a day can be changed with "Rename…" in its window, for that day only.
+
 ## Any task anywhere on the day — 24 Dec 2026
 - A one-off task can be dragged between habits and repeating tasks and stays there, for that day only. It no longer jumps back below them.
 - Habits and repeating tasks still start each day on top, in their remembered order.

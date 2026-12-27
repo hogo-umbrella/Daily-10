@@ -61,7 +61,8 @@ Use the phone's own system keyboard everywhere. Do not build a custom keyboard. 
 | Today / Later: add a task | default text | done: adds the task and keeps the keyboard open; on an empty field it closes the keyboard | only the text being typed |
 | Habit, resolution, project names and steps | default text | done: saves | none, or one line of context |
 | Next and Someday: new line | default text | done: adds | none |
-| Habit choice: time; reminders: time | number pad or the system time picker | number pads have no return key | Done button, plus the owner's usual times as chips |
+| Habit choice: time | digits with punctuation (iPhone) | done: adds | Done button, plus the habit's times or minutes as chips |
+| Reminders: time | number pad or the system time picker | number pads have no return key | Done button |
 | Habit: times a week | number pad | none | Done button |
 | Birthdays: day; pick a date | number pad for the day plus month chips, or the system date picker | none | Done button |
 

@@ -23,6 +23,7 @@ type Props = {
   primaryLabel: string;
   onPrimary: () => void;
   onClose: () => void;
+  /** Not given for a habit with a fixed name: that name is changed with its rhythm. */
   onRename?: (text: string) => void;
   highlight?: boolean;
   onHighlight?: (on: boolean) => void;
@@ -149,7 +150,10 @@ export function TaskSheet(props: Props) {
               // (feedback round 1, item 1), so typing adds to the end.
               setTimeout(() => {
                 const end = draft.current.length;
-                inputRef.current?.setSelection(end, end);
+                // The website's field is a browser input, with its own name for this.
+                const field = inputRef.current as unknown as HTMLInputElement | null;
+                if (Platform.OS === 'web') field?.setSelectionRange(end, end);
+                else inputRef.current?.setSelection(end, end);
               }, 60);
             }}
             returnKeyType="done"
@@ -168,7 +172,7 @@ export function TaskSheet(props: Props) {
             {name}
           </Text>
         )}
-        {props.onRename && kind !== 'habit' && !editing ? (
+        {props.onRename && !editing ? (
           <Pressable
             onPress={startRename}
             accessibilityRole="button"

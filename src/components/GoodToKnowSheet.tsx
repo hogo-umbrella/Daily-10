@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { menu, notifyChanged, useDataVersion } from '@/data';
 import { hideNote, inDaysText, rangeText, summaryText, type GoodToKnow } from '@/lib/goodToKnow';
 import { colors, fonts, layout } from '@/theme';
@@ -182,7 +182,10 @@ export function GoodToKnowSheet({ open, today, onClose, onDeleted }: Props) {
                 // Cursor after the text, nothing selected (as Rename… on a task, item 1).
                 setTimeout(() => {
                   const end = renameDraft.current.length;
-                  renameRef.current?.setSelection(end, end);
+                  // The website's field is a browser input, with its own name for this.
+                  const field = renameRef.current as unknown as HTMLInputElement | null;
+                  if (Platform.OS === 'web') field?.setSelectionRange(end, end);
+                  else renameRef.current?.setSelection(end, end);
                 }, 60);
               }}
               returnKeyType="done"

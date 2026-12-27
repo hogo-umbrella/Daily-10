@@ -60,11 +60,27 @@ export function choiceOptionLabel(text: string, time?: string | null): string {
   return tm ? `${text}, ${tm}` : text;
 }
 
-/** The owner's usual times shown as chips above the time keyboard. */
+/**
+ * The chips under the time field: the habit's own times first. A habit without any (learning,
+ * reading) is more often about how long than about when, so it gets minutes.
+ */
 export function usualTimes(choices: { time?: string | null }[]): string[] {
   const fromChoices = choices.map((c) => (c.time ?? '').trim()).filter(Boolean);
-  const all = [...fromChoices, '18:00', '19:30', '20:00'];
+  const all = fromChoices.length ? [...fromChoices, '18:00', '19:30', '20:00'] : ['30 min', '45 min', '60 min'];
   return [...new Set(all)].slice(0, 3);
+}
+
+/**
+ * The time of an option the owner types: how long it takes or when it starts. Nothing changes
+ * while typing; this tidies it afterwards. "60" → "60 min", "1830" → "18:30", "18:30" and
+ * anything else ("1 hour") stay as typed.
+ */
+export function tidyChoiceTime(raw: string): string {
+  const t = raw.trim();
+  const clock = /^([01]?\d|2[0-3])[:.]?([0-5]\d)$/.exec(t);
+  if (clock && (t.length === 4 || /[:.]/.test(t))) return `${clock[1]}:${clock[2]}`;
+  if (/^\d{1,3}:?$/.test(t)) return parseInt(t, 10) > 0 ? `${parseInt(t, 10)} min` : '';
+  return t;
 }
 
 /**

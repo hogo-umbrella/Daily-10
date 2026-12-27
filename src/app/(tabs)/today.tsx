@@ -951,10 +951,17 @@ export default function Today() {
           closeSheet();
         }}
         onClose={closeSheet}
-        onRename={(text) => {
-          if (sheetLine) repo.renameTask(sheetLine.id, text, today);
-          notifyChanged();
-        }}
+        onRename={
+          // A habit with options: the text chosen for this day can be changed, the habit keeps its name.
+          sheetLine?.habit_id && !sheetLine.choice_text && !sheetLine.needsChoice
+            ? undefined
+            : (text) => {
+                if (!sheetLine) return;
+                if (sheetLine.habit_id) repo.setChoice(sheetLine.id, text);
+                else repo.renameTask(sheetLine.id, text, today);
+                notifyChanged();
+              }
+        }
         highlight={sheetLine?.is_highlight}
         highlightConflict={highlightConflict}
         onHighlight={(on) => {

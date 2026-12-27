@@ -3,6 +3,7 @@ import {
   choiceLineText,
   choiceOptionLabel,
   formatTimeInput,
+  tidyChoiceTime,
   habitsForDay,
   isHabitDue,
   usualTimes,
@@ -81,6 +82,22 @@ describe('choices', () => {
   it('usual times: from the choices first, three at most', () => {
     expect(usualTimes([{ time: '18:00' }, { time: null }])).toEqual(['18:00', '19:30', '20:00']);
     expect(usualTimes([{ time: '07:00' }])).toEqual(['07:00', '18:00', '19:30']);
+  });
+
+  it('usual times: minutes for a habit without clock times', () => {
+    expect(usualTimes([{ time: null }, {}])).toEqual(['30 min', '45 min', '60 min']);
+  });
+
+  it('a typed time: minutes or a clock time, never a stray colon', () => {
+    const cases: [string, string][] = [
+      ['60', '60 min'], ['5', '5 min'], ['120', '120 min'], ['60:', '60 min'], ['60 min', '60 min'],
+      ['18:30', '18:30'], ['1830', '18:30'], ['9:00', '9:00'], ['18.30', '18:30'],
+      ['1 hour', '1 hour'], ['2575', '2575'], ['0', ''], ['  ', ''],
+    ];
+    for (const [typed, shown] of cases) {
+      expect(tidyChoiceTime(typed)).toBe(shown);
+      expect(tidyChoiceTime(shown)).toBe(shown);
+    }
   });
 
   it('formats a time typed on a number pad', () => {

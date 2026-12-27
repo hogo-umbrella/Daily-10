@@ -1,6 +1,7 @@
 import { useRef, useState, type ComponentRef } from "react";
 import {
   Keyboard,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -10,7 +11,7 @@ import {
 import {
   choiceLineText,
   choiceOptionLabel,
-  formatTimeInput,
+  tidyChoiceTime,
   usualTimes,
 } from "@/lib/habits";
 import type { HabitChoice } from "@/lib/types";
@@ -36,7 +37,7 @@ const OWN = -2;
 
 /**
  * "What will it be today?" (Flow-07c-Task, App-Typing first phone): the habit's choices,
- * Not today, and typing your own What + Time with the usual times as chips.
+ * Not today, and typing your own What + Time (how long, or when) with usual times as chips.
  */
 export function ChooseSheet({
   visible,
@@ -71,7 +72,7 @@ export function ChooseSheet({
     if (own) {
       if (!what.trim()) return;
       Keyboard.dismiss();
-      onPick(choiceLineText(what, time));
+      onPick(choiceLineText(what, tidyChoiceTime(time)));
       return;
     }
     if (selected === NOT_TODAY) onNotToday();
@@ -142,11 +143,19 @@ export function ChooseSheet({
               label="Time"
               inputRef={timeRef}
               value={time}
-              onChangeText={(t) => setTime((prev) => formatTimeInput(t, prev))}
-              keyboardType="number-pad"
+              onChangeText={setTime}
+              placeholder="60 or 18:30"
+              // Digits first, but with a colon and letters within reach ("18:30", "1 hour").
+              keyboardType={Platform.OS === "ios" ? "numbers-and-punctuation" : "default"}
+              autoCapitalize="none"
+              returnKeyType="done"
+              onSubmitEditing={add}
               onFocus={() => setTimeFocused(true)}
-              onBlur={() => setTimeFocused(false)}
-              maxLength={5}
+              onBlur={() => {
+                setTimeFocused(false);
+                setTime(tidyChoiceTime);
+              }}
+              maxLength={12}
             />
           </View>
         </View>
@@ -176,7 +185,7 @@ export function ChooseSheet({
         <PrimaryButton label="Add" onPress={add} />
         <TextButton label={`Just write "${habitName}"`} onPress={onJustWrite} />
       </View>
-      {/* Above the number pad: the usual times as chips, and Done (App-Typing). */}
+      {/* Above the keyboard: the usual times as chips, and Done (App-Typing). */}
       {own && timeFocused ? chipRow : null}
     </Sheet>
   );
